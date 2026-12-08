@@ -1151,6 +1151,11 @@ Found by re-checking the 27 Nov write-up. These replace the matching statements 
   - From 16:56, 3 parallel workers with 6 threads each (`OMP_NUM_THREADS` / `MKL_NUM_THREADS`) claim jobs through lock folders. Before that, each run used the default thread count (all cores).
     - The thread count can change floating-point rounding, so these runs are not bit-for-bit comparable with a one-thread-pool rerun. The recipe and seeds are unchanged.
     - Speed: about 7.8 s/it per job with 3 jobs running, against about 5.2 s/it for a single job, so roughly twice the throughput.
+    - **Correction (17:24):** the 7.8 s/it came from the first 50 iterations only. By iteration 100 the running averages were 9.7 (deccan_south), 13.4 (gulf) and 13.6 (northwest) s/it, and still rising. That is about 1.3 times the single-job throughput, not twice. With evaluations added, gulf and northwest were projected to run past the scripts' 6 h `timeout`.
+  - 17:24: worker 3 was stopped by hand about 110 iterations into `loro_fus_s2_northwest`.
+    - The partial log was kept as `…northwest.stopped_20261208_1724.out`. No weights and no `.done` were written.
+    - Its lock was released, so one of the 2 remaining workers reruns it from scratch (same seed and recipe).
+    - Worker 3's LOLO waiter was stopped too. Workers 1 and 2 claim all 8 LOLO jobs.
 - **Results:** to follow when the runs finish.
 
 ## Post-Phase 5: real clouds on val, rc1 (expectations written 2026-12-07 22:09, before any result; post hoc, val only; user: "do all these")
@@ -1272,6 +1277,7 @@ Absolute mIoU on pairs:
   - Primary family: the 7 targets of the size-matched folds. The by-type family is secondary. Both use AOI-cluster bootstrap with Holm.
 - **Runs:** 8 trainings, `lolo_fus_<t>_s<seed>` for t in water, forest, agriculture, urban and seeds 0 and 1. Same recipe as the LORO models (D5 W64 early, L1+SSIM, refine head, 1500 iterations, patch 128, P2 selection every 250).
   - They run in the 3 parallel workers after the LORO seeds, with 6 threads each. Each run should take about 3.2 h; nothing should exceed 6 h.
+    - Update 17:24 (logistics only, the expectations below are unchanged): 2 workers, not 3, because 3 parallel jobs were too slow. The 3.2 h figure assumed the early 7.8 s/it and is out of date; run times are measured from the logs.
   - Outputs: `logs/postP5/train/lolo_fus_*`, `logs/postP5/loro_lolo_<t>_s<N>_<region>.json` and `logs/postP5/lolo_gap.{json,md}`; weights in `fusion/weights/postP5/` (not for git).
 
 **Expectations (written before any LOLO run):**

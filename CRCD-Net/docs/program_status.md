@@ -44,15 +44,16 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
-- **8 Dec 17:10:** 3 parallel workers with 6 threads each (user: "do multiple process at the same time"). All post hoc, train + val only.
-  - **First, the remaining LORO fusion seeds** (5 left): seed 2 for deccan_south, gulf, northwest and western_ghats, then seeds 1 and 2 for tn_coast. The east_coast seed-2 run is done.
-    - Speed is about 8–11.5 s/it per job with 3 running (5.2 s/it for one job alone), so roughly 4–5 h per run but 3 at a time.
+- **8 Dec 17:10, changed 17:24:** parallel workers with 6 threads each (user: "do multiple process at the same time"). All post hoc, train + val only.
+  - 17:24: down from 3 workers to 2. With 3, two of the jobs averaged about 13.5 s/it and were still slowing, which would have run past the 6 h timeout. The stopped northwest run was put back in the queue (experiments.md, run log).
+  - **First, the remaining LORO fusion seeds** (6 left; this line said 5 until 17:24, which was a miscount): seed 2 for deccan_south, gulf, northwest and western_ghats, then seeds 1 and 2 for tn_coast. The east_coast seed-2 run is done.
+    - Speed: 5.2 s/it for one job alone. With 3 jobs, 9.7–13.6 s/it each. The 2-worker speed is still being measured.
     - Log: `logs/postP5/loro_more_runs.log`.
   - **Then, automatically, the leave-one-landscape-out (LOLO) models:** 4 folds (water, forest, agriculture, urban) × seeds 0 and 1, 8 runs.
     - Each model is scored on the region folds that hold its targets.
     - Expectations were written before the runs (experiments.md, "leave-one-landscape-out").
     - Log: `logs/postP5/lolo_runs.log`. Analysis afterwards: `python -I evaluation/lolo.py gap`.
-  - Everything should finish in roughly 15–20 h. The laptop must stay on and awake with the app open; a closed app stops the workers. The scripts skip finished work, so restarting resumes.
+  - 14 runs are left (6 LORO, 8 LOLO). At 2 at a time that is probably more than 20 h; the 15–20 h estimate written at 17:10 assumed 3 workers at full speed. The laptop must stay on and awake with the app open; a closed app stops the workers. The scripts skip finished work, so restarting resumes.
 - **8 Dec 16:35:** post hoc, val only: **real clouds, rc1** (claims R; stage summary below).
 - **5 Dec 23:19:** post hoc, train + val only: **the LORO seed check on all 10 unseen AOIs** (claims Q.2).
   - Seed-1 LORO fusion models for northwest and western_ghats (20:51–23:12, both exit 0), decided after seeing the 8-AOI result. `evaluation/loro_seed_check.py` gained `--regions`/`--out-stem` (5 tests); the 8-AOI files are kept and reproduce byte for byte.
