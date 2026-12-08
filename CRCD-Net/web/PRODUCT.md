@@ -18,13 +18,15 @@ The web app lets the presenter:
 - put a site on a map and show its imagery layers;
 - compare three ways of handling cloud, side by side, on one scene with a synthetic cloud: Gaussian fill, trained SAR-optical fusion fill, and the cloud-aware classifier with no fill;
 - show two-date land-cover change;
-- show the evaluated validation results.
+- screen a site's dates for where and when change began (Provenance: hand-set rules, never evaluated);
+- show the evaluated validation results;
+- pull Sentinel-1, Sentinel-2 and Dynamic World for any box on Earth (Any area: outside the study, an illustration only).
 
 Success: an examiner leaves understanding the mechanism and what the evidence does and does not show.
 
 ## Positioning
 
-An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware baseline. The test split is frozen, the statistics are per site, and every result is reported, including the negative ones (for example, filled images do not beat the no-fill classifier on land cover).
+An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware baseline. The test split is frozen, the statistics are per site, and every result is reported, including the negative ones (for example, a better fill does not give clearly closer agreement with Dynamic World than the no-fill classifier).
 
 ## Operating Context
 
@@ -34,16 +36,16 @@ An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware b
 
 ## Capabilities and Constraints
 
-- **Views:** Overview, Explorer (map, imagery layers, method comparison), Change (two dates), Results (validation split, per cloud level, both PSNR and SSIM).
+- **Views:** Home (globe, sites, three findings), Explorer (map, imagery layers, method comparison), Change (two dates), Provenance (many dates, rule-based), Evaluation (validation split, per cloud level, PSNR, SSIM and composite SSIM), Any area (Earth Engine pulls outside the study).
 - **Clouds are synthetic.** Land-cover scores are agreement with Dynamic World weak labels from a pretrained model, not ground truth.
-- **The 7 test-split sites are withheld** until the Phase 5 sign-off and must never appear.
-- **This redesign is front-end only:** `web/` (Vite, React 19, TypeScript, MapLibre, framer-motion). The Flask API (`backend/`), the Streamlit dashboard (`dashboard/`), and all model, training, evaluation and data code are out of scope.
+- **The 7 test-split sites never appear.** Phase 5 scored them once (2 Dec 2026); Home quotes only their pooled scores, cited from `docs/claims.md`.
+- **Scope of design work:** `web/` (Vite, React 19, TypeScript, MapLibre, framer-motion) and, where a page needs it, the web API routes (`backend/api/web_routes.py`, `backend/web/`). The Streamlit dashboard (`dashboard/`) and all model, training, evaluation and data code are out of scope.
 - **Terminology:** Gaussian fill, fusion fill, no fill (cloud-aware classifier), Dynamic World (DW), hidden pixels, validation and training split, cloud level (10/25/30/60 %).
 
 ## Evidence on Hand
 
 - **Real:** evaluation results in `logs/`, served by the API; Sentinel-1/2 scenes and Dynamic World labels for 31 sites; basemaps from Esri World Imagery and NASA GIBS.
-- **Absent:** no testimonials, users or deployment claims exist, and none may be invented. Every number shown comes from the API.
+- **Absent:** no testimonials, users or deployment claims exist, and none may be invented. Every number shown comes from the API, or is a claim of record quoted from `docs/claims.md` with its ID.
 
 ## Product Principles
 
