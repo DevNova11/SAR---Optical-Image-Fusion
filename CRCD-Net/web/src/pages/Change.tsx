@@ -1,8 +1,8 @@
-import { Play } from 'lucide-react'
+import { Play, ScanLine } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CompositionBars, DivergingBars, TransitionMatrix } from '../components/charts'
 import { Swipe } from '../components/Swipe'
-import { Callout, Caveat, ErrorNote, FigTitle, Segmented, SplitBadge, Spinner, Takeaway } from '../components/ui'
+import { Callout, Caveat, ErrorNote, FigTitle, LiveNote, Segmented, SiteOptions, SplitBadge, Spinner, Takeaway } from '../components/ui'
 import { api, layerUrl, type Aoi, type ChangeSource, type ChangeType } from '../lib/api'
 import { pickChangeAoi, useAsync, useData } from '../lib/data'
 import { fmtDate, fmtNum, fmtPct, fmtPp, isNum, prettyAoi } from '../lib/format'
@@ -65,12 +65,13 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
             <h1 className="site-name">{prettyAoi(aoi.aoi)}</h1>
             <SplitBadge split={aoi.split} />
           </div>
-          <span className="coords">Land‑cover change between two dates</span>
+          <span className="subtitle">Land‑cover change between two dates</span>
         </div>
         <div className="context-controls">
           <SiteSelect aois={list} value={aoi.aoi} onChange={(a) => navigate('change', { aoi: a, source }, true)} />
         </div>
       </div>
+      {aoi.split === 'live' && <LiveNote />}
 
       <div className="panel card stack gap-16">
         <div className="grid cols-3" style={{ alignItems: 'end' }}>
@@ -313,24 +314,76 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
           <Caveat>{r.disclaimer}</Caveat>
         </div>
       )}
+
+      <Baseline key={`${aoi.aoi}|${d1}|${d2}`} aoi={aoi} d1={d1} d2={d2} />
     </div>
+  )
+}
+
+/** The August dashboard's 2-date analysis: blend radar and optical per date, difference the blends, Otsu threshold. */
+function Baseline({ aoi, d1, d2 }: { aoi: Aoi; d1: string; d2: string }) {
+  const [asked, setAsked] = useState(false)
+  const b = useAsync(asked ? (s) => api.baseline({ aoi: aoi.aoi, d1, d2 }, s) : null, [aoi.aoi, d1, d2, asked])
+  const r = b.data
+  return (
+    <section className="panel card stack gap-16 section" aria-labelledby="c-base">
+      <div className="stack gap-4">
+        <h2 id="c-base" className="fig-title">
+          <span className="fig-no">Baseline</span>Pixel difference, as the August dashboard did it
+        </h2>
+        <p className="small muted" style={{ maxWidth: '72ch' }}>
+          Each date's radar and optical are blended 50/50, the two blends are subtracted, and Otsu's threshold splits changed from
+          unchanged. It reacts to any change in brightness, so it is here to set against the land‑cover change above, not to replace it.
+        </p>
+      </div>
+      {!asked && (
+        <div className="row gap-12 wrap">
+          <button className="btn" onClick={() => setAsked(true)}>
+            <ScanLine size={18} aria-hidden /> Run the baseline
+          </button>
+          <span className="small muted">No model; a few seconds on the CPU.</span>
+        </div>
+      )}
+      {b.loading && <Spinner label="Blending and differencing both dates…" />}
+      <ErrorNote error={b.error} onRetry={b.reload} />
+      {r && (
+        <>
+          <div className="stat-row" aria-label="What the baseline flags">
+            <Stat label="Pixels flagged as changed" swatch={r.change_color} value={fmtPct(r.stats.changed_fraction, 1)} sub={`of ${r.stats.valid_pixels.toLocaleString('en-US')} pixels valid at both dates`} />
+            <Stat label="Area flagged" value={`${fmtNum(r.stats.changed_area_km2, 3)} km²`} sub="10 m pixels" />
+            <Stat label="Separate patches" value={r.stats.regions === null ? '–' : r.stats.regions.toLocaleString('en-US')} sub={r.stats.largest_region_pixels ? `largest ${fmtNum(r.stats.largest_region_pixels * 1e-4, 3)} km²` : undefined} />
+            <Stat label="Direction (rule of thumb)" value={r.direction.label ?? '–'} sub={`threshold ${fmtNum(r.stats.threshold, 3)} (${r.stats.threshold_method ?? 'otsu'})`} />
+          </div>
+          <div className="grid cols-3">
+            <figure className="stack gap-8" style={{ margin: 0 }}>
+              <img className="base-img" src={r.images.fused_1} alt={`Radar and optical blend, ${fmtDate(r.settings.d1)}`} />
+              <figcaption className="small muted">Blend, {fmtDate(r.settings.d1)}</figcaption>
+            </figure>
+            <figure className="stack gap-8" style={{ margin: 0 }}>
+              <img className="base-img" src={r.images.fused_2} alt={`Radar and optical blend, ${fmtDate(r.settings.d2)}`} />
+              <figcaption className="small muted">Blend, {fmtDate(r.settings.d2)}</figcaption>
+            </figure>
+            <figure className="stack gap-8" style={{ margin: 0 }}>
+              <div className="map-frame" style={{ aspectRatio: '1 / 1' }}>
+                <SceneMap bounds={aoi.bounds} overlay={r.images.change} opacity={0.95} label={`Baseline change map of ${prettyAoi(aoi.aoi)} on satellite imagery`} />
+              </div>
+              <figcaption className="small muted">
+                <i className="swatch" style={{ background: r.change_color }} aria-hidden /> Flagged as changed, on satellite imagery. Grey veil: unchanged.
+              </figcaption>
+            </figure>
+          </div>
+          {r.direction.note && <p className="small muted">{r.direction.note}</p>}
+          <Caveat>{r.disclaimer}</Caveat>
+        </>
+      )}
+    </section>
   )
 }
 
 function SiteSelect({ aois, value, onChange }: { aois: Aoi[]; value: string; onChange: (a: string) => void }) {
   return (
     <select className="select" aria-label="Site" value={value} onChange={(e) => onChange(e.target.value)}>
-      {(['val', 'train'] as const).map((s) => (
-        <optgroup key={s} label={s === 'val' ? 'Validation' : 'Training'}>
-          {aois
-            .filter((a) => a.split === s)
-            .map((a) => (
-              <option key={a.aoi} value={a.aoi}>
-                {prettyAoi(a.aoi)}
-              </option>
-            ))}
-        </optgroup>
-      ))}
+      <SiteOptions aois={aois.filter((a) => a.dates.length >= 2 || a.aoi === value)} />
     </select>
   )
 }

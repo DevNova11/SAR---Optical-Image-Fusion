@@ -6,17 +6,26 @@
     GET  /api/web/layer/<aoi>/<date>/<layer>.png     s2_rgb | s2_nir | s1_false | dw_labels, rendered server-side
     POST /api/web/compare                            {aoi, date, cloud, seed, methods, fusion_ckpt?, classifier_ckpt?}
     GET  /api/web/compare/<key>/<file>.png           an image of a cached comparison
+    GET  /api/web/compare/<key>/download.zip         that comparison: images, scores.csv, manifest.json, README.txt
     GET  /api/web/change?aoi=&d1=&d2=&source=dw|classifier[&classifier_ckpt=]
     GET  /api/web/change/<key>/<file>.png            an image of a cached change view
+    GET  /api/web/baseline?aoi=&d1=&d2=              the August 2-date baseline: radar+optical blends differenced
+    GET  /api/web/baseline/<key>/<file>.png          an image of a cached baseline
+    GET  /api/web/ablation?aoi=&dates=               the August 7-stage ablation, on a cached provenance run
     GET  /api/web/provenance?aoi=&dates=d1,d2,...    multi-date provenance screening (rule-based; real dates only;
                                                      &peek=1: the cached run or 404, never a new run)
     GET  /api/web/provenance/<key>/<file>.png        an image of a cached provenance run
     GET  /api/web/results                            normalised logs/ results
+    POST /api/web/live                               {bbox: [w, s, e, n], start, end, n_dates?}: pull a live area from
+                                                     Earth Engine in the background (202 + the job; 409 while busy)
+    GET  /api/web/live/jobs[/<id>]                   live pulls and their progress
 
 Test-split AOIs get 403 everywhere (see backend/web/catalog.py). Configuration: app.config["CRCD_WEB"] (a
 WebConfig; default from env vars), app.config["CRCD_WEB_BACKENDS"] (dashboard.methods.Backends; default the real
 models), app.config["CRCD_WEB_MASK_FN"] (cloud-mask generator; default the evaluation's own),
-app.config["CRCD_WEB_PROVENANCE_FN"] (the provenance engine; default run_provenance_pipeline).
+app.config["CRCD_WEB_PROVENANCE_FN"] (the provenance engine; default run_provenance_pipeline),
+app.config["CRCD_WEB_LIVE_PULL"] (one date's Earth Engine pull; default backend.web.live.pull_date) and
+app.config["CRCD_WEB_LIVE_SYNC"] (tests: run a pull inline instead of in a thread).
 """
 from __future__ import annotations
 
@@ -45,6 +54,9 @@ class _State:
         self.results = ResultsCache()
         self.backends = None
         self.layer_lock = threading.Lock()
+        from backend.web.live import Jobs
+
+        self.live_jobs = Jobs()
 
 
 def _state() -> _State:
@@ -107,6 +119,7 @@ def _png(path: str):
 def meta():
     from dashboard import methods as MT
     from backend.web import compare as CMP
+    from backend.web import live as LIVE
     from utils.visualization import CLASS_COLORS, CLASS_NAMES
 
     cfg = _cfg()
@@ -122,6 +135,7 @@ def meta():
                         "classifier": CMP.checkpoint_options("classifier", cfg)},
         "cloud": {"min": CMP.CLOUD_MIN, "max": CMP.CLOUD_MAX, "default": CMP.CLOUD_DEFAULT, "step": 0.05},
         "seed_max": CMP.SEED_MAX,
+        "live": LIVE.limits(),
         "threads": cfg.threads,
         "disclaimer": ("Scores are agreement with Dynamic World weak labels (a pretrained model), not ground truth. "
                        "The 7 test-split AOIs are withheld until the Phase 5 sign-off."),
@@ -202,7 +216,68 @@ def _cached_png(kind: str, key: str, filename: str):
 
 @web_api.get("/compare/<key>/<filename>")
 def compare_png(key, filename):
+    if filename == "download.zip":
+        return _compare_zip(key)
     return _cached_png("compare", key, filename)
+
+
+def _compare_zip(key: str):
+    """One cached comparison as a ZIP (the August dashboard's "Download this comparison"): every image, the scores
+    as CSV, the manifest, and a README that says what the numbers are and are not."""
+    import csv
+    import io
+    import json
+    import zipfile
+
+    cfg = _cfg()
+    if not C.KEY_RE.match(key):
+        raise CAT.NotFound("no such result")
+    d = os.path.join(cfg.cache_dir, "compare", key)
+    man = C.read_json(os.path.join(d, "manifest.json"))
+    if not man:
+        raise CAT.NotFound("no such result")
+    st = man.get("settings") or {}
+    if CAT.is_test(st.get("aoi", ""), cfg):  # defence in depth
+        raise CAT.Refused(CAT.TEST_REFUSAL)
+    from utils.visualization import CLASS_NAMES
+
+    rows = io.StringIO()
+    w = csv.writer(rows)
+    w.writerow(["method", "label", "status", "psnr_hidden_db", "rmse_hidden", "miou_hidden_vs_dw", "agreement_hidden_vs_dw",
+                "miou_whole_vs_dw", *[f"iou_hidden_{c.lower().replace(' ', '_')}" for c in CLASS_NAMES], "seconds"])
+    for m in man.get("methods") or []:
+        s = m.get("scores") or {}
+        iou = list(s.get("iou_hidden") or []) + [None] * len(CLASS_NAMES)
+        w.writerow([m.get("method"), m.get("label"), m.get("status"), s.get("psnr_hidden"), s.get("rmse_hidden"),
+                    s.get("miou_hidden"), s.get("agree_hidden"), s.get("miou_whole"), *iou[:len(CLASS_NAMES)],
+                    m.get("seconds")])
+    readme = "\n".join([
+        "CRCD-Net web app: one gap-filling comparison",
+        "",
+        f"site: {st.get('aoi')}   date: {st.get('date')}   split: {st.get('split')}",
+        f"synthetic cloud cover: {st.get('cloud')}   mask seed: {st.get('seed')}",
+        f"fusion checkpoint: {st.get('fusion_ckpt')}",
+        f"classifier checkpoint: {st.get('classifier_ckpt')}",
+        "",
+        str(man.get("disclaimer") or ""),
+        "",
+        "scores.csv: PSNR / RMSE on the hidden pixels against the real cloud-free optical; mIoU and agreement against",
+        "Dynamic World weak labels (a pretrained model), not ground truth. One scene, one mask: an illustration.",
+        "",
+    ])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.txt", readme)
+        z.writestr("scores.csv", rows.getvalue())
+        z.writestr("manifest.json", json.dumps(man, indent=1))
+        for f in sorted(os.listdir(d)):
+            if C.FILE_RE.match(f):
+                z.write(os.path.join(d, f), f"images/{f}")
+    buf.seek(0)
+    cloud = st.get("cloud")
+    name = (f"crcd_compare_{st.get('aoi')}_{st.get('date')}_c{int(round(float(cloud) * 100)) if cloud is not None else 'x'}"
+            f"_s{st.get('seed')}.zip")
+    return send_file(buf, mimetype="application/zip", as_attachment=True, download_name=name, max_age=0)
 
 
 # ================================================================ change
@@ -221,6 +296,35 @@ def change():
 @web_api.get("/change/<key>/<filename>")
 def change_png(key, filename):
     return _cached_png("change", key, filename)
+
+
+# ================================================================ the August 2-date baseline
+@web_api.get("/baseline")
+def baseline():
+    from backend.web import baseline as BL
+
+    cfg = _cfg()
+    st = _state()
+    a = request.args
+    man = BL.run_baseline(cfg, a.get("aoi"), a.get("d1"), a.get("d2"), st.catalog, st.scenes)
+    return jsonify(_with_urls(man, "baseline"))
+
+
+@web_api.get("/baseline/<key>/<filename>")
+def baseline_png(key, filename):
+    return _cached_png("baseline", key, filename)
+
+
+@web_api.get("/ablation")
+def ablation():
+    from backend.web import ablation as AB
+
+    cfg = _cfg()
+    st = _state()
+    a = request.args
+    if not a.get("aoi"):
+        raise CAT.BadRequest("aoi is required")
+    return jsonify(AB.run_ablation(cfg, a.get("aoi"), a.get("dates"), st.catalog, st.scenes))
 
 
 # ================================================================ provenance (rule-based screening)
@@ -255,6 +359,30 @@ def results():
     cfg = _cfg()
     banned = CAT.test_names(cfg)  # fails closed when splits.json is unreadable
     return jsonify(_state().results.get(cfg, banned))
+
+
+# ================================================================ live areas (Earth Engine, on request)
+@web_api.post("/live")
+def live_start():
+    from backend.web import live as LIVE
+
+    cfg = _cfg()
+    req = LIVE.parse_request(request.get_json(silent=True), cfg)
+    puller = current_app.config.get("CRCD_WEB_LIVE_PULL") or LIVE.pull_date
+    job = _state().live_jobs.start(cfg, req, puller, background=not current_app.config.get("CRCD_WEB_LIVE_SYNC"))
+    return jsonify(job), 202
+
+
+@web_api.get("/live/jobs")
+def live_jobs():
+    return jsonify({"jobs": _state().live_jobs.list()})
+
+
+@web_api.get("/live/jobs/<job_id>")
+def live_job(job_id):
+    if not C.KEY_RE.match(job_id):
+        raise CAT.NotFound("no such live pull")
+    return jsonify(_state().live_jobs.get(job_id))
 
 
 # ================================================================ the built web app (npm run build -> web/dist)

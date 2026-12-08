@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import type { LiveLimits } from './api'
+import { liveBox, prettyAoi } from './format'
+import { boxAround, boxFrom, boxProblem, datesProblem, defaultDates, liveNameOf, sideKm, spreadDates } from './live'
+
+const LIM: LiveLimits = {
+  min_side_km: 1,
+  max_side_km: 10,
+  max_area_km2: 25,
+  earliest: '2017-04-01',
+  latest: '2026-11-28',
+  min_gap_days: 30,
+  n_dates: { min: 2, max: 6, default: 4 },
+  disclaimer: '',
+}
+
+describe('live areas', () => {
+  it('names a box the way the server does, and reads it back', () => {
+    expect(liveNameOf([77.5946, 12.9716, 77.61, 13.0012])).toBe('live_12p9716_77p5946_13p0012_77p6100')
+    expect(liveNameOf([-0.1, -1.5, 0.1, -1.4])).toBe('live_m1p5000_m0p1000_m1p4000_0p1000')
+    expect(liveBox('live_m1p5000_m0p1000_m1p4000_0p1000')).toEqual({ s: -1.5, w: -0.1, n: -1.4, e: 0.1 })
+    expect(prettyAoi('live_17p4150_78p4650_17p4350_78p4950')).toBe('Area 17.425° N 78.480° E')
+    expect(liveBox('custom_18p6600_81p2000')).toBeNull()
+  })
+
+  it('makes boxes from corners or a centre point', () => {
+    expect(boxFrom([78.49, 17.435], [78.465, 17.415])).toEqual([78.465, 17.415, 78.49, 17.435])
+    const b = boxAround(17.425, 78.4775, 2)
+    const [w, h] = sideKm(b)
+    expect(w).toBeCloseTo(2, 1)
+    expect(h).toBeCloseTo(2, 1)
+  })
+
+  it('says what is wrong with a box before it is sent', () => {
+    expect(boxProblem(null, LIM)).toMatch(/Draw a box/)
+    expect(boxProblem([10, 45, 10.005, 45.02], LIM)).toMatch(/at least 1 km/)
+    expect(boxProblem([10, 45, 10.2, 45.2], LIM)).toMatch(/under 10 km/)
+    expect(boxProblem([10, 45, 10.03, 45.02], LIM)).toBeNull()
+  })
+
+  it('spreads dates exactly like the server (halves to even)', () => {
+    expect(spreadDates('2020-01-01', '2020-12-31', 4)).toEqual(['2020-01-01', '2020-05-02', '2020-08-31', '2020-12-31'])
+    expect(spreadDates('2020-01-01', '2021-01-01', 4)).toEqual(['2020-01-01', '2020-05-02', '2020-09-01', '2021-01-01'])
+    // 5 days over 2 gaps: 2.5 -> 2 (Python's round), not 3
+    expect(spreadDates('2020-01-01', '2020-01-06', 3)).toEqual(['2020-01-01', '2020-01-03', '2020-01-06'])
+    expect(spreadDates('bad', '2020-01-06', 3)).toEqual([])
+  })
+
+  it('checks dates and picks sensible defaults', () => {
+    expect(datesProblem('2016-01-01', '2020-01-01', 4, LIM)).toMatch(/between/)
+    expect(datesProblem('2020-01-01', '2020-02-01', 4, LIM)).toMatch(/90 days/)
+    expect(datesProblem('2020-01-01', '2021-01-01', 4, LIM)).toBeNull()
+    expect(defaultDates(LIM)).toEqual({ start: '2021-11-28', end: '2025-11-28' })
+  })
+})

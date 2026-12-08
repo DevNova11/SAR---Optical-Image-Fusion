@@ -1,11 +1,13 @@
 import type { ExpressionSpecification, StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
-import { Map as MapLibreMap, type GeoJSONSource, type MapLayerMouseEvent, type PaddingOptions } from 'maplibre-gl'
+import { Map as MapLibreMap, type GeoJSONSource, type MapLayerMouseEvent, type MapMouseEvent, type PaddingOptions } from 'maplibre-gl'
 import { Earth } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { TipRows, useTooltip } from '../components/Tooltip'
-import type { Aoi } from '../lib/api'
+import { splitName } from '../components/ui'
+import type { Aoi, BBox } from '../lib/api'
 import { SPLIT_COLORS } from '../lib/colors'
 import { fmtLat, fmtLon, prettyAoi } from '../lib/format'
+import { boxFrom } from '../lib/live'
 import { ESRI_IMAGERY, NIGHT_LIGHTS } from './tiles'
 
 /** The night Earth for Home's dark stage, whatever the page theme: VIIRS night lights with a blue atmosphere,
@@ -71,6 +73,15 @@ function geojson(aois: Aoi[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
   }
 }
 
+function boxGeojson(b: BBox | null | undefined): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  if (!b) return { type: 'FeatureCollection', features: [] }
+  const [w, s, e, n] = b
+  return {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } }],
+  }
+}
+
 const REDUCED = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const HOME_CENTER: [number, number] = [70, 14]
 /** Deep enough to see a site's fields and roads; beyond it Esri has no imagery for much of rural India and draws
@@ -85,6 +96,12 @@ export function GlobeMap({
   onSelect,
   focusPadding,
   fill = 0.92,
+  drawing = false,
+  box,
+  boxOk = true,
+  onBox,
+  focusBox,
+  cooperative = true,
 }: {
   aois: Aoi[]
   selected?: string
@@ -93,6 +110,17 @@ export function GlobeMap({
   focusPadding?: () => PaddingOptions
   /** Share of the frame's height the globe's diameter fills at first. */
   fill?: number
+  /** Box-drawing mode (the Any area page): a drag draws a box instead of turning the globe. */
+  drawing?: boolean
+  /** The box to show, [west, south, east, north]. */
+  box?: BBox | null
+  /** false: draw the box in the warning colour (too small, too big). */
+  boxOk?: boolean
+  onBox?: (b: BBox) => void
+  /** Fly to this box whenever it changes (a typed centre point, a picked live area). */
+  focusBox?: BBox | null
+  /** false on a page that is a map tool: plain scroll zooms (Home keeps Ctrl + scroll so the page scrolls). */
+  cooperative?: boolean
 }) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
@@ -103,8 +131,8 @@ export function GlobeMap({
   const interacted = useRef(false)
   const tip = useTooltip()
   const [away, setAway] = useState(false) // zoomed in past the whole-Earth view: offer the way back
-  const cb = useRef({ onSelect, aois, tip, focusPadding })
-  cb.current = { onSelect, aois, tip, focusPadding }
+  const cb = useRef({ onSelect, aois, tip, focusPadding, drawing, onBox })
+  cb.current = { onSelect, aois, tip, focusPadding, drawing, onBox }
 
   useEffect(() => {
     if (!el.current) return
@@ -117,7 +145,7 @@ export function GlobeMap({
         zoom: fitZoom(el.current.clientHeight, fill),
         maxZoom: MAX_ZOOM,
         attributionControl: { compact: true },
-        cooperativeGestures: true,
+        cooperativeGestures: cooperative,
         maxPitch: 0,
         renderWorldCopies: false,
       })
@@ -134,7 +162,11 @@ export function GlobeMap({
       if (ready.current || !m.isStyleLoaded()) return
       ready.current = true
       const colors = SPLIT_COLORS.dark // the stage is black in both themes
-      const color: ExpressionSpecification = ['match', ['get', 'split'], 'train', colors.train, 'val', colors.val, colors.unassigned]
+      const color: ExpressionSpecification = ['match', ['get', 'split'], 'train', colors.train, 'val', colors.val, 'live', colors.live, colors.unassigned]
+      // a drawn box, under the dots
+      m.addSource('box', { type: 'geojson', data: boxGeojson(null) })
+      m.addLayer({ id: 'box-fill', type: 'fill', source: 'box', paint: { 'fill-color': '#5b93ff', 'fill-opacity': 0.16 } })
+      m.addLayer({ id: 'box-line', type: 'line', source: 'box', paint: { 'line-color': '#85adff', 'line-width': 2 } })
       m.addSource('aois', { type: 'geojson', data: geojson(cb.current.aois) })
       // a soft light under each dot, so the sites read as lights on the night Earth rather than map pins
       m.addLayer({
@@ -180,7 +212,7 @@ export function GlobeMap({
           <TipRows
             title={prettyAoi(a.aoi)}
             rows={[
-              ['Split', a.split],
+              ['Split', splitName(a.split)],
               ['Position', `${fmtLat(a.center?.[0])} ${fmtLon(a.center?.[1])}`],
               ['Dates', String(a.dates.length)],
             ]}
@@ -203,6 +235,33 @@ export function GlobeMap({
     m.on('mousedown', stop)
     m.on('touchstart', stop)
     m.on('wheel', stop)
+    // box drawing: press, drag, release; the globe does not turn meanwhile
+    let start: [number, number] | null = null
+    const showBox = (b: BBox | null) => (m.getSource('box') as GeoJSONSource | undefined)?.setData(boxGeojson(b))
+    m.on('mousedown', (e: MapMouseEvent) => {
+      if (!cb.current.drawing || e.originalEvent.button !== 0) return
+      e.preventDefault()
+      start = [e.lngLat.lng, e.lngLat.lat]
+      m.dragPan.disable()
+    })
+    m.on('mousemove', (e: MapMouseEvent) => {
+      if (start) showBox(boxFrom(start, [e.lngLat.lng, e.lngLat.lat]))
+    })
+    const finish = (e: MapMouseEvent) => {
+      if (!start) return
+      const b = boxFrom(start, [e.lngLat.lng, e.lngLat.lat])
+      start = null
+      m.dragPan.enable()
+      if (b[2] > b[0] && b[3] > b[1]) cb.current.onBox?.(b)
+    }
+    m.on('mouseup', finish)
+    // released outside the map: drop the half-drawn box and give the globe back its drag
+    const cancel = () => {
+      if (!start) return
+      start = null
+      m.dragPan.enable()
+    }
+    window.addEventListener('mouseup', cancel)
     let raf = 0
     let last = performance.now()
     const spin = (t: number) => {
@@ -217,6 +276,7 @@ export function GlobeMap({
     raf = requestAnimationFrame(spin)
     return () => {
       window.removeEventListener('resize', pad)
+      window.removeEventListener('mouseup', cancel)
       cancelAnimationFrame(raf)
       m.remove()
       map.current = null
@@ -256,6 +316,33 @@ export function GlobeMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, aois, focusPadding])
 
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    whenReady(() => {
+      ;(m.getSource('box') as GeoJSONSource | undefined)?.setData(boxGeojson(box))
+      m.setPaintProperty('box-fill', 'fill-color', boxOk ? '#5b93ff' : '#e0a447')
+      m.setPaintProperty('box-line', 'line-color', boxOk ? '#85adff' : '#e0a447')
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [box, boxOk])
+
+  useEffect(() => {
+    const m = map.current
+    if (m) m.getCanvas().style.cursor = drawing ? 'crosshair' : ''
+  }, [drawing])
+
+  useEffect(() => {
+    const m = map.current
+    if (!m || !focusBox) return
+    const [w, s, e, n] = focusBox
+    whenReady(() => {
+      interacted.current = true
+      m.fitBounds([[w, s], [e, n]], { padding: 80, maxZoom: 14, duration: REDUCED ? 0 : 2200, essential: false })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusBox])
+
   const wholeEarth = () => {
     const m = map.current
     if (!m || !el.current) return
@@ -264,7 +351,16 @@ export function GlobeMap({
 
   return (
     <>
-      <div ref={el} className="map" aria-label="Globe with the train and validation sites. Drag to turn it, Ctrl + scroll to zoom." role="region" />
+      <div
+        ref={el}
+        className="map"
+        aria-label={
+          drawing
+            ? 'Globe in box-drawing mode: press and drag to draw a box. Ctrl + scroll to zoom.'
+            : 'Globe with the train and validation sites. Drag to turn it, Ctrl + scroll to zoom.'
+        }
+        role="region"
+      />
       {away && (
         <button type="button" className="map-reset" onClick={wholeEarth}>
           <Earth size={15} strokeWidth={2} aria-hidden /> Whole Earth

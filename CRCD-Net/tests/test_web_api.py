@@ -175,7 +175,7 @@ def test_aois_list_train_and_val_only(env):
     assert a["split"] == "val" and a["dates"] == DATES and a["dw_dates"] == DATES
     s, w, n, e = a["bounds"]
     assert -90 < s < n < 90 and -180 < w < e < 180 and a["center"][0] == pytest.approx((s + n) / 2, abs=1e-4)
-    assert body["counts"] == {"train": 1, "val": 1, "test_withheld": 1, "scenes": 4}
+    assert body["counts"] == {"train": 1, "val": 1, "test_withheld": 1, "scenes": 4, "live": 0}
 
 
 @pytest.mark.parametrize("name", [TEST, TEST.upper(), "Secret_Test"])
@@ -521,3 +521,188 @@ def test_transition_groups_and_date_parsing():
     mask = np.array([[False, True, True], [True, False, True]])
     sh = PRV.map_shares(lm, PRV.PRIORITY, mask, n_valid=6)
     assert [r["pixels"] for r in sh] == [1, 1, 1, 1] and abs(sum(r["fraction"] for r in sh) - 4 / 6) < 1e-12
+
+
+# ================================================================ live areas (Earth Engine on request; faked here)
+LIVE_BOX = [10.0, 45.0, 10.03, 45.02]  # ~2.4 x 2.2 km, far from the synthetic scenes
+LIVE_BODY = {"bbox": LIVE_BOX, "start": "2020-01-01", "end": "2021-01-01", "n_dates": 4}
+
+
+def _fake_pull(calls, fail=()):
+    def pull(cfg, req, date, log):
+        calls.append(date)
+        if date in fail:
+            raise RuntimeError(f"no cloud-free Sentinel-2 image near {date}\nsecond line")
+        log(f"{date}: fake pull")
+        _write_scene(cfg.live, req["aoi"], date, seed=len(calls))
+    return pull
+
+
+def test_live_helpers():
+    from backend.web import live as LIVE
+    import datetime as dt
+
+    assert LIVE.live_name([77.5946, 12.9716, 77.61, 13.0012]) == "live_12p9716_77p5946_13p0012_77p6100"
+    assert LIVE.live_name([-0.1, -1.5, 0.1, -1.4]) == "live_m1p5000_m0p1000_m1p4000_0p1000"
+    assert LIVE.spread_dates(dt.date(2020, 1, 1), dt.date(2020, 12, 31), 4) == \
+        ["2020-01-01", "2020-05-02", "2020-08-31", "2020-12-31"]
+    w, h = LIVE.side_km(LIVE_BOX)
+    assert 2.0 < w < 2.6 and 2.1 < h < 2.3
+    lim = LIVE.limits(dt.date(2026, 12, 8))
+    assert lim["latest"] == "2026-11-28" and lim["n_dates"]["default"] == 4 and "not evidence" in lim["disclaimer"]
+
+
+def test_live_request_validation(env):
+    c = env["client"]
+    bad = [
+        None,
+        {**LIVE_BODY, "bbox": [10, 45, 10.03]},
+        {**LIVE_BODY, "bbox": [10.03, 45, 10.0, 45.02]},  # west > east
+        {**LIVE_BODY, "bbox": [10, 45, 10.005, 45.02]},  # 0.4 km wide
+        {**LIVE_BODY, "bbox": [10, 45, 10.2, 45.2]},  # ~15 x 22 km
+        {**LIVE_BODY, "bbox": [10, 45, "x", 45.02]},
+        {**LIVE_BODY, "start": "2015-01-01"},
+        {**LIVE_BODY, "end": "2099-01-01"},
+        {**LIVE_BODY, "start": "2020-13-01"},
+        {**LIVE_BODY, "end": "2020-02-01"},  # 31 days for 4 dates
+        {**LIVE_BODY, "n_dates": 9},
+        {**LIVE_BODY, "n_dates": True},
+    ]
+    for body in bad:
+        r = c.post("/api/web/live", json=body)
+        assert r.status_code == 400, (body, r.get_json())
+    assert c.get("/api/web/meta").get_json()["live"]["max_area_km2"] == 25.0
+
+
+def test_live_refuses_boxes_over_test_sites_and_fails_closed(env):
+    from dashboard.leaflet_map import bounds_from_geotiff
+
+    calls = []
+    env["client"].application.config.update(CRCD_WEB_LIVE_PULL=_fake_pull(calls), CRCD_WEB_LIVE_SYNC=True)
+    s, w, n, e = bounds_from_geotiff(os.path.join(env["cfg"].data_dir, f"{TEST}_{DATES[0]}_S2.tif"))
+    box = [round(w - 0.005, 4), round(s - 0.005, 4), round(w + 0.02, 4), round(s + 0.015, 4)]  # covers its corner
+    r = env["client"].post("/api/web/live", json={**LIVE_BODY, "bbox": box})
+    assert r.status_code == 403 and TEST not in json.dumps(r.get_json()) and "test" in r.get_json()["error"]
+    near = [round(e + 0.004, 4), s, round(e + 0.03, 4), round(s + 0.02, 4)]  # inside the 1 km margin
+    assert env["client"].post("/api/web/live", json={**LIVE_BODY, "bbox": near}).status_code == 403
+    (env["root"] / "evaluation" / "splits.json").write_text("{not json")
+    r = env["client"].post("/api/web/live", json=LIVE_BODY)
+    assert r.status_code == 503 and calls == []
+
+
+def test_live_pull_lists_and_serves_the_area_outside_the_study(env):
+    c = env["client"]
+    calls = []
+    c.application.config.update(CRCD_WEB_LIVE_PULL=_fake_pull(calls, fail={"2020-05-02"}), CRCD_WEB_LIVE_SYNC=True)
+    before = c.get("/api/web/aois").get_json()["counts"]
+    r = c.post("/api/web/live", json=LIVE_BODY)
+    assert r.status_code == 202
+    job = r.get_json()
+    aoi = "live_45p0000_10p0000_45p0200_10p0300"
+    assert job["aoi"] == aoi and job["state"] == "done" and job["done"] == job["total"] == 4
+    assert job["ok"] == ["2020-01-01", "2020-09-01", "2021-01-01"] and list(job["failed"]) == ["2020-05-02"]
+    assert "second line" not in job["failed"]["2020-05-02"]
+    assert c.get(f"/api/web/live/jobs/{job['id']}").get_json()["state"] == "done"
+    assert c.get("/api/web/live/jobs").get_json()["jobs"][0]["id"] == job["id"]
+    assert c.get("/api/web/live/jobs/nothex").status_code == 404
+    body = c.get("/api/web/aois").get_json()
+    item = next(a for a in body["aois"] if a["aoi"] == aoi)
+    assert item["split"] == "live" and item["dates"] == job["ok"] and item["dw_dates"] == job["ok"]
+    assert body["counts"]["live"] == 1 and body["counts"]["scenes"] == before["scenes"]
+    assert c.get(f"/api/web/layer/{aoi}/2020-01-01/s2_rgb.png").status_code == 200
+    r = c.get(f"/api/web/change?aoi={aoi}&d1=2020-01-01&d2=2021-01-01&source=dw")
+    assert r.status_code == 200 and r.get_json()["settings"]["aoi"] == aoi
+    # saved apart from the study's data/, with a .gitignore of '*'
+    live = env["cfg"].live
+    assert os.path.dirname(live) == env["cfg"].data_dir and open(os.path.join(live, ".gitignore")).read().endswith("*\n")
+    assert not [f for f in os.listdir(env["cfg"].data_dir) if f.startswith("live_")]
+    # the same box again: finished dates are not pulled twice
+    calls.clear()
+    job2 = c.post("/api/web/live", json=LIVE_BODY).get_json()
+    assert calls == ["2020-05-02"] and job2["ok"] == ["2020-01-01", "2020-09-01", "2021-01-01"]
+
+
+def test_live_jobs_one_at_a_time_and_total_failure(env):
+    from backend.web import live as LIVE
+
+    jobs = LIVE.Jobs()
+    req = LIVE.parse_request(LIVE_BODY, env["cfg"])
+    gate = __import__("threading").Event()
+
+    def slow(cfg, r, d, log):
+        gate.wait(5)
+        raise RuntimeError("no radar pass")
+
+    first = jobs.start(env["cfg"], req, slow, background=True)
+    with pytest.raises(LIVE.Busy):
+        jobs.start(env["cfg"], req, slow, background=True)
+    gate.set()
+    for _ in range(100):
+        if jobs.get(first["id"])["state"] == "failed":
+            break
+        __import__("time").sleep(0.05)
+    done = jobs.get(first["id"])
+    assert done["state"] == "failed" and done["ok"] == [] and len(done["failed"]) == 4 and done["error"]
+    assert done["finished"] and done["seconds"] is not None
+
+
+def test_compare_zip_download(env):
+    import zipfile
+
+    c = env["client"]
+    m = c.post("/api/web/compare", json={"aoi": VAL, "date": DATES[0], "cloud": 0.25, "seed": 1}).get_json()
+    r = c.get(f"/api/web/compare/{m['key']}/download.zip")
+    assert r.status_code == 200 and r.mimetype == "application/zip"
+    assert f"crcd_compare_{VAL}_{DATES[0]}_c25_s1.zip" in r.headers["Content-Disposition"]
+    z = zipfile.ZipFile(io.BytesIO(r.data))
+    names = set(z.namelist())
+    assert {"README.txt", "scores.csv", "manifest.json", "images/true_optical.png", "images/fusion_filled.png"} <= names
+    rows = z.read("scores.csv").decode().splitlines()
+    assert rows[0].startswith("method,label,status,psnr_hidden_db") and len(rows) == 1 + len(MT.METHODS)
+    assert "not ground truth" in z.read("README.txt").decode()
+    assert c.get("/api/web/compare/0123456789abcdef0123/download.zip").status_code == 404
+    assert c.get("/api/web/compare/nothex/download.zip").status_code == 404
+
+
+def test_baseline_two_date_difference(env):
+    c = env["client"]
+    r = c.get(f"/api/web/baseline?aoi={TRAIN}&d1={DATES[1]}&d2={DATES[0]}")
+    assert r.status_code == 200, r.get_data(as_text=True)
+    m = r.get_json()
+    assert m["cached"] is False and m["settings"]["d1"] == DATES[0] and m["settings"]["d2"] == DATES[1]
+    st = m["stats"]
+    assert st["valid_pixels"] > 0 and 0 <= st["changed_fraction"] <= 1 and st["threshold_method"] == "otsu"
+    assert abs(st["changed_area_km2"] - st["changed_pixels"] * 1e-4) < 1e-9
+    assert "not land-cover change" in m["disclaimer"] and m["direction"]["label"]
+    for url in m["images"].values():
+        img = c.get(url)
+        assert img.status_code == 200 and img.mimetype == "image/png", url
+    assert c.get(f"/api/web/baseline?aoi={TRAIN}&d1={DATES[0]}&d2={DATES[1]}").get_json()["cached"] is True
+    assert c.get(f"/api/web/baseline?aoi={TEST}&d1={DATES[0]}&d2={DATES[1]}").status_code == 403
+    assert c.get(f"/api/web/baseline?aoi={TRAIN}&d1={DATES[0]}&d2={DATES[0]}").status_code == 400
+    assert c.get(f"/api/web/baseline?aoi={TRAIN}&d1={DATES[0]}").status_code == 400
+
+
+def test_ablation_builds_on_a_cached_screening(env):
+    c = env["client"]
+    r = c.get(f"/api/web/ablation?aoi={VAL}")
+    assert r.status_code == 404 and "screening" in r.get_json()["error"]  # never starts the slow engine itself
+    assert c.get(f"/api/web/provenance?aoi={VAL}").status_code == 200
+    r = c.get(f"/api/web/ablation?aoi={VAL}")
+    assert r.status_code == 200, r.get_data(as_text=True)
+    m = r.get_json()
+    assert m["cached"] is False and m["settings"]["dates"] == DATES and m["pair"] == [DATES[0], DATES[-1]]
+    assert [s["stage"] for s in m["stages"]] == [1, 2, 3, 4, 5, 6, 7]
+    for s in m["stages"]:
+        assert s["name"] and s["what"] and s["dates"] >= 2
+        f = s["changed_fraction"]
+        assert f is None or 0.0 <= f <= 1.0, s
+    two = [s for s in m["stages"] if s["stage"] <= 5]
+    assert all(s["valid_pixels"] == two[0]["valid_pixels"] > 0 for s in two)
+    assert "never evaluated" in m["disclaimer"] or "never checked" in m["disclaimer"]
+    base = c.get(f"/api/web/baseline?aoi={VAL}&d1={DATES[0]}&d2={DATES[-1]}").get_json()
+    assert base["cached"] is True and m["stages"][2]["changed_pixels"] == base["stats"]["changed_pixels"]
+    assert c.get(f"/api/web/ablation?aoi={VAL}").get_json()["cached"] is True
+    assert c.get(f"/api/web/ablation?aoi={TEST}").status_code == 403
+    assert c.get("/api/web/ablation").status_code == 400
+

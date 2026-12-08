@@ -4,6 +4,7 @@ point everything at a temp dir), else from the environment.
     CRCD_DASHBOARD_DATA_DIR   scene GeoTIFFs (default <root>/data; same variable as the Streamlit dashboard)
     CRCD_WEB_CACHE            rendered PNGs and comparison / change results (default <root>/web_cache)
     CRCD_WEB_THREADS          torch threads for on-demand inference (default 2: the CPU is busy training)
+    CRCD_WEB_LIVE_DIR         live areas pulled from Earth Engine (default <data dir>/live; never the study's data/)
     CRCD_FUSION_CKPT / CRCD_CLASSIFIER_CKPT   default checkpoints (handled by dashboard/methods.py)
 """
 from __future__ import annotations
@@ -22,6 +23,12 @@ class WebConfig:
     logs_dir: str
     splits_path: str
     threads: int = 2
+    live_dir: str = ""
+
+    @property
+    def live(self) -> str:
+        """Where live areas (pulled from Earth Engine on request) are saved: apart from the study's frozen data/."""
+        return self.live_dir or os.path.join(self.data_dir, "live")
 
     def with_(self, **kw) -> "WebConfig":
         return replace(self, **kw)
@@ -43,4 +50,5 @@ def from_env(root: str = PROJECT_ROOT, env=None) -> WebConfig:
         logs_dir=os.path.join(root, "logs"),
         splits_path=os.path.join(root, "evaluation", "splits.json"),
         threads=_int(env.get("CRCD_WEB_THREADS"), 2),
+        live_dir=env.get("CRCD_WEB_LIVE_DIR") or "",
     )

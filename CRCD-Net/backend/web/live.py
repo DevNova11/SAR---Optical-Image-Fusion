@@ -1,0 +1,330 @@
+"""Live areas: Sentinel-1, Sentinel-2 and Dynamic World pulled from Earth Engine for a box drawn anywhere.
+
+This brings back the August Streamlit dashboard's "Custom Location (live GEE pull)" on the web app, with the same
+pipeline (``gee_data_collection.collect_date``: cloud-masked S2 median and speckle-filtered S1 median over +/-45
+days, on the AOI's UTM grid at 10 m) plus Dynamic World on the same grid (``semantics/dw_labels.py`` format). The
+pulled GeoTIFFs go to ``cfg.live`` (default ``data/live/``), NEVER to the study's frozen ``data/``: a live area is
+outside the study, has no split, and nothing computed on it is evidence.
+
+Guards (all checked before Earth Engine is touched):
+  * the box must not overlap any test-split AOI's footprint (1 km margin); the refusal never names the AOI, and
+    without a readable splits.json nothing is pulled (fail closed, same rule as the catalogue);
+  * each side 1..10 km, area at most 25 km2 (CPU inference and a synchronous download);
+  * dates between EARLIEST and today - MIN_DAYS_OLD, start before end, far enough apart for distinct dates;
+  * one pull at a time (Earth Engine quota, and the CPU is shared with training).
+
+A pull runs in a background thread; the client polls the job. Dates that fail (no cloud-free image in the window,
+no radar pass, a download error) are reported and skipped; the area is usable with the dates that succeeded.
+Files are written under ``.partial/`` and moved into place only when a date's S1, S2 and DW all exist, S1 last
+(the catalogue lists a date once S1 and S2 are both present).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import math
+import os
+import shutil
+import threading
+import time
+import uuid
+from collections import OrderedDict
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+from backend.web import catalog as CAT
+from backend.web.config import WebConfig
+
+MIN_SIDE_KM = 1.0
+MAX_SIDE_KM = 10.0
+MAX_AREA_KM2 = 25.0
+EARLIEST = "2017-04-01"  # Sentinel-2 surface reflectance coverage is patchy before this
+MIN_DAYS_OLD = 10  # same as the August dashboard (dashboard/common.py)
+MIN_DATES, MAX_DATES, DEFAULT_DATES = 2, 6, 4
+MIN_GAP_DAYS = 30  # between consecutive spread dates
+TEST_MARGIN_DEG = 0.01  # ~1 km around every test footprint
+KEEP_JOBS = 20
+
+DISCLAIMER = ("Live area: pulled from Earth Engine on request, outside the study (no split, never trained on or "
+              "scored in the evaluation). Scores here are agreement with Dynamic World weak labels on synthetic "
+              "clouds, an illustration only, not evidence.")
+TEST_OVERLAP = ("this box overlaps a site held out for testing; draw it somewhere else "
+                "(the test sites stay hidden until the Phase 5 sign-off)")
+
+
+class Busy(CAT.WebError):
+    status = 409
+
+
+# ================================================================ geometry, names, dates
+def _num(v, what: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
+        raise CAT.BadRequest(f"{what} must be a number")
+    return float(v)
+
+
+def side_km(bbox: Sequence[float]) -> Tuple[float, float]:
+    """(width, height) in km of a WGS84 box [west, south, east, north] (equirectangular; fine at these sizes)."""
+    w, s, e, n = bbox
+    mid = math.radians((s + n) / 2)
+    return (e - w) * 111.320 * math.cos(mid), (n - s) * 110.574
+
+
+def _coord(x: float) -> str:
+    return f"{abs(x):.4f}".replace(".", "p") if x >= 0 else "m" + f"{abs(x):.4f}".replace(".", "p")
+
+
+def live_name(bbox: Sequence[float]) -> str:
+    """live_<south>_<west>_<north>_<east>, 4 decimals (~10 m), '.' -> 'p', '-' -> 'm'; the same box, the same name."""
+    w, s, e, n = bbox
+    return CAT.LIVE_PREFIX + "_".join(_coord(x) for x in (s, w, n, e))
+
+
+def parse_bbox(raw) -> List[float]:
+    if not isinstance(raw, (list, tuple)) or len(raw) != 4:
+        raise CAT.BadRequest("bbox must be [west, south, east, north] in degrees")
+    w, s, e, n = (round(_num(v, "bbox"), 4) for v in raw)
+    if not (-180 <= w < e <= 180):
+        raise CAT.BadRequest("bbox: west must be less than east, both within -180..180")
+    if not (-56 <= s < n <= 84):
+        raise CAT.BadRequest("bbox: south must be less than north, within -56..84 (Sentinel-2 coverage)")
+    width, height = side_km((w, s, e, n))
+    if min(width, height) < MIN_SIDE_KM:
+        raise CAT.BadRequest(f"the box is {width:.2f} x {height:.2f} km; each side must be at least {MIN_SIDE_KM:g} km")
+    if max(width, height) > MAX_SIDE_KM or width * height > MAX_AREA_KM2:
+        raise CAT.BadRequest(f"the box is {width:.1f} x {height:.1f} km; keep each side under {MAX_SIDE_KM:g} km "
+                             f"and the area under {MAX_AREA_KM2:g} km2")
+    return [w, s, e, n]
+
+
+def _day(v, what: str) -> dt.date:
+    try:
+        return dt.date.fromisoformat(CAT.check_date(v))
+    except ValueError as exc:
+        raise CAT.BadRequest(f"{what} is not a real date") from exc
+
+
+def latest_date(today: Optional[dt.date] = None) -> dt.date:
+    return (today or dt.date.today()) - dt.timedelta(days=MIN_DAYS_OLD)
+
+
+def spread_dates(start: dt.date, end: dt.date, n: int) -> List[str]:
+    """n dates from start to end inclusive, evenly spaced (the August dashboard spread 4 the same way)."""
+    span = (end - start).days
+    return [(start + dt.timedelta(days=round(i * span / (n - 1)))).isoformat() for i in range(n)]
+
+
+def parse_dates(body: Dict, today: Optional[dt.date] = None) -> List[str]:
+    start, end = _day(body.get("start"), "start"), _day(body.get("end"), "end")
+    n = body.get("n_dates", DEFAULT_DATES)
+    if isinstance(n, bool) or not isinstance(n, int) or not MIN_DATES <= n <= MAX_DATES:
+        raise CAT.BadRequest(f"n_dates must be an integer in {MIN_DATES}..{MAX_DATES}")
+    first, last = dt.date.fromisoformat(EARLIEST), latest_date(today)
+    if start < first or end > last:
+        raise CAT.BadRequest(f"dates must be between {first.isoformat()} and {last.isoformat()}")
+    if (end - start).days < MIN_GAP_DAYS * (n - 1):
+        raise CAT.BadRequest(f"{n} dates need at least {MIN_GAP_DAYS * (n - 1)} days between start and end")
+    return spread_dates(start, end, n)
+
+
+# ================================================================ the test-split guard
+_fp_lock = threading.Lock()
+_fp_cache: Dict[tuple, List[Tuple[float, float, float, float]]] = {}
+
+
+def test_footprints(cfg: WebConfig) -> List[Tuple[float, float, float, float]]:
+    """(south, west, north, east) of every test AOI, from the HEADERS of its S2 files (pixels are never read and
+    nothing about them is returned to a client). Fails closed through read_splits."""
+    import glob
+
+    test = CAT.read_splits(cfg)["test"]
+    key = (cfg.data_dir, tuple(test), CAT._mtime(cfg.data_dir))
+    with _fp_lock:
+        if key in _fp_cache:
+            return _fp_cache[key]
+    from dashboard.leaflet_map import bounds_from_geotiff
+
+    out = []
+    for a in test:
+        files = sorted(glob.glob(os.path.join(cfg.data_dir, f"{glob.escape(a)}_*_S2.tif")))
+        for p in files[:1]:
+            try:
+                out.append(tuple(bounds_from_geotiff(p)))
+            except Exception:
+                continue
+    with _fp_lock:
+        _fp_cache.clear()
+        _fp_cache[key] = out
+    return out
+
+
+def overlaps_test(cfg: WebConfig, bbox: Sequence[float]) -> bool:
+    w, s, e, n = bbox
+    m = TEST_MARGIN_DEG
+    return any(not (e < fw - m or w > fe + m or n < fs - m or s > fn + m) for fs, fw, fn, fe in test_footprints(cfg))
+
+
+def parse_request(body, cfg: WebConfig, today: Optional[dt.date] = None) -> Dict:
+    if not isinstance(body, dict):
+        raise CAT.BadRequest("send a JSON object: {bbox: [west, south, east, north], start, end, n_dates?}")
+    bbox = parse_bbox(body.get("bbox"))
+    dates = parse_dates(body, today)
+    if overlaps_test(cfg, bbox):
+        raise CAT.Refused(TEST_OVERLAP)
+    width, height = side_km(bbox)
+    return {"aoi": live_name(bbox), "bbox": bbox, "dates": dates,
+            "size_km": [round(width, 2), round(height, 2)], "area_km2": round(width * height, 2)}
+
+
+# ================================================================ files
+def live_dir(cfg: WebConfig) -> str:
+    """Create the live folder with a .gitignore of '*' (pulled imagery never goes into git)."""
+    d = cfg.live
+    os.makedirs(d, exist_ok=True)
+    gi = os.path.join(d, ".gitignore")
+    if not os.path.exists(gi):
+        try:
+            with open(gi, "w") as f:
+                f.write("# live areas pulled by the CRCD-Net web app from Earth Engine; never commit them\n*\n")
+        except OSError:
+            pass
+    return d
+
+
+KINDS = ("S2", "DW", "S1")  # move order: S1 last, so a date is listed only once it is complete
+
+
+def have_date(cfg: WebConfig, aoi: str, date: str) -> bool:
+    return all(os.path.exists(os.path.join(cfg.live, f"{aoi}_{date}_{k}.tif")) for k in KINDS)
+
+
+def pull_date(cfg: WebConfig, req: Dict, date: str, log: Callable[[str], None]) -> None:
+    """The real pull: one date's S2 + S1 (gee_data_collection, the study's own recipe) and Dynamic World on the S2
+    grid. Never calls ee.Authenticate()."""
+    import numpy as np
+
+    import gee_data_collection as gdc
+    from data_tools import real_cloud_export as RCE
+    from land_cover import build_dw_snapshot
+    from semantics.dw_labels import DW_CLASS_BANDS
+    from validate_export import validate_geotiff_pair
+
+    gdc.init()
+    import ee
+
+    aoi = req["aoi"]
+    out = live_dir(cfg)
+    tmp = os.path.join(out, ".partial", f"{aoi}_{date}")
+    os.makedirs(tmp, exist_ok=True)
+    w, s, e, n = req["bbox"]
+    geom = ee.Geometry.Rectangle([w, s, e, n])
+    crs = gdc.get_utm_epsg(geom)
+    log(f"{date}: Sentinel-2 and Sentinel-1 composites (+/-{gdc.DEFAULT_WINDOW_DAYS} days, {crs})")
+    paths = gdc.collect_date(geom, date, aoi, out_dir=tmp, crs=crs)
+    validate_geotiff_pair(paths["s1"], paths["s2"])
+    log(f"{date}: Dynamic World labels")
+    grid = RCE.aoi_grid(aoi, data_dir=tmp)
+    dw = build_dw_snapshot(RCE.region_of(grid), date, window_days=gdc.DEFAULT_WINDOW_DAYS, bands=DW_CLASS_BANDS)
+    RCE.download_to_grid(dw.multiply(200).round().toUint8(), grid, os.path.join(tmp, f"{aoi}_{date}_DW.tif"),
+                         np.uint8, 255, DW_CLASS_BANDS,
+                         {"dw_scene": f"nearest scene with coverage to {date} (+/-{gdc.DEFAULT_WINDOW_DAYS} d)",
+                          "prob_scale": "200", "bands": ",".join(DW_CLASS_BANDS), "live_area": "1"})
+    for k in KINDS:
+        os.replace(os.path.join(tmp, f"{aoi}_{date}_{k}.tif"), os.path.join(out, f"{aoi}_{date}_{k}.tif"))
+    shutil.rmtree(tmp, ignore_errors=True)  # only this pull's own scratch files
+
+
+# ================================================================ jobs
+def _now() -> str:
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+class Jobs:
+    """At most one pull at a time; the last KEEP_JOBS jobs stay readable (in memory: a restart forgets them, the
+    files stay)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._jobs: "OrderedDict[str, Dict]" = OrderedDict()
+
+    def _public(self, job: Dict) -> Dict:
+        return {k: (list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v) for k, v in job.items()}
+
+    def get(self, job_id: str) -> Dict:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                raise CAT.NotFound("no such live pull (the API may have restarted; the files it finished are kept)")
+            return self._public(job)
+
+    def list(self) -> List[Dict]:
+        with self._lock:
+            return [self._public(j) for j in reversed(self._jobs.values())]
+
+    def start(self, cfg: WebConfig, req: Dict, puller: Callable = pull_date, background: bool = True) -> Dict:
+        with self._lock:
+            if any(j["state"] in ("queued", "running") for j in self._jobs.values()):
+                raise Busy("another area is downloading; wait for it to finish")
+            job = {"id": uuid.uuid4().hex[:20], "aoi": req["aoi"], "bbox": list(req["bbox"]), "dates": list(req["dates"]),
+                   "size_km": req.get("size_km"), "area_km2": req.get("area_km2"), "state": "queued",
+                   "done": 0, "total": len(req["dates"]), "ok": [], "failed": {}, "log": [], "error": None,
+                   "started": _now(), "finished": None, "seconds": None}
+            self._jobs[job["id"]] = job
+            while len(self._jobs) > KEEP_JOBS:
+                self._jobs.popitem(last=False)
+        if background:
+            threading.Thread(target=self._run, args=(cfg, req, job, puller), daemon=True,
+                             name=f"live-{job['id']}").start()
+        else:
+            self._run(cfg, req, job, puller)
+        return self.get(job["id"])
+
+    def _run(self, cfg: WebConfig, req: Dict, job: Dict, puller: Callable) -> None:
+        t0 = time.time()
+
+        def log(msg: str) -> None:
+            with self._lock:
+                job["log"].append(f"{dt.datetime.now().strftime('%H:%M:%S')} {msg}")
+                del job["log"][:-50]
+
+        with self._lock:
+            job["state"] = "running"
+        try:
+            live_dir(cfg)
+            for d in req["dates"]:
+                if have_date(cfg, req["aoi"], d):
+                    log(f"{d}: already downloaded")
+                    ok = True
+                else:
+                    try:
+                        puller(cfg, req, d, log)
+                        ok = have_date(cfg, req["aoi"], d)
+                        if not ok:
+                            raise RuntimeError("the download finished without all three files")
+                        log(f"{d}: done")
+                    except Exception as exc:  # one date failing does not stop the others
+                        msg = f"{type(exc).__name__}: {exc}".splitlines()[0][:240]
+                        log(f"{d}: failed ({msg})")
+                        with self._lock:
+                            job["failed"][d] = msg
+                        ok = False
+                with self._lock:
+                    job["done"] += 1
+                    if ok:
+                        job["ok"].append(d)
+            with self._lock:
+                job["state"] = "done" if job["ok"] else "failed"
+                if not job["ok"]:
+                    job["error"] = "no date could be downloaded; try other dates or a box over land"
+        except Exception as exc:
+            with self._lock:
+                job["state"] = "failed"
+                job["error"] = f"{type(exc).__name__}: {exc}".splitlines()[0][:300]
+        finally:
+            with self._lock:
+                job["finished"] = _now()
+                job["seconds"] = round(time.time() - t0, 1)
+
+
+def limits(today: Optional[dt.date] = None) -> Dict:
+    return {"min_side_km": MIN_SIDE_KM, "max_side_km": MAX_SIDE_KM, "max_area_km2": MAX_AREA_KM2,
+            "earliest": EARLIEST, "latest": latest_date(today).isoformat(), "min_gap_days": MIN_GAP_DAYS,
+            "n_dates": {"min": MIN_DATES, "max": MAX_DATES, "default": DEFAULT_DATES}, "disclaimer": DISCLAIMER}

@@ -1,8 +1,8 @@
-import { Play, RotateCcw } from 'lucide-react'
+import { Download, Play, RotateCcw } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { CompositionBars, GroupedBars } from '../components/charts'
 import { ImageTile } from '../components/ImageTile'
-import { Callout, Chip, Disclosure, DwCaveat, ErrorNote, FigTitle, Segmented, Slider, SplitBadge, Spinner, Stepper, Takeaway } from '../components/ui'
+import { Callout, Chip, Disclosure, DwCaveat, ErrorNote, FigTitle, LiveNote, Segmented, SiteOptions, Slider, SplitBadge, Spinner, Stepper, Takeaway } from '../components/ui'
 import { api, type Aoi, type CompareResult, type MethodId, type MethodResult } from '../lib/api'
 import { orderSeries, seriesColors } from '../lib/colors'
 import { pickAoi, useData } from '../lib/data'
@@ -174,6 +174,7 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
           />
         </div>
       </div>
+      {aoi.split === 'live' && <LiveNote />}
 
       <div className="workbench">
         <section className="fig" aria-labelledby="fig1">
@@ -279,10 +280,15 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
                 </span>
               )}
               {run.status === 'idle' && last && (
-                <span className="small muted">
-                  {last.cached ? 'From cache' : `Computed in ${fmtSeconds(last.elapsed)}`} · {fmtPct(last.scene.hidden_fraction)} of valid pixels
-                  hidden
-                </span>
+                <>
+                  <span className="small muted">
+                    {last.cached ? 'From cache' : `Computed in ${fmtSeconds(last.elapsed)}`} · {fmtPct(last.scene.hidden_fraction)} of valid pixels
+                    hidden
+                  </span>
+                  <a className="btn small" href={`/api/web/compare/${last.key}/download.zip`} download>
+                    <Download size={15} aria-hidden /> Download this comparison (ZIP)
+                  </a>
+                </>
               )}
               {run.status === 'error' && <ErrorNote error={run.error} onRetry={start} />}
             </div>
@@ -350,19 +356,7 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
 function SitePicker({ aois, value, onChange, withheld }: { aois: Aoi[]; value: string; onChange: (a: string) => void; withheld?: number }) {
   return (
     <select className="select" aria-label="Site" value={value} onChange={(e) => onChange(e.target.value)}>
-      {(['val', 'train', 'unassigned'] as const).map((s) => {
-        const items = aois.filter((a) => a.split === s)
-        if (!items.length) return null
-        return (
-          <optgroup key={s} label={s === 'val' ? `Validation (${items.length})` : s === 'train' ? `Training (${items.length})` : 'Other'}>
-            {items.map((a) => (
-              <option key={a.aoi} value={a.aoi}>
-                {prettyAoi(a.aoi)}
-              </option>
-            ))}
-          </optgroup>
-        )
-      })}
+      <SiteOptions aois={aois} />
       {withheld ? <option disabled>{withheld} test sites withheld until sign‑off</option> : null}
     </select>
   )

@@ -8,6 +8,7 @@ import { useRoute } from './lib/router'
 import { ThemeContext, useThemeState } from './lib/theme'
 import { Change } from './pages/Change'
 import { Explorer } from './pages/Explorer'
+import { LiveArea } from './pages/LiveArea'
 import { Overview } from './pages/Overview'
 import { Provenance } from './pages/Provenance'
 import { Results } from './pages/Results'
@@ -33,6 +34,9 @@ export default function App() {
 
   let page
   switch (route.page) {
+    case 'live':
+      page = <LiveArea navigate={navigate} />
+      break
     case 'explorer':
       page = <Explorer params={route.params} navigate={navigate} />
       break

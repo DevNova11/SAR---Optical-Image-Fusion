@@ -1156,6 +1156,7 @@ Found by re-checking the 27 Nov write-up. These replace the matching statements 
     - The partial log was kept as `…northwest.stopped_20261208_1724.out`. No weights and no `.done` were written.
     - Its lock was released, so one of the 2 remaining workers reruns it from scratch (same seed and recipe).
     - Worker 3's LOLO waiter was stopped too. Workers 1 and 2 claim all 8 LOLO jobs.
+  - 17:33, speed with 2 workers, measured over a window rather than the running average: deccan_south 5.5 s/it (iterations 200–250), gulf 6.1 s/it (150–200). That is about 1.8 times the single-job throughput, so 2 workers get more done than 3 did. One possible cause is the slower efficiency cores on this CPU, but that was not checked.
 - **Results:** to follow when the runs finish.
 
 ## Post-Phase 5: real clouds on val, rc1 (expectations written 2026-12-07 22:09, before any result; post hoc, val only; user: "do all these")

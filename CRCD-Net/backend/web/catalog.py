@@ -19,6 +19,7 @@ from backend.web.config import WebConfig
 from dashboard import methods as MT
 
 AOI_RE = re.compile(r"^[A-Za-z0-9_-]{1,120}$")
+LIVE_PREFIX = "live_"  # live areas (backend/web/live.py) are named live_<s>_<w>_<n>_<e> and saved in cfg.live
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -93,6 +94,15 @@ def check_date(date) -> str:
     return date
 
 
+def is_live(aoi) -> bool:
+    return isinstance(aoi, str) and aoi.startswith(LIVE_PREFIX)
+
+
+def scene_dir(cfg: WebConfig, aoi: str) -> str:
+    """The folder holding an AOI's GeoTIFFs: live areas apart from the study's data/."""
+    return cfg.live if is_live(aoi) else cfg.data_dir
+
+
 def split_label(aoi: str, splits: Dict[str, List[str]]) -> str:
     for k in ("train", "val"):
         if aoi in splits.get(k, []):
@@ -102,8 +112,9 @@ def split_label(aoi: str, splits: Dict[str, List[str]]) -> str:
 
 # ================================================================ catalogue
 class Catalog:
-    """aoi -> {aoi, split, dates, dw_dates, bounds (s, w, n, e), center (lat, lon)}; rebuilt when data/ or
-    splits.json changes (a directory's mtime changes when files are added or removed)."""
+    """aoi -> {aoi, split, dates, dw_dates, bounds (s, w, n, e), center (lat, lon)}; rebuilt when data/, the live
+    folder or splits.json changes (a directory's mtime changes when files are added or removed). Live areas get
+    split "live": they are outside the study (no split), pulled on request."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -112,7 +123,7 @@ class Catalog:
 
     def items(self, cfg: WebConfig) -> Dict[str, Dict]:
         splits = read_splits(cfg)  # fail closed before anything is listed
-        key = (cfg.data_dir, cfg.splits_path, _mtime(cfg.splits_path), _mtime(cfg.data_dir))
+        key = (cfg.data_dir, cfg.live, cfg.splits_path, _mtime(cfg.splits_path), _mtime(cfg.data_dir), _mtime(cfg.live))
         with self._lock:
             if key != self._key:
                 self._items = self._build(cfg, splits)
@@ -123,23 +134,27 @@ class Catalog:
     def _build(cfg: WebConfig, splits) -> Dict[str, Dict]:
         banned = {a.lower() for a in splits["test"]}
         out: Dict[str, Dict] = {}
-        if not os.path.isdir(cfg.data_dir):
-            return out
-        for aoi, dates in MT.list_scenes(cfg.data_dir, cfg.splits_path).items():
+        found = []
+        if os.path.isdir(cfg.data_dir):
+            found += [(a, d, cfg.data_dir) for a, d in MT.list_scenes(cfg.data_dir, cfg.splits_path).items()
+                      if not is_live(a)]
+        if os.path.isdir(cfg.live):
+            found += [(a, d, cfg.live) for a, d in MT.list_scenes(cfg.live, cfg.splits_path).items() if is_live(a)]
+        for aoi, dates, folder in found:
             if aoi.lower() in banned or not AOI_RE.match(aoi):
                 continue
             bounds = None
             try:
                 from dashboard.leaflet_map import bounds_from_geotiff
 
-                bounds = [round(x, 6) for x in bounds_from_geotiff(os.path.join(cfg.data_dir, f"{aoi}_{dates[0]}_S2.tif"))]
+                bounds = [round(x, 6) for x in bounds_from_geotiff(os.path.join(folder, f"{aoi}_{dates[0]}_S2.tif"))]
             except Exception:  # a map position is optional
                 bounds = None
             out[aoi] = {
                 "aoi": aoi,
-                "split": split_label(aoi, splits),
+                "split": "live" if is_live(aoi) else split_label(aoi, splits),
                 "dates": list(dates),
-                "dw_dates": [d for d in dates if os.path.exists(os.path.join(cfg.data_dir, f"{aoi}_{d}_DW.tif"))],
+                "dw_dates": [d for d in dates if os.path.exists(os.path.join(folder, f"{aoi}_{d}_DW.tif"))],
                 "bounds": bounds,
                 "center": None if bounds is None else [round((bounds[0] + bounds[2]) / 2, 5),
                                                        round((bounds[1] + bounds[3]) / 2, 5)],
@@ -154,7 +169,7 @@ class Catalog:
             raise Refused(TEST_REFUSAL)
         item = self.items(cfg).get(aoi)
         if item is None:
-            raise NotFound("unknown AOI (train and val AOIs with an S1/S2 pair only)")
+            raise NotFound("unknown AOI (train and val AOIs, and live areas, with an S1/S2 pair only)")
         if date is not None:
             check_date(date)
             if date not in item["dates"]:
@@ -179,12 +194,13 @@ def load_scene(cfg: WebConfig, aoi: str, date: str) -> MT.Scene:
     from semantics.dw_labels import load_dw_labels
     from validate_export import validate_geotiff_pair
 
-    s1_p = os.path.join(cfg.data_dir, f"{aoi}_{date}_S1.tif")
-    s2_p = os.path.join(cfg.data_dir, f"{aoi}_{date}_S2.tif")
+    folder = scene_dir(cfg, aoi)
+    s1_p = os.path.join(folder, f"{aoi}_{date}_S1.tif")
+    s2_p = os.path.join(folder, f"{aoi}_{date}_S2.tif")
     validate_geotiff_pair(s1_p, s2_p)
     s1, s2 = _read_tif(s1_p), _read_tif(s2_p)
     valid = MT.valid_mask(s1, s2)
-    lab = load_dw_labels(aoi, date, cfg.data_dir, valid=valid)
+    lab = load_dw_labels(aoi, date, folder, valid=valid)
     try:
         from dashboard.leaflet_map import bounds_from_geotiff
 
@@ -204,7 +220,8 @@ class SceneCache:
         self._d: "OrderedDict[tuple, MT.Scene]" = OrderedDict()
 
     def load(self, cfg: WebConfig, aoi: str, date: str) -> MT.Scene:
-        key = (cfg.data_dir, aoi, date, _mtime(os.path.join(cfg.data_dir, f"{aoi}_{date}_S2.tif")))
+        folder = scene_dir(cfg, aoi)
+        key = (folder, aoi, date, _mtime(os.path.join(folder, f"{aoi}_{date}_S2.tif")))
         with self._lock:  # scenes are ~1 MB and load in well under a second: serialising is fine
             if key in self._d:
                 self._d.move_to_end(key)
@@ -217,7 +234,8 @@ class SceneCache:
 
 
 def source_mtime(cfg: WebConfig, aoi: str, date: str, kinds=("S1", "S2", "DW")) -> float:
-    return max(_mtime(os.path.join(cfg.data_dir, f"{aoi}_{date}_{k}.tif")) for k in kinds)
+    folder = scene_dir(cfg, aoi)
+    return max(_mtime(os.path.join(folder, f"{aoi}_{date}_{k}.tif")) for k in kinds)
 
 
 def public_item(item: Dict) -> Dict:
@@ -229,5 +247,6 @@ def counts(cfg: WebConfig, items: Optional[Dict[str, Dict]] = None) -> Dict[str,
     items = items if items is not None else {}
     return {"train": sum(1 for i in items.values() if i["split"] == "train"),
             "val": sum(1 for i in items.values() if i["split"] == "val"),
+            "live": sum(1 for i in items.values() if i["split"] == "live"),
             "test_withheld": len(splits["test"]),
-            "scenes": sum(len(i["dates"]) for i in items.values())}
+            "scenes": sum(len(i["dates"]) for i in items.values() if i["split"] != "live")}  # the study's scenes

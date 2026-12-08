@@ -1,9 +1,9 @@
-import { Download, Pause, Play } from 'lucide-react'
+import { Download, Layers, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Callout, Disclosure, ErrorNote, Segmented, SplitBadge, Spinner } from '../components/ui'
-import { ApiError, api, type Aoi, type Hotspot, type ProvMapId, type ProvenanceResult } from '../lib/api'
+import { Callout, Disclosure, ErrorNote, LiveNote, Segmented, SiteOptions, SplitBadge, Spinner } from '../components/ui'
+import { ApiError, api, type AblationStage, type Aoi, type Hotspot, type ProvMapId, type ProvenanceResult } from '../lib/api'
 import { useAsync, useData } from '../lib/data'
-import { fmtInt, fmtNum, fmtPct, isNum, prettyAoi } from '../lib/format'
+import { fmtDate, fmtInt, fmtNum, fmtPct, isNum, prettyAoi } from '../lib/format'
 import {
   MAX_DATES,
   MIN_DATES,
@@ -25,7 +25,7 @@ const STATIC_DISCLAIMER =
 const SAR_COLOR = '#9085e9'
 const OPT_COLOR = '#34b27d'
 
-type Tab = 'viewer' | 'maps' | 'register' | 'drill'
+type Tab = 'viewer' | 'maps' | 'register' | 'drill' | 'ablation'
 
 const MAPS: { id: ProvMapId; label: string; what: string }[] = [
   {
@@ -69,17 +69,7 @@ function ScreenImg({ src, alt, className = '', style }: { src: string; alt: stri
 function SiteSelect({ aois, value, onChange }: { aois: Aoi[]; value: string; onChange: (a: string) => void }) {
   return (
     <select className="select" aria-label="Site" value={value} onChange={(e) => onChange(e.target.value)}>
-      {(['val', 'train'] as const).map((s) => (
-        <optgroup key={s} label={s === 'val' ? 'Validation' : 'Training'}>
-          {aois
-            .filter((a) => a.split === s)
-            .map((a) => (
-              <option key={a.aoi} value={a.aoi}>
-                {prettyAoi(a.aoi)} · {a.dates.length} dates
-              </option>
-            ))}
-        </optgroup>
-      ))}
+      <SiteOptions aois={aois} detail={(a) => `${a.dates.length} dates`} />
     </select>
   )
 }
@@ -178,6 +168,7 @@ export function Provenance({ params, navigate }: { params: Record<string, string
           <p className="small">{result?.disclaimer ?? STATIC_DISCLAIMER}</p>
         </Disclosure>
       </Callout>
+      {aoi.split === 'live' && <LiveNote />}
 
       <div className="panel card stack gap-12" style={{ marginTop: 16 }}>
         <div className="row gap-12 wrap" style={{ justifyContent: 'space-between' }}>
@@ -272,6 +263,7 @@ function Report({
     { id: 'maps', label: 'Provenance maps' },
     { id: 'register', label: 'Hotspot register', count: r.hotspots_total },
     { id: 'drill', label: 'Hotspot detail' },
+    { id: 'ablation', label: 'Ablation', count: 7 },
   ]
   return (
     <>
@@ -323,6 +315,7 @@ function Report({
         {tab === 'maps' && <Maps r={r} />}
         {tab === 'register' && <Register r={r} onOpen={openHotspot} />}
         {tab === 'drill' && <Drill r={r} hotspotId={hotspotId} onPick={setHotspotId} />}
+        {tab === 'ablation' && <Ablation key={r.key} r={r} />}
       </div>
 
       <p className="xs faint" style={{ marginTop: 28 }}>
@@ -330,6 +323,104 @@ function Report({
         key <span className="mono">{r.key}</span>
       </p>
     </>
+  )
+}
+
+// ---------------------------------------------------------------- the August 7-stage ablation
+function Ablation({ r }: { r: ProvenanceResult }) {
+  const [asked, setAsked] = useState(false)
+  const a = useAsync(asked ? (s) => api.ablation({ aoi: r.settings.aoi, dates: r.settings.dates }, s) : null, [r.key, asked])
+  const x = a.data
+  const first = r.settings.dates[0]
+  const last = r.settings.dates[r.settings.dates.length - 1]
+  const top = x ? Math.max(0.0001, ...x.stages.map((s) => s.changed_fraction ?? 0)) : 1
+  const extra = (e: AblationStage['extra'][number]) =>
+    e.value === null ? '—' : typeof e.value === 'string' ? e.value : e.kind === 'pct' ? fmtPct(e.value, 1) : Number.isInteger(e.value) ? fmtInt(e.value) : fmtNum(e.value, 2)
+  return (
+    <div className="stack gap-16" style={{ marginTop: 20 }}>
+      <div className="stack gap-4">
+        <h2 className="fig-title">
+          <span className="fig-no">Ablation</span>What each piece adds, as the August suite ran it
+        </h2>
+        <p className="small muted" style={{ maxWidth: '76ch' }}>
+          Seven stages, each adding one piece: optical alone, radar alone, a fixed blend, a reliability‑weighted blend, land‑cover
+          classes, persistence across all {r.settings.dates.length} dates, then the full rule‑based system. Stages 1 to 5 compare{' '}
+          {fmtDate(first)} with {fmtDate(last)}; 6 and 7 come from the screening above.
+        </p>
+      </div>
+      {!asked && (
+        <div className="row gap-12 wrap">
+          <button className="btn" onClick={() => setAsked(true)}>
+            <Layers size={18} aria-hidden /> Run the ablation
+          </button>
+          <span className="small muted">Reuses this screening; the four quick stages take a few seconds.</span>
+        </div>
+      )}
+      {a.loading && <Spinner label="Running the quick stages…" />}
+      <ErrorNote error={a.error} onRetry={a.reload} />
+      {x && (
+        <>
+          <div className="table-wrap">
+            <table className="table abl-table">
+              <thead>
+                <tr>
+                  <th className="num">Stage</th>
+                  <th>What it adds</th>
+                  <th className="num">Dates</th>
+                  <th>Share of the site flagged</th>
+                  <th className="num">Area</th>
+                  <th>Also measured</th>
+                </tr>
+              </thead>
+              <tbody>
+                {x.stages.map((s) => (
+                  <tr key={s.id}>
+                    <td className="num">{s.stage}</td>
+                    <td>
+                      <b>{s.name}</b>
+                      <div className="xs muted" style={{ maxWidth: '46ch' }}>{s.what}</div>
+                    </td>
+                    <td className="num">{s.dates}</td>
+                    <td>
+                      {s.changed_fraction === null ? (
+                        '—'
+                      ) : (
+                        <div className="abl-share">
+                          <span className="abl-bar" aria-hidden>
+                            <i style={{ width: `${(100 * s.changed_fraction) / top}%` }} />
+                          </span>
+                          <span className="num">{fmtPct(s.changed_fraction, 1)}</span>
+                          {s.id === 'persistence' && <span className="xs muted">lasting</span>}
+                        </div>
+                      )}
+                    </td>
+                    <td className="num">{isNum(s.changed_area_km2) ? `${fmtNum(s.changed_area_km2, 3)} km²` : '—'}</td>
+                    <td className="xs">
+                      {s.extra.length === 0
+                        ? '—'
+                        : s.extra.map((e) => (
+                            <div key={e.label}>
+                              {e.label}: <span className="num">{extra(e)}</span>
+                            </div>
+                          ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted" style={{ maxWidth: '76ch' }}>
+            Changes from August, so the rows can be read side by side: stages 1 and 2 use Otsu's threshold like stage 3 (August flagged the top
+            15% of differences, so both always read 15%), stage 4 now reports a share, and every share counts only pixels valid at both dates.
+            August's prose verdicts are left out.
+          </p>
+          <Callout tone="warn">{x.disclaimer}</Callout>
+          <p className="xs faint">
+            {x.cached ? 'Read from the cache' : `Quick stages ran in ${fmtNum(x.elapsed, 1)} s`} · key <span className="mono">{x.key}</span>
+          </p>
+        </>
+      )}
+    </div>
   )
 }
 

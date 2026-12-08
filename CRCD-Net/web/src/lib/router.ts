@@ -2,7 +2,7 @@
 // from Flask's /app/ and from a static file server alike, with no server-side rewrite rules.
 import { useCallback, useEffect, useState } from 'react'
 
-export const PAGES = ['overview', 'explorer', 'provenance', 'change', 'results'] as const
+export const PAGES = ['overview', 'live', 'explorer', 'provenance', 'change', 'results'] as const
 export type Page = (typeof PAGES)[number]
 
 export interface Route {

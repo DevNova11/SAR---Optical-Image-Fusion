@@ -12,7 +12,9 @@ is untouched and still runs (`streamlit run dashboard/Home.py`).
 |---|---|
 | **Overview** | A globe (NASA night lights in the dark theme, Esri imagery in the light theme) with the 31 train/val sites. Click a site: the globe flies to it and the orbit "lens" shows its coordinates, split, dates and footprint. Headline findings are read live from `logs/`: median PSNR gain of SAR + optical fills over the Gaussian fill, the no-SAR ablations, and the land-cover contrasts (no fill vs fills). The honest framing is shown up front: scores are agreement with Dynamic World weak labels, not ground truth. |
 | **Explorer** | Site list (validation first), date picker, a satellite map with a server-rendered overlay (S2 true colour, S2 NIR false colour, S1 false colour, Dynamic World labels) and an opacity control, plus the same four layers as tiles. Below that is the **method comparison**: a synthetic-cloud slider (5 to 60 %), mask seed, method toggles and checkpoint pickers; it runs the Gaussian fill, the trained fusion fill and the cloud-aware no-fill classifier side by side, each with its filled optical, land-cover map and agreement map, a scores table, per-class IoU bars and the class mix under the cloud. Method land-cover maps can also be shown on the map. |
-| **Change** | Two dates of one site. The source is Dynamic World labels (runs straight away) or the trained classifier (runs on a click). It shows a before/after swipe (land cover or optical), a typed change map (urban gain, forest loss, water change, other), class-mix bars, net change per class, a row-normalised transition matrix, the largest transitions, the classifier's P/R/F1 against Dynamic World change, and the change story from `logs/story_*.json` when there is one. |
+| **Any area** | Draw a box anywhere on the globe (or give a centre point and a size), pick a date range and 2 to 6 dates, and the server pulls Sentinel-2, Sentinel-1 and Dynamic World from Earth Engine with the study's recipe (`gee_data_collection.collect_date`, Dynamic World ±45 d on the S2 grid). One pull at a time, in the background, with progress. Areas are saved to `data/live/` (untracked, own `.gitignore`), named `live_<s>_<w>_<n>_<e>`, marked "Live area" everywhere, and open in Explorer, Change and Provenance. Limits: each side 1 to 10 km, at most 25 km², dates from 2017-04-01 to 10 days ago; a box within 1 km of a test site is refused (fails closed). |
+| **Change** | Two dates of one site. The source is Dynamic World labels (runs straight away) or the trained classifier (runs on a click). It shows a before/after swipe (land cover or optical), a typed change map (urban gain, forest loss, water change, other), class-mix bars, net change per class, a row-normalised transition matrix, the largest transitions, the classifier's P/R/F1 against Dynamic World change, and the change story from `logs/story_*.json` when there is one. Below it, on a click, the August dashboard's **2-date pixel-difference baseline**: each date's radar and optical blended 50/50, differenced, Otsu threshold, with changed share and area, patch count, the rule-of-thumb direction label and a change map on imagery. It finds any brightness change, not land-cover change, and was never checked against a reference; the page says so. |
+| **Provenance** | Rule-based screening over 2 to 8 real dates (the August console's engine): temporal viewer, provenance maps, hotspot register with exports, hotspot detail, and an **Ablation** tab with the August 7-stage suite on the same dates (optical only, radar only, 50/50 blend, reliability-weighted blend, plus classes, plus persistence, full system), each row with the share of the site it flags. Stages 1 and 2 use Otsu like stage 3 (August's top-15% threshold made both read 15% by construction); August's prose verdicts are left out. Nothing here was evaluated. |
 | **Results** | Everything in `logs/` for the validation split, per cloud level: fill gain vs Gaussian per run with 95 % CIs (PSNR or SSIM; SAR-only outliers are drawn as labelled edge markers), the fill-quality table, land-cover benchmark rows and contrasts, downstream mIoU per fusion run, the classifier benchmark, Stage A runs and decisions, training-run summaries and change stories. A missing source shows a placeholder, and an unreadable file is listed instead of breaking the page. New files (`logs/stageA/*.json`, `classifier_benchmark_*`, new `eval_*`) appear without a code change. |
 
 ### Run it
@@ -37,6 +39,11 @@ Claude Code's `.claude/launch.json` (in `IDP/`) has two entries: `crcd-web-api` 
 | `POST /compare` | `{aoi, date, cloud, seed, methods, fusion_ckpt?, classifier_ckpt?}` → manifest (settings, scores, image URLs) |
 | `GET /compare/<key>/<file>.png` | one image of a cached comparison |
 | `GET /change?aoi=&d1=&d2=&source=dw\|classifier` | manifest (fractions, transitions, change by type, agreement, image URLs) |
+| `GET /compare/<key>/download.zip` | the comparison as a ZIP: README, scores.csv, manifest.json and every image |
+| `GET /baseline?aoi=&d1=&d2=` | the 2-date blend-and-difference baseline (stats, direction label, image URLs), cached |
+| `GET /ablation?aoi=&dates=` | the 7-stage ablation, built on a cached provenance run (404 until the screening has run) |
+| `POST /live` | `{bbox, start, end, n_dates}` → 202 with a pull job (409 while another pull runs) |
+| `GET /live/jobs`, `GET /live/jobs/<id>` | pull jobs with per-date progress, failures and the area name |
 | `GET /results` | normalised `logs/` results, plus `missing` and `errors` lists |
 
 The comparison reuses `dashboard/methods.py` unchanged: the same checkpoint discovery and preference order, the
@@ -65,8 +72,8 @@ from the true optical for every optical panel, so a dark fill looks dark.
 
 ### Design
 
-- **Typography.** System typography (`-apple-system`, with bundled Inter Variable as the fallback, which Windows
-  uses) and monospaced tabular numerals for telemetry.
+- **Typography.** IBM Plex Sans (self-hosted, variable) for words and IBM Plex Mono for measurements (readouts,
+  table numbers, dates, coordinates) and identifiers. Labels, badges and prose are never mono. See `web/DESIGN.md`.
 - **Surfaces and motion.** Translucent glass panels (`backdrop-filter`) and spring motion (framer-motion: tab pill,
   segmented thumbs, page and card transitions; `prefers-reduced-motion` is respected).
 - **Themes.** A deep-space dark theme and a light theme, using the stored choice or else the system setting. The

@@ -30,7 +30,7 @@ import numpy as np
 
 from backend.web import cache as C
 from backend.web import render as R
-from backend.web.catalog import BadRequest, Catalog, NotFound, SceneCache, Unavailable, source_mtime
+from backend.web.catalog import BadRequest, Catalog, NotFound, SceneCache, Unavailable, scene_dir, source_mtime
 from backend.web.compare import INFERENCE_LOCK, limited_threads
 from backend.web.config import WebConfig
 
@@ -181,7 +181,7 @@ def run_provenance(cfg: WebConfig, aoi, raw_dates, catalog: Catalog, scenes: Sce
     t0 = time.time()
     run = pipeline or _default_pipeline
     with lock, limited_threads(cfg.threads):
-        res = run(aoi, dates, cfg.data_dir)
+        res = run(aoi, dates, scene_dir(cfg, aoi))
     interp = list((res.metrics or {}).get("interpolated_observation_dates") or [])
     if interp:
         raise Unavailable(f"the engine filled {len(interp)} date(s) by interpolation ({', '.join(interp)}); "

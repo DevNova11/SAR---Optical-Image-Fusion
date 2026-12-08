@@ -1,6 +1,6 @@
 import { ArrowLeftRight, ChartColumn, ChevronRight, History, Info, Layers, ScanEye, type LucideIcon } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Disclosure, WithIds } from '../components/ui'
+import { Disclosure, splitName, WithIds } from '../components/ui'
 import type { Aoi } from '../lib/api'
 import { SPLIT_COLORS } from '../lib/colors'
 import { useData } from '../lib/data'
@@ -33,7 +33,7 @@ function SitePick({ aoi, navigate }: { aoi: Aoi | undefined; navigate: Navigate 
       <div>
         <p className="name">{prettyAoi(aoi.aoi)}</p>
         <p className="when">
-          {aoi.split === 'val' ? 'Validation' : 'Training'} · {aoi.dates.length} dates, {fmtDate(aoi.dates[0])} to{' '}
+          {splitName(aoi.split)} · {aoi.dates.length} dates, {fmtDate(aoi.dates[0])} to{' '}
           {fmtDate(aoi.dates[aoi.dates.length - 1])}
           {aoi.center && (
             <>
@@ -71,7 +71,8 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
   const { meta, aois, results } = useData()
   const list = useMemo(() => aois.data?.aois ?? [], [aois.data])
   const val = useMemo(() => list.filter((a) => a.split === 'val').sort(byName), [list])
-  const train = useMemo(() => list.filter((a) => a.split !== 'val').sort(byName), [list])
+  const train = useMemo(() => list.filter((a) => a.split !== 'val' && a.split !== 'live').sort(byName), [list])
+  const mine = useMemo(() => list.filter((a) => a.split === 'live').sort(byName), [list])
   const [sel, setSel] = useState<string | undefined>(initialAoi)
   const selected = list.find((a) => a.aoi === sel)
   const counts = meta.data?.counts
@@ -148,6 +149,9 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
             <button className="btn primary" onClick={() => navigate('explorer', { aoi: sel })}>
               Open the explorer
             </button>
+            <button className="btn" onClick={() => navigate('live')}>
+              Pull any area
+            </button>
             <button className="btn link" onClick={() => navigate('results')}>
               See the evaluation <ChevronRight size={18} strokeWidth={2} aria-hidden />
             </button>
@@ -159,13 +163,18 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
             <span>
               <i className="swatch round" style={{ background: SPLIT_COLORS.dark.train }} aria-hidden /> Training sites
             </span>
+            {mine.length > 0 && (
+              <span>
+                <i className="swatch round" style={{ background: SPLIT_COLORS.dark.live }} aria-hidden /> Your live areas, outside the study
+              </span>
+            )}
           </div>
         </div>
 
         <aside className="site-panel" aria-labelledby="site-panel-title">
           <div className="site-panel-head">
             <h2 id="site-panel-title">Sites</h2>
-            <span>{list.length ? `${list.length} on the globe` : aois.loading ? 'loading' : ''}</span>
+            <span>{list.length ? `${list.length - mine.length} in the study${mine.length ? `, ${mine.length} live` : ''}` : aois.loading ? 'loading' : ''}</span>
           </div>
           <div className="site-list">
             {val.length > 0 && (
@@ -180,6 +189,14 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
               <>
                 <p className="site-group">Training · {train.length}</p>
                 {train.map((a) => (
+                  <SiteRow key={a.aoi} aoi={a} picked={a.aoi === sel} onPick={setSel} />
+                ))}
+              </>
+            )}
+            {mine.length > 0 && (
+              <>
+                <p className="site-group">Your live areas · {mine.length}</p>
+                {mine.map((a) => (
                   <SiteRow key={a.aoi} aoi={a} picked={a.aoi === sel} onPick={setSel} />
                 ))}
               </>

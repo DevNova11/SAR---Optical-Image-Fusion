@@ -1,12 +1,13 @@
-import { ArrowLeftRight, ChartColumn, Earth, History, Moon, ScanEye, Sun, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, ChartColumn, Earth, History, Moon, ScanEye, SquareDashedMousePointer, Sun, type LucideIcon } from 'lucide-react'
 import { useId } from 'react'
 import type { Navigate, Page } from '../lib/router'
 import type { Theme } from '../lib/theme'
 
-/** The five stations of the console, in the order a visitor walks them: the study, one scene, many dates, two
- *  dates, the numbers. Each carries a one-line readout of what happens there. */
+/** The stations of the console, in the order a visitor walks them: the study, any place on Earth (pulled live), one
+ *  scene, many dates, two dates, the numbers. Each carries a one-line readout of what happens there. */
 export const STATIONS: { page: Page; label: string; read: string; Icon: LucideIcon }[] = [
   { page: 'overview', label: 'Home', read: 'The study, its sites, its findings', Icon: Earth },
+  { page: 'live', label: 'Any area', read: 'Draw a box anywhere and pull it live from Earth Engine', Icon: SquareDashedMousePointer },
   { page: 'explorer', label: 'Explorer', read: 'Hide a cloud, compare the fills', Icon: ScanEye },
   { page: 'provenance', label: 'Provenance', read: 'Many dates, rule-based screening', Icon: History },
   { page: 'change', label: 'Change', read: 'Two dates, land-cover change', Icon: ArrowLeftRight },

@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
 import { AlertTriangle, Check, ChevronRight, Info, Minus, Plus } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
-import type { Split } from '../lib/api'
+import type { Aoi, Split } from '../lib/api'
 import { SPLIT_COLORS } from '../lib/colors'
+import { prettyAoi } from '../lib/format'
 import { useTheme } from '../lib/theme'
 
 export const spring = { type: 'spring', stiffness: 420, damping: 36, mass: 0.9 } as const
@@ -164,7 +165,48 @@ export function Stepper({
 }
 
 export function splitName(split: Split): string {
-  return split === 'val' ? 'Validation' : split === 'train' ? 'Training' : 'Unassigned'
+  return split === 'val' ? 'Validation' : split === 'train' ? 'Training' : split === 'live' ? 'Live area' : 'Unassigned'
+}
+
+const GROUPS: { split: Split; label: string }[] = [
+  { split: 'val', label: 'Validation' },
+  { split: 'train', label: 'Training' },
+  { split: 'unassigned', label: 'Other' },
+  { split: 'live', label: 'Live areas (outside the study)' },
+]
+
+/** The <optgroup>s of a site <select>: validation, training, other, then live areas, each only when it has sites. */
+export function SiteOptions({ aois, detail }: { aois: Aoi[]; detail?: (a: Aoi) => string }) {
+  return (
+    <>
+      {GROUPS.map(({ split, label }) => {
+        const items = aois.filter((a) => a.split === split)
+        if (!items.length) return null
+        return (
+          <optgroup key={split} label={`${label} (${items.length})`}>
+            {items.map((a) => (
+              <option key={a.aoi} value={a.aoi}>
+                {prettyAoi(a.aoi)}
+                {detail ? ` · ${detail(a)}` : ''}
+              </option>
+            ))}
+          </optgroup>
+        )
+      })}
+    </>
+  )
+}
+
+/** Said wherever a live area's results appear: it is outside the study, so nothing about it is evidence. */
+export function LiveNote() {
+  return (
+    <div className="live-note">
+      <Callout tone="warn">
+        <b>Live area, outside the study.</b> Pulled from Earth Engine on request: never trained on, never in the evaluation. Its scores
+        are agreement with Dynamic World on synthetic clouds, an illustration only.
+      </Callout>
+    </div>
+  )
 }
 
 export function SplitBadge({ split }: { split: Split }) {

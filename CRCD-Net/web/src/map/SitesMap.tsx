@@ -34,7 +34,7 @@ function geojson(aois: Aoi[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
 
 const splitColor = (theme: Theme): ExpressionSpecification => {
   const c = SPLIT_COLORS[theme]
-  return ['match', ['get', 'split'], 'train', c.train, 'val', c.val, c.unassigned]
+  return ['match', ['get', 'split'], 'train', c.train, 'val', c.val, 'live', c.live, c.unassigned]
 }
 
 /** A flat map of the study area with one dot per site (split-coloured); click a dot to select its site. */

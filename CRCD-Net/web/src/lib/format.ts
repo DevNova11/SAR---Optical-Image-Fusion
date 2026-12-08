@@ -101,11 +101,22 @@ export function registerAoiNames(names: string[]): void {
   for (const s of sites) LABELS.set(s.n, siteLabel(s.c!, s.d))
 }
 
+/** A live area's box from its name: live_<south>_<west>_<north>_<east> (backend/web/live.py live_name). */
+export function liveBox(name: string): { s: number; w: number; n: number; e: number } | null {
+  const m = /^live_(m?\d+p\d+)_(m?\d+p\d+)_(m?\d+p\d+)_(m?\d+p\d+)$/.exec(name)
+  if (!m) return null
+  const num = (t: string) => Number(t.replace(/^m/, '-').replace('p', '.'))
+  return { s: num(m[1]), w: num(m[2]), n: num(m[3]), e: num(m[4]) }
+}
+
 /** "telangana_rural" -> "Telangana Rural"; "custom_18p6600_81p2000" -> "Site 18.66° N 81.20° E" (more decimals only
- *  where two registered sites would otherwise share a label); "dubai_islands_v2" -> "Dubai Islands v2". */
+ *  where two registered sites would otherwise share a label); "dubai_islands_v2" -> "Dubai Islands v2";
+ *  "live_17p4150_78p4650_17p4350_78p4900" -> "Area 17.425° N 78.478° E" (a live area, by its centre). */
 export function prettyAoi(name: string): string {
   const known = LABELS.get(name)
   if (known) return known
+  const b = liveBox(name)
+  if (b) return `Area ${fmtLat((b.s + b.n) / 2, 3)} ${fmtLon((b.w + b.e) / 2, 3)}`
   const c = customSite(name)
   if (c) return siteLabel(c, 2)
   return name

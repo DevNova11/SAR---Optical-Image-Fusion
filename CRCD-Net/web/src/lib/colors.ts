@@ -65,7 +65,9 @@ export function seriesColors(names: string[], theme: Theme): Record<string, stri
 // Splits: validation sites (the ones the numbers are about) take the accent blue; training sites a light neutral,
 // like the ordinary city lights around them. Hue and lightness both differ, and a split is always named next to
 // its swatch.
-export const SPLIT_COLORS: Record<Theme, Record<'train' | 'val' | 'unassigned', string>> = {
-  dark: { train: '#c9c9d1', val: '#5b93ff', unassigned: '#7c7c86' },
-  light: { train: '#8a8a94', val: '#2563eb', unassigned: '#b4b4bc' },
+// Live areas (pulled on request, outside the study) take the warning amber: they are the one kind of site whose
+// numbers are never evidence.
+export const SPLIT_COLORS: Record<Theme, Record<'train' | 'val' | 'unassigned' | 'live', string>> = {
+  dark: { train: '#c9c9d1', val: '#5b93ff', unassigned: '#7c7c86', live: '#e0a447' },
+  light: { train: '#8a8a94', val: '#2563eb', unassigned: '#b4b4bc', live: '#b26b00' },
 }

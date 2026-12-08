@@ -48,80 +48,80 @@ colors:
   series-reference: "#898781"
 typography:
   stage-display:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "clamp(40px, 4.5vw, 68px)"
     fontWeight: 700
     lineHeight: 1.04
     letterSpacing: "-0.032em"
   display:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "56px"
     fontWeight: 700
     lineHeight: 1.05
     letterSpacing: "-0.028em"
   section-headline:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "clamp(30px, 3.6vw, 48px)"
     fontWeight: 700
     lineHeight: 1.08
     letterSpacing: "-0.028em"
   headline:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "40px"
     fontWeight: 700
     lineHeight: 1.08
     letterSpacing: "-0.026em"
   title:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "26px"
     fontWeight: 600
     lineHeight: 1.12
     letterSpacing: "-0.02em"
   title-small:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "19px"
     fontWeight: 600
     lineHeight: 1.12
     letterSpacing: "-0.014em"
   claim:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "21px"
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "-0.016em"
   lede:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "21px"
     fontWeight: 400
     lineHeight: 1.42
     letterSpacing: "-0.012em"
   body:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "17px"
     fontWeight: 400
     lineHeight: 1.47
     letterSpacing: "-0.011em"
   body-small:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.45
     letterSpacing: "-0.008em"
   label:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "13px"
     fontWeight: 600
     lineHeight: 1.3
     letterSpacing: "0em"
   figure-number:
-    fontFamily: "Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "clamp(48px, 5vw, 72px)"
     fontWeight: 700
     lineHeight: 1
     letterSpacing: "-0.035em"
     fontFeature: "tnum"
   mono:
-    fontFamily: "ui-monospace, SFMono-Regular, SF Mono, Menlo, Cascadia Mono, Consolas, monospace"
+    fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, SF Mono, Menlo, Consolas, monospace"
     fontSize: "0.9em"
     letterSpacing: "0em"
 rounded:
@@ -250,7 +250,7 @@ The system refuses the neon space console (glow on everything, telemetry mono, d
 **Key Characteristics:**
 - A black stage for the Earth on Overview, in both themes; light grey ground and white tiles everywhere else.
 - One action blue for filled pills, links and slider fills; no second accent.
-- Inter Variable with optical sizes as the only UI face, tight negative tracking on large titles, tabular figures for every number.
+- IBM Plex Sans for words and IBM Plex Mono for measurements, tight negative tracking only on large titles, tabular figures for every number.
 - Large soft radii: 18 px tiles, 28 px bento cells, full pills for buttons and chips.
 - Frosted glass only where content passes underneath.
 - Light is the default theme for the projector; dark is chosen, not flipped.
@@ -301,30 +301,25 @@ A neutral grey-and-white palette with one action blue, a black stage for the Ear
 
 ## Typography
 
-**Display Font:** Inter Variable with optical sizes (falling back to Inter, then the platform UI face)
-**Body Font:** the same face
-**Label/Mono Font:** the system monospace stack, for identifiers only
+**Text and display font:** IBM Plex Sans (self-hosted, variable weight 100 to 700), falling back to the platform UI face.
+**Measurement font:** IBM Plex Mono (400 and 500, Latin), for every readout and for code-like strings.
 
-**Character:** One face at every size, letting optical sizing do what a display and text pairing would. Inter is used because the brief pins an Apple-inspired UI and the platform face that look comes from cannot be licensed for the web; Inter's optical sizes are the nearest open face. Large titles are bold with tight negative tracking; text sizes carry a slight negative tracking that tightens as size grows.
+**Character:** Plex is IBM's engineering face: plain, sturdy, slightly mechanical. That suits a ground station reading out instruments. Sans and mono come from one family, so a mono readout beside a sans label reads as one voice. The user asked for the change from Inter on 2026-12-08.
 
-### Hierarchy
-- **Stage display** (700, clamp 40 to 68 px, 1.04): the one sentence on Overview's black stage.
-- **Display** (700, 56 px, 1.05; 36 px on phones): page titles.
-- **Section headline** (700, clamp 30 to 48 px, 1.08, max 24ch): Overview section heads, with an optional second line in tertiary grey.
-- **Headline** (700, 40 px, 1.08; 30 px on phones): the site name in Explorer's context row.
-- **Title** (600, 26 px, 1.12; 22 px on phones): figure titles, led by "Fig. n" in tertiary grey so a presenter can point the room at it.
-- **Title small** (600, 19 px): tile and card headings, empty-state titles.
-- **Claim** (600, 21 px, 1.25): the takeaway sentence and score values; bento claims run at 24 px.
-- **Lede** (400, 21 px, 1.42, max 62ch): the paragraph under a page title.
-- **Body** (400, 17 px, 1.47, max 70 to 76ch): running text.
-- **Body small** (400, 15 px): captions, caveats, detail lines, table cells, chart labels.
-- **Label** (600, 13 px, no tracking): badges, table headers, legends on the stage.
-- **Figure number** (700, clamp 48 to 72 px, line-height 1, tabular): the one large number in a bento cell, its unit at 0.42 em in tertiary grey.
+### Hierarchy (tokens in `src/styles/global.css`)
+- **Title XL** (`--fs-title-xl`, 46 px, 600 to 700, tracking about -0.03 em): the one sentence on Overview's stage.
+- **Title L** (`--fs-title-l`, 30 px, 600): page titles and site names.
+- **Title M** (`--fs-title-m`, 22 px, 600): figure titles. Each is led by its "Fig. n" in Plex Mono, in the accent ink.
+- **Title S** (`--fs-title-s`, 17 px, 600): card headings, takeaway claims (17.5 px, balanced wrap).
+- **Body** (`--fs-body`, 16 px, 400, line-height 1.5): running text. Plex's x-height is smaller than Inter's, so body moved up from 15 px.
+- **Small** (`--fs-sm`, 14 px): captions, notes, subtitles under a site name.
+- **XS** (`--fs-xs`, 12.5 px): badges, legends, rail footnotes, telemetry labels.
+- **Readouts** (Plex Mono 500, tracking 0): stat values (22.5 px), score rows (17 px), table numbers (12.5 px), dates, coordinates, chart tick labels.
 
 ### Named Rules
-**The Tabular Figures Rule.** Every number (scores, dB, percentages, counts, dates, coordinates) is set in Inter with tabular figures so columns align and values do not jitter when they update. Numbers are never set in mono.
+**The Measurement Mono Rule.** Every measurement (scores, dB, percentages, counts, dates, coordinates, areas) is set in Plex Mono with tabular figures, so columns align and values do not jitter when they update. Inline numbers in prose take `.num` at 0.94 em.
 
-**The Identifier Mono Rule.** The system monospace appears only for run IDs, checkpoints, file names and shell commands, at 0.9 em inline. Labels that mix words and run IDs split them: the words stay in Inter, only the ID is mono.
+**The Words Stay Sans Rule.** Labels, badges, status text and prose are never mono, even beside a readout. A telemetry item splits: the label in Plex Sans, the value in Plex Mono. Run IDs, checkpoints, cache keys and file names are mono at 0.88 em (`.mono`).
 
 ## Layout
 
@@ -406,8 +401,8 @@ A 2 px white divider with a soft shadow and a 44 px white round knob carrying a 
 ### Do:
 - **Do** keep one filled action-blue pill per view as the lead action; secondary actions are outlined pills or chevron links.
 - **Do** put the caveat on its own caveat-grey tile beside the takeaway it qualifies, never in a footnote.
-- **Do** set every number in Inter with tabular figures.
-- **Do** reserve the system mono for run IDs, checkpoints, file names and commands.
+- **Do** set every measurement in Plex Mono with tabular figures.
+- **Do** keep labels, badges and prose in Plex Sans; mono is for measurements and identifiers only.
 - **Do** use the segmented control for any choice among two to five options, and toggle pills for multi-select.
 - **Do** take series colours only from the validated slot list, by method kind, so a method keeps its colour across every view.
 - **Do** keep the Overview stage black in both themes and design dark theme values deliberately when adding a token.
@@ -417,7 +412,7 @@ A 2 px white divider with a soft shadow and a 44 px white round knob carrying a 
 - **Don't** add a second accent colour to the chrome or tint status with the action blue.
 - **Don't** put frosted glass on a surface that nothing passes under.
 - **Don't** add shadows or borders to tiles; separate them by tone.
-- **Don't** set numbers, coordinates or labels in monospace.
+- **Don't** set labels, badges, status words or prose in monospace.
 - **Don't** let the globe's glow spread into the sheet: no glowing tiles, neon accents or dark-console styling on Explorer, Change or Results.
 - **Don't** add uppercase eyebrow labels above titles; a figure title leads with its "Fig. n" number and the claim.
-- **Don't** introduce a second typeface for display.
+- **Don't** add a third family: Plex Sans and Plex Mono cover every role.

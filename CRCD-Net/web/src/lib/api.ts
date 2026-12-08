@@ -1,7 +1,7 @@
 // Typed client for the Flask web API (backend/api/web_routes.py). Same origin: /api is proxied by Vite in dev and
 // served by Flask next to the built app in production.
 
-export type Split = 'train' | 'val' | 'unassigned'
+export type Split = 'train' | 'val' | 'unassigned' | 'live'
 export type MethodId = 'baseline' | 'fusion' | 'cloud_aware'
 export type LayerId = 's2_rgb' | 's2_nir' | 's1_false' | 'dw_labels'
 export type Bounds = [number, number, number, number] // south, west, north, east
@@ -19,7 +19,51 @@ export interface Counts {
   train: number
   val: number
   test_withheld: number
+  /** live areas pulled from Earth Engine on request (outside the study) */
+  live?: number
+  /** the study's scenes (live areas not counted) */
   scenes: number
+}
+
+/** Limits for a live pull (backend/web/live.py). */
+export interface LiveLimits {
+  min_side_km: number
+  max_side_km: number
+  max_area_km2: number
+  earliest: string
+  latest: string
+  min_gap_days: number
+  n_dates: { min: number; max: number; default: number }
+  disclaimer: string
+}
+
+/** [west, south, east, north] in degrees */
+export type BBox = [number, number, number, number]
+
+export interface LiveRequest {
+  bbox: BBox
+  start: string
+  end: string
+  n_dates: number
+}
+
+export interface LiveJob {
+  id: string
+  aoi: string
+  bbox: BBox
+  dates: string[]
+  size_km: [number, number] | null
+  area_km2: number | null
+  state: 'queued' | 'running' | 'done' | 'failed'
+  done: number
+  total: number
+  ok: string[]
+  failed: Record<string, string>
+  log: string[]
+  error: string | null
+  started: string
+  finished: string | null
+  seconds: number | null
 }
 
 export interface CkptOption {
@@ -44,6 +88,7 @@ export interface Meta {
   cloud: { min: number; max: number; default: number; step: number }
   seed_max: number
   threads: number
+  live?: LiveLimits
   disclaimer: string
 }
 
@@ -133,6 +178,57 @@ export interface ChangeResult {
   agreement: Record<ChangeType, Prf> | null
   images: { t1: string; t2: string; change: string }
   change_legend: { type: string; label: string; color: string }[]
+  elapsed: number
+  disclaimer: string
+  cached: boolean
+}
+
+// ---------------------------------------------------------------- the August 2-date baseline (blend and difference)
+export interface BaselineResult {
+  key: string
+  version: number
+  settings: { aoi: string; split: Split; d1: string; d2: string }
+  stats: {
+    valid_pixels: number
+    changed_pixels: number
+    changed_fraction: number | null
+    changed_area_km2: number
+    regions: number | null
+    largest_region_pixels: number | null
+    threshold: number | null
+    threshold_method: string | null
+  }
+  direction: { label: string | null; note: string | null }
+  images: { fused_1: string; fused_2: string; change: string }
+  change_color: string
+  elapsed: number
+  disclaimer: string
+  cached: boolean
+}
+
+// ---------------------------------------------------------------- the August 7-stage ablation (on a cached screening)
+export interface AblationStage {
+  stage: number
+  id: string
+  name: string
+  what: string
+  dates: number
+  changed_pixels: number | null
+  changed_fraction: number | null
+  changed_area_km2: number | null
+  valid_pixels: number | null
+  seconds: number | null
+  extra: { label: string; value: number | string | null; kind?: 'pct' }[]
+}
+
+export interface AblationResult {
+  key: string
+  version: number
+  settings: { aoi: string; split: Split; dates: string[] }
+  pair: [string, string]
+  provenance_key: string
+  baseline_key: string
+  stages: AblationStage[]
   elapsed: number
   disclaimer: string
   cached: boolean
@@ -382,6 +478,11 @@ export const api = {
   compare: (req: CompareRequest, s?: AbortSignal) => postJSON<CompareResult>('/api/web/compare', req, s),
   change: (q: { aoi: string; d1: string; d2: string; source: ChangeSource }, s?: AbortSignal) =>
     getJSON<ChangeResult>(`/api/web/change?${new URLSearchParams(q).toString()}`, s),
+  baseline: (q: { aoi: string; d1: string; d2: string }, s?: AbortSignal) =>
+    getJSON<BaselineResult>(`/api/web/baseline?${new URLSearchParams(q).toString()}`, s),
+  /** 404 until the screening has run for these dates (it never starts the slow engine itself). */
+  ablation: (q: { aoi: string; dates: string[] }, s?: AbortSignal) =>
+    getJSON<AblationResult>(`/api/web/ablation?${new URLSearchParams({ aoi: q.aoi, dates: q.dates.join(',') }).toString()}`, s),
   /** peek: the cached run, or a 404 ApiError when these dates were never run (never starts the engine). */
   provenance: (q: { aoi: string; dates?: string[]; peek?: boolean }, s?: AbortSignal) => {
     const p = new URLSearchParams({ aoi: q.aoi })
@@ -390,6 +491,10 @@ export const api = {
     return getJSON<ProvenanceResult>(`/api/web/provenance?${p.toString()}`, s)
   },
   health: (s?: AbortSignal) => getJSON<{ status: string }>('/api/health', s),
+  /** Start a live pull from Earth Engine (202 with the job; 409 while another pull runs). */
+  liveStart: (req: LiveRequest, s?: AbortSignal) => postJSON<LiveJob>('/api/web/live', req, s),
+  liveJob: (id: string, s?: AbortSignal) => getJSON<LiveJob>(`/api/web/live/jobs/${encodeURIComponent(id)}`, s),
+  liveJobs: (s?: AbortSignal) => getJSON<{ jobs: LiveJob[] }>('/api/web/live/jobs', s),
 }
 
 export function layerUrl(aoi: string, date: string, layer: LayerId): string {
