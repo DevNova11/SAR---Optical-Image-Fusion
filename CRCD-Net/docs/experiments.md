@@ -1156,6 +1156,11 @@ Found by re-checking the 27 Nov write-up. These replace the matching statements 
     - The partial log was kept as `…northwest.stopped_20261208_1724.out`. No weights and no `.done` were written.
     - Its lock was released, so one of the 2 remaining workers reruns it from scratch (same seed and recipe).
     - Worker 3's LOLO waiter was stopped too. Workers 1 and 2 claim all 8 LOLO jobs.
+  - 18:24:47–22:07:23: the laptop was in Modern Standby (Windows System log, Kernel-Power events 506/507), about 3 h 43 min in which the two runs barely advanced.
+    - The standby counted toward the scripts' `timeout 6h`, so both runs (started 16:56) would have been killed at about 22:56, roughly halfway through.
+    - At 22:33 the two `timeout` wrappers and the worker loops were stopped by hand. The python trainings were not touched and kept running.
+    - A small script (`loro_adopt.sh`) waits for each training to end, runs the same evaluation, then restarts that worker's queue. So the LOLO workers, which wait for "wN no jobs left", carry on as before.
+    - These two runs therefore have no 6 h cap. Their recipe, seed and data are unchanged.
   - 17:33, speed with 2 workers, measured over a window rather than the running average: deccan_south 5.5 s/it (iterations 200–250), gulf 6.1 s/it (150–200). That is about 1.8 times the single-job throughput, so 2 workers get more done than 3 did. One possible cause is the slower efficiency cores on this CPU, but that was not checked.
 - **Results:** to follow when the runs finish.
 

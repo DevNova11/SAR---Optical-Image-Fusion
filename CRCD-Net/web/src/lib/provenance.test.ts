@@ -33,7 +33,6 @@ function hotspot(over: Partial<Hotspot> = {}): Hotspot {
     priority_score: 0.778,
     priority_level: 'HIGH',
     trajectory: ['Agriculture', 'Urban', 'Urban', 'Urban'],
-    explanation: 'Verified transition …',
     first_detected_interpolated: false,
     ...over,
   }

@@ -47,7 +47,7 @@ DISCLAIMER = ("Live area: pulled from Earth Engine on request, outside the study
               "scored in the evaluation). Scores here are agreement with Dynamic World weak labels on synthetic "
               "clouds, an illustration only, not evidence.")
 TEST_OVERLAP = ("this box overlaps a site held out for testing; draw it somewhere else "
-                "(the test sites stay hidden until the Phase 5 sign-off)")
+                "(the test sites are not shown in this app)")
 
 
 class Busy(CAT.WebError):

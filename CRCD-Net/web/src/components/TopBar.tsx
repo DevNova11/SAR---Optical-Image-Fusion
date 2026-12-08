@@ -1,17 +1,26 @@
 import { ArrowLeftRight, ChartColumn, Earth, History, Moon, ScanEye, SquareDashedMousePointer, Sun, type LucideIcon } from 'lucide-react'
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { Navigate, Page } from '../lib/router'
+import { preloadPage } from '../pages/load'
 import type { Theme } from '../lib/theme'
 
-/** The stations of the console, in the order a visitor walks them: the study, any place on Earth (pulled live), one
- *  scene, many dates, two dates, the numbers. Each carries a one-line readout of what happens there. */
-export const STATIONS: { page: Page; label: string; read: string; Icon: LucideIcon }[] = [
-  { page: 'overview', label: 'Home', read: 'The study, its sites, its findings', Icon: Earth },
-  { page: 'live', label: 'Any area', read: 'Draw a box anywhere and pull it live from Earth Engine', Icon: SquareDashedMousePointer },
-  { page: 'explorer', label: 'Explorer', read: 'Hide a cloud, compare the fills', Icon: ScanEye },
-  { page: 'provenance', label: 'Provenance', read: 'Many dates, rule-based screening', Icon: History },
-  { page: 'change', label: 'Change', read: 'Two dates, land-cover change', Icon: ArrowLeftRight },
-  { page: 'results', label: 'Evaluation', read: 'Every score with its interval', Icon: ChartColumn },
+/** The stations of the console, grouped the way a visitor walks them: the study (one scene, two dates, many dates),
+ *  the evidence, and last, outside the study, any place on Earth pulled live. Each carries a one-line readout of
+ *  what happens there (shown as the link's tooltip). */
+export type StationGroup = 'home' | 'study' | 'evidence' | 'outside'
+export const GROUP_LABEL: Record<StationGroup, string | null> = {
+  home: null,
+  study: 'Study sites',
+  evidence: 'Evidence',
+  outside: 'Outside the study',
+}
+export const STATIONS: { page: Page; label: string; read: string; Icon: LucideIcon; group: StationGroup }[] = [
+  { page: 'overview', label: 'Home', read: 'The study, its sites, its findings', Icon: Earth, group: 'home' },
+  { page: 'explorer', label: 'Explorer', read: 'One scene: hide a cloud, compare the fills', Icon: ScanEye, group: 'study' },
+  { page: 'change', label: 'Change', read: 'Two dates: land-cover change', Icon: ArrowLeftRight, group: 'study' },
+  { page: 'provenance', label: 'Provenance', read: 'Many dates: rule-based screening, not evaluated', Icon: History, group: 'study' },
+  { page: 'results', label: 'Evaluation', read: 'Every score with its 95% interval', Icon: ChartColumn, group: 'evidence' },
+  { page: 'live', label: 'Any area', read: 'Draw a box anywhere and pull it live from Earth Engine', Icon: SquareDashedMousePointer, group: 'outside' },
 ]
 
 /** The app icon: the night Earth on a dark tile, an orbit around it and the satellite on that orbit (the same
@@ -35,7 +44,7 @@ export function Logo({ size = 30 }: { size?: number }) {
   )
 }
 
-/** The station rail: brand, the five stations, and at the foot the API lamp, the theme switch and the credit.
+/** The station rail: brand, the stations in their groups, and at the foot the API lamp, the theme switch and the credit.
  *  Below 900 px wide the stylesheet turns it into a bar across the top with the stations in a scrolling row. */
 export function Rail({
   page,
@@ -51,6 +60,12 @@ export function Rail({
   online: boolean | null
 }) {
   const nextTheme = theme === 'dark' ? 'light' : 'dark'
+  // On a narrow screen the stations are one scrolling row; keep the current one in view when the page changes.
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const cur = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (cur && typeof cur.scrollIntoView === 'function') cur.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [page])
   return (
     <header className="rail">
       <a
@@ -65,29 +80,36 @@ export function Rail({
         <Logo size={34} />
         <span style={{ minWidth: 0 }}>
           <b>CRCD‑Net</b>
-          <small>Radar fills the cloud gaps in optical imagery</small>
+          <small>Radar fills optical cloud gaps</small>
         </span>
       </a>
-      <nav aria-label="Stations">
-        <ul className="stations">
-          {STATIONS.map(({ page: p, label, read, Icon }) => (
-            <li key={p}>
-              <a
-                className="station"
-                href={p === 'overview' ? '#/' : `#/${p}`}
-                title={read}
-                aria-current={page === p ? 'page' : undefined}
-                onClick={(e) => {
-                  e.preventDefault()
-                  navigate(p)
-                }}
-              >
-                <Icon size={18} strokeWidth={1.8} aria-hidden />
-                <span className="st-name">{label}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+      <nav aria-label="Stations" ref={navRef}>
+        {(['home', 'study', 'evidence', 'outside'] as StationGroup[]).map((g) => (
+          <div className="station-group" key={g}>
+            {GROUP_LABEL[g] && <p className="station-group-label">{GROUP_LABEL[g]}</p>}
+            <ul className="stations">
+              {STATIONS.filter((s) => s.group === g).map(({ page: p, label, read, Icon }) => (
+                <li key={p}>
+                  <a
+                    className="station"
+                    href={p === 'overview' ? '#/' : `#/${p}`}
+                    title={read}
+                    aria-current={page === p ? 'page' : undefined}
+                    onPointerEnter={() => preloadPage(p)}
+                    onFocus={() => preloadPage(p)}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      navigate(p)
+                    }}
+                  >
+                    <Icon size={18} strokeWidth={1.8} aria-hidden />
+                    <span className="st-name">{label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
       <div className="rail-foot">
         <span className="lamp" role="status" title={online === null ? 'Checking the Flask API' : online ? 'The Flask API is reachable' : 'The Flask API is not reachable'}>

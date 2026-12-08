@@ -281,7 +281,6 @@ export interface Hotspot {
   priority_score: number
   priority_level: string
   trajectory: string[]
-  explanation: string
   first_detected_interpolated: boolean
 }
 

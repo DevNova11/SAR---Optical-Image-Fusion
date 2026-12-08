@@ -65,6 +65,16 @@ TRANSITION_GROUPS = [
 WSAR_LO, WSAR_HI = np.array([12, 18, 34], float), np.array([200, 190, 255], float)
 
 
+def _without_prose(man: Dict) -> Dict:
+    """Drop the engine's per-hotspot prose ("Verified transition ... HIGH early-warning investigation priority").
+
+    The engine is rule-based and was never evaluated, and that prose reads like a validated finding. The web app
+    never showed it; it is now not served either (also from manifests cached before this change)."""
+    if not isinstance(man.get("hotspots"), list):
+        return man
+    return {**man, "hotspots": [{k: v for k, v in h.items() if k != "explanation"} for h in man["hotspots"]]}
+
+
 def _legend(entries) -> List[Dict]:
     return [{"id": e[0], "label": e[1], "color": "#%02x%02x%02x" % tuple(e[2])} for e in entries]
 
@@ -174,7 +184,7 @@ def run_provenance(cfg: WebConfig, aoi, raw_dates, catalog: Catalog, scenes: Sce
     final = os.path.join(C.ensure_dir(cfg.cache_dir, "provenance"), key)
     man = C.read_json(os.path.join(final, "manifest.json"))
     if man:
-        return {**man, "cached": True}
+        return {**_without_prose(man), "cached": True}
     if peek:
         raise NotFound("not run yet for these dates")
 
@@ -234,6 +244,7 @@ def run_provenance(cfg: WebConfig, aoi, raw_dates, catalog: Catalog, scenes: Sce
         hotspots = [h.to_dict() for h in res.provenance.hotspots[:MAX_HOTSPOTS]]
         for h in hotspots:
             h["first_detected_interpolated"] = h.get("first_detected") in interp
+            h.pop("explanation", None)  # see _without_prose
         group_px = {g[0]: int((groups == gi).sum()) for gi, g in enumerate(TRANSITION_GROUPS)}
         man = {
             "key": key, "version": VERSION,

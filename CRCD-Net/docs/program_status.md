@@ -1,6 +1,6 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-08 16:35. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2026-12-08 23:28. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
 > **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints still match.
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
@@ -54,6 +54,7 @@ python -I -u program/run_jobs.py
     - Each model is scored on the region folds that hold its targets.
     - Expectations were written before the runs (experiments.md, "leave-one-landscape-out").
     - Log: `logs/postP5/lolo_runs.log`. Analysis afterwards: `python -I evaluation/lolo.py gap`.
+  - **22:33:** the laptop was in Modern Standby 18:24:47–22:07:23 (Windows System log), which would have let the 6 h timeouts kill deccan_south and gulf at about 22:56. Their timeout wrappers and worker loops were stopped by hand; the two trainings were not touched and run on without a timeout (adopted by `loro_adopt.sh`, which then resumes the queue). At 23:15: deccan_south at iteration 1050 of 1500, gulf at 900.
   - 14 runs are left (6 LORO, 8 LOLO). At 2 at a time and the 17:33 speed, that is roughly 18–20 h. The 15–20 h estimate written at 17:10 assumed 3 workers at full speed. The laptop must stay on and awake with the app open; a closed app stops the workers. The scripts skip finished work, so restarting resumes.
 - **8 Dec 16:35:** post hoc, val only: **real clouds, rc1** (claims R; stage summary below).
 - **5 Dec 23:19:** post hoc, train + val only: **the LORO seed check on all 10 unseen AOIs** (claims Q.2).
@@ -131,6 +132,18 @@ python -I -u program/run_jobs.py
   - Stage D: leave-one-region-out folds and evaluator, stress tests, ensemble uncertainty.
   - Their job plans are queued here once reviewed.
 
+
+## Stage summary: web app cleanup (2026-12-08 23:28; front end and API only, no model or score changed; details in docs/webapp.md)
+1. Asked: "optimise everything", "clean and structure it out", keep every function. Six pages, one cleanup agent per page plus shared files, then an independent finish review.
+2. Structure: the rail groups Home / Study sites / Evidence / Outside the study; each page leads with its answer, one caveat, numbered figures, detail collapsed. Explorer, Change and Provenance share one header and site picker (`components/SiteHeader.tsx`).
+3. CSS: `global.css` split into 10 shared files (with responsive.css) and 6 per-page files; dead rules removed (responsive.css, live.css, results.css duplicates).
+4. Performance: pages load lazily, and MapLibre moved out of the startup bundle (1.45 MB → 388 kB, gzip 419 → 126 kB). JSON responses of 2 kB or more are gzipped.
+5. Content fixes found in review: Evaluation now names its summary numbers as single runs with scene-level intervals (claims pool seeds); Home's no-fill figures name their setup (c01 × 3 seeds, B4/T6) and say "agreement with Dynamic World".
+6. The Evaluation caveat no longer says test results are absent: no test site is shown, and Home quotes only pooled scores from claims.md. Provenance's "not evaluated" caveat moved above its Run button.
+7. Provenance no longer serves the August per-hotspot prose (API and cached manifests); a test checks it.
+8. Accessibility: 12 px text floor, 65-character prose, focus moves with arrow keys in segmented controls, tabs and the scrubber, collapsed content is inert, page titles and focus follow navigation.
+9. Tests: 64 pytest (web API + dashboard) and 57 vitest pass, type-check and build pass; pages captured at 1440, 768 and 390 px. Afterwards (user: "yes do both"): three unused components deleted, `web/DESIGN.md` rewritten from the shipped app, accent tokens renamed `--amber*` → `--accent*`, unused font packages and the italic font dropped, page code preloaded from the menu on hover or focus, light theme and 768 px checked.
+10. Committed and pushed on 2026-12-09 (see git log). The Flask server on port 5000 (started by another session) needs a restart to pick up the API changes.
 
 ## Stage summary: real clouds on val, rc1 (2026-12-08 16:35; post hoc, val only; details in claims.md section R)
 1. Question: does the fill gain survive real clouds? Until now every number used synthetic masks on cloud-free scenes.

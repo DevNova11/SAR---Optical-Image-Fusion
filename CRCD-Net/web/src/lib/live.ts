@@ -1,8 +1,25 @@
 // Live areas: the client half of backend/web/live.py (box size, names, the spread of dates). The server checks all
 // of it again; these only let the page say what is wrong before anything is sent.
 import type { BBox, LiveLimits } from './api'
+import { liveBox } from './format'
 
 export const round4 = (x: number) => Math.round(x * 1e4) / 1e4
+
+/** A typed centre point as [lat, lon], or null when a field is blank, not a number, or out of reach (latitude
+ *  −56 to 84, where Sentinel‑2 has imagery; longitude −180 to 180). A typographic minus (−) is read as "-". */
+export function parsePoint(lat: string, lon: string): [number, number] | null {
+  const read = (s: string) => (s.trim() === '' ? NaN : Number(s.trim().replace(/^−/, '-')))
+  const la = read(lat)
+  const lo = read(lon)
+  if (!Number.isFinite(la) || !Number.isFinite(lo) || la < -56 || la > 84 || Math.abs(lo) > 180) return null
+  return [la, lo]
+}
+
+/** The box a live area's name encodes, [west, south, east, north] (liveNameOf read back), or null. */
+export function boxOfName(name: string): BBox | null {
+  const b = liveBox(name)
+  return b ? [b.w, b.s, b.e, b.n] : null
+}
 
 /** (width, height) in km of [west, south, east, north] (equirectangular, as the server computes it). */
 export function sideKm(b: BBox): [number, number] {

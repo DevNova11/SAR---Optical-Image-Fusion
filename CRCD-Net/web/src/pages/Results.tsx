@@ -1,123 +1,289 @@
-import { motion } from 'framer-motion'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { DotCIChart, type DotRow } from '../components/charts'
-import { Callout, Disclosure, Empty, ErrorNote, Segmented, Spinner } from '../components/ui'
-import type { Benchmark, TrainingRun } from '../lib/api'
+import { Caveat, Disclosure, Empty, ErrorNote, FigTitle, Segmented, Spinner, WithIds } from '../components/ui'
+import type { Benchmark, FusionEval, TrainingRun } from '../lib/api'
 import { orderSeries, REFERENCE, seriesColors, SLOTS } from '../lib/colors'
 import { useData } from '../lib/data'
-import { fmtCI, fmtDate, fmtInt, fmtNum, fmtP, fmtPp, fmtSeconds, fmtSigned, levelLabel, prettyAoi } from '../lib/format'
-import { ciVerdict, classifierLabel, contrastLabel, fillGains, levelsOf, pipelineLabel, runInputs, runName, searchRunName } from '../lib/results'
+import { fmtCI, fmtDate, fmtInt, fmtNum, fmtP, fmtPp, fmtSeconds, fmtSigned, LEVEL_LABELS, levelLabel, prettyAoi } from '../lib/format'
+import {
+  benchmarkSummary,
+  classifierLabel,
+  contrastLabel,
+  contrastReading,
+  fillGainOf,
+  fillGains,
+  isP1Run,
+  keyRuns,
+  landcoverAnswer,
+  levelsOf,
+  pipelineLabel,
+  primaryBenchmark,
+  radarAblation,
+  runInputs,
+  runName,
+  searchRunName,
+  type RunGain,
+} from '../lib/results'
 import { useTheme } from '../lib/theme'
 
-// sections stay visible: no scroll-triggered fade (it hid content mid-scroll, in print and in screenshots)
-const rise = {}
+type Metric = 'psnr' | 'ssim' | 'ssim_composite'
+const METRIC: Record<Metric, { label: string; unit: string; digits: number }> = {
+  psnr: { label: 'PSNR (dB)', unit: 'dB', digits: 2 },
+  ssim: { label: 'SSIM', unit: 'SSIM', digits: 3 },
+  ssim_composite: { label: 'Composite SSIM', unit: 'comp. SSIM', digits: 3 },
+}
 
 export function Results() {
-  const { results } = useData()
+  const { results, meta } = useData()
   const theme = useTheme()
   const res = results.data
   const levels = useMemo(() => (res ? levelsOf(res) : []), [res])
   const [level, setLevel] = useState('headline_25')
-  const [metric, setMetric] = useState<'psnr' | 'ssim' | 'ssim_composite'>('psnr')
-  const lv = levels.includes(level) ? level : levels[0] ?? 'headline_25'
+  const [metric, setMetric] = useState<Metric>('psnr')
+  const [runsShown, setRunsShown] = useState<'key' | 'all'>('key')
+  const lv = levels.includes(level) ? level : (levels[0] ?? 'headline_25')
 
-  if (results.error) return <div className="page"><ErrorNote error={results.error} onRetry={results.reload} /></div>
-  if (!res) return <div className="page"><Spinner label="Reading logs/…" /></div>
+  // the header stays put while the logs load: the level choices show, disabled, so nothing below it jumps
+  const levelOptions = res ? levels : Object.keys(LEVEL_LABELS)
+  const header = (
+    <header className="page-head">
+      <div className="stack gap-4">
+        <h1 className="page-title">Evaluation</h1>
+        <p className="page-sub">Saved scores on the validation sites at each synthetic cloud level, every gain with its 95% interval.</p>
+      </div>
+      {levelOptions.length > 0 && (
+        <Segmented
+          label="Synthetic cloud level"
+          value={lv}
+          onChange={setLevel}
+          options={levelOptions.map((l) => ({
+            value: l,
+            label: levelLabel(l),
+            disabled: !res,
+          }))}
+        />
+      )}
+    </header>
+  )
+  const caveat = (
+    <div className="res-caveat">
+      <Caveat>
+        <p>
+          <b>Validation split only.</b> The {meta.data?.counts.test_withheld ?? ''} test sites were scored once (Phase 5, December 2026).
+          No test site is shown here; Home quotes only their pooled scores from docs/claims.md.
+        </p>
+        <p>Clouds are synthetic. Land‑cover scores are agreement with Dynamic World weak labels, not ground truth.</p>
+      </Caveat>
+    </div>
+  )
+
+  if (results.error || !res)
+    return (
+      <div className="page page-results">
+        {header}
+        {caveat}
+        <div className="res-status">
+          {results.error ? (
+            <ErrorNote error={results.error} onRetry={results.reload} />
+          ) : (
+            <Spinner label="Reading the saved evaluations…" />
+          )}
+        </div>
+      </div>
+    )
 
   const superseded = res.superseded ?? []
-  const gains = fillGains(res.fusion_eval, lv, metric)
+  const m = METRIC[metric]
+  const fillCkpt = meta.data?.checkpoints.fusion.default
+  const primary = primaryBenchmark(res.landcover, meta.data?.checkpoints.classifier.default)
+  const otherBenches = res.landcover.filter((b) => b !== primary)
   const inputsOf = new Map(res.fusion_eval.map((e) => [e.run, runInputs(e)]))
+
+  // ---- Fig. 1: the key runs by default, every run on request
+  const gains = fillGains(res.fusion_eval, lv, metric)
+  const key = keyRuns(res.fusion_eval, {
+    fill: fillCkpt,
+    benchFusion: primary?.fusion,
+  })
+  const keyGains = gains.filter((g) => key.has(g.run))
+  const canCurate = keyGains.length > 1 && keyGains.length < gains.length
+  const shown = canCurate && runsShown === 'key' ? keyGains : gains
   const blue = SLOTS[theme][0]
-  const gainRows: DotRow[] = gains.map((g) => ({
+  const gainRows: DotRow[] = shown.map((g) => ({
     id: g.run,
     label: runName(g.run),
-    sub: `${g.run} · ${inputsOf.get(g.run)} · ${g.n_aois ?? '?'} sites`,
     value: g.mean,
     ci: g.ci95,
     color: inputsOf.get(g.run) === 'sar+optical' ? blue : REFERENCE[theme],
     tip: [
+      ['Run ID', <span className="mono">{g.run}</span>],
+      ['Inputs', inputsOf.get(g.run) ?? '—'],
+      ['Sites', g.n_aois ?? '?'],
       ['AOI‑level 95% CI', fmtCI(g.aoi_ci95, 2)],
       ['p (gain ≤ 0), AOI', fmtP(g.p_aoi)],
       ['Scenes with a gain', g.scenes_with_gain !== null ? `${g.scenes_with_gain} / ${g.n_scenes}` : '—'],
     ],
   }))
 
-  return (
-    <div className="page">
-      <header className="page-head">
-        <div className="stack gap-4">
-          <h1 className="page-title">Evaluation</h1>
-          <p className="page-sub">Saved evaluations on the validation sites, per synthetic cloud level. Every gain comes with its 95% interval.</p>
-        </div>
-        {levels.length > 0 && (
-          <Segmented label="Synthetic cloud level" value={lv} onChange={setLevel} options={levels.map((l) => ({ value: l, label: levelLabel(l) }))} />
-        )}
-      </header>
-      <Callout>{res.disclaimer}</Callout>
+  // ---- the answer band: values straight from the saved evaluations, at this level and metric
+  const demoFill = fillGainOf(gains, fillCkpt)
+  const best = gains.find((g) => inputsOf.get(g.run) === 'sar+optical') ?? null
+  const lead = demoFill ?? best
+  const pair = radarAblation(gains, res.fusion_eval)
+  const lc = landcoverAnswer(primary, lv)
+  const gainCell = (label: string, g: RunGain): BandCell => ({
+    label,
+    value: fmtSigned(g.mean, m.digits),
+    unit: m.unit,
+    sub: <SceneCI ci={g.ci95} digits={m.digits} />,
+    title: `${runName(g.run)} (${g.run})`,
+  })
+  const cells: BandCell[] = []
+  if (lead) cells.push(gainCell(demoFill ? 'Demo fill − Gaussian fill' : 'Best fusion run − Gaussian', lead))
+  if (pair) cells.push(gainCell('Ablation pair: SAR + optical', pair.withSar), gainCell('Ablation pair: optical only', pair.noSar))
+  if (lc?.vsGaussian)
+    cells.push({
+      label: 'Land cover: fusion − Gaussian',
+      value: fmtSigned(lc.vsGaussian.diff, 3),
+      unit: 'mIoU',
+      sub: <SceneCI ci={lc.vsGaussian.ci95} digits={3} />,
+      title: `${primary?.name} benchmark, fusion fill ${lc.fusion}, trained classifier`,
+    })
+  if (lc?.noFill)
+    cells.push({
+      label: 'Land cover: no fill − fusion',
+      value: fmtSigned(lc.noFill.diff, 3),
+      unit: 'mIoU',
+      sub: <SceneCI ci={lc.noFill.ci95} digits={3} />,
+      title: `${primary?.name} benchmark, cloud‑aware classifier vs fusion fill ${lc.fusion}`,
+    })
 
-      {/* ---------------------------------------------------------------- fill quality */}
-      <motion.section className="section" {...rise}>
+  const hasDownstream = res.fusion_eval.some((e) => e.levels[lv]?.downstream && Object.keys(e.levels[lv].downstream).length)
+
+  return (
+    <div className="page page-results">
+      {header}
+      {caveat}
+
+      <Disclosure summary="How to read this">
+        <ul className="res-notes">
+          <li>
+            Fig. 1: each dot is a run’s mean gain over the Gaussian fill on the hidden pixels; the whisker is its scene‑bootstrap 95% CI.
+            Hover a row for its run ID and the site‑level (AOI) interval.
+          </li>
+          <li>Clouds are synthetic, so every fill is scored against the real cloud‑free optical image.</li>
+          {gains.some((g) => inputsOf.get(g.run) === 'sar only') && (
+            <li>
+              SAR‑only runs (no optical input at all) are far below the Gaussian fill and are drawn as edge markers so the scale stays
+              readable for the rest.
+            </li>
+          )}
+          {res.fusion_eval.some((e) => searchRunName(e.run)) && (
+            <li>Stage A search runs are named by depth (D) and base width (W), fusion point, loss, refinement head if any, and seed.</li>
+          )}
+          {superseded.length > 0 && (
+            <li>
+              Runs marked rescored are shown once, from their Stage E rescore (composite SSIM added, downstream scores redone with the P2
+              classifier); the {superseded.length} original files they replace are listed under Data sources.
+            </li>
+          )}
+          <li>
+            Fig. 2: mIoU agreement with Dynamic World on the hidden pixels. Its intervals are per scene; the claims in docs/claims.md use
+            site‑level intervals.
+          </li>
+        </ul>
+      </Disclosure>
+
+      {cells.length > 0 && (
+        <div className="res-band-wrap">
+          <section className="stat-row res-band" aria-label={`Key results, ${levelLabel(lv)}`}>
+            {cells.map((c) => (
+              <div key={c.label} className="stat" title={c.title}>
+                <span className="label">{c.label}</span>
+                <span className="value">
+                  {c.value}
+                  <small>{c.unit}</small>
+                </span>
+                <span className="sub">{c.sub}</span>
+              </div>
+            ))}
+          </section>
+          <p className="res-cap res-band-note">
+            Each number is one saved run at {levelLabel(lv)}, with a scene‑level 95% interval. The claims in docs/claims.md pool seeds and
+            use site‑level intervals, so their numbers can differ.
+          </p>
+        </div>
+      )}
+
+      {/* ---------------------------------------------------------------- Fig. 1: fill quality */}
+      <section className="section res-fig" aria-labelledby="res-fig1">
         <div className="section-head">
           <div className="stack gap-4">
-            <h2 className="fig-title">
-              <span className="fig-no">Fig. 1</span>Gap‑filling quality: gain over the Gaussian fill
-            </h2>
-            <p className="small muted">Gain of each trained fill over the Gaussian fill on the hidden pixels, with the scene‑bootstrap 95% CI. Right of zero = better than Gaussian.</p>
+            <FigTitle n={1} id="res-fig1">
+              Gap‑filling quality: gain over the Gaussian fill
+            </FigTitle>
+            <p className="res-cap">
+              Gain of each trained fill over the Gaussian fill on the hidden pixels, with the scene‑bootstrap 95% CI. Right of zero = better
+              than Gaussian.
+            </p>
           </div>
-          <Segmented
-            size="small"
-            label="Metric"
-            value={metric}
-            onChange={setMetric}
-            options={[
-              { value: 'psnr', label: 'PSNR (dB)' },
-              { value: 'ssim', label: 'SSIM' },
-              { value: 'ssim_composite', label: 'Composite SSIM' },
-            ]}
-          />
+          <div className="res-controls">
+            {canCurate && (
+              <Segmented
+                size="small"
+                label="Runs shown"
+                value={runsShown}
+                onChange={setRunsShown}
+                options={[
+                  { value: 'key', label: `Key runs (${keyGains.length})` },
+                  { value: 'all', label: `All runs (${gains.length})` },
+                ]}
+              />
+            )}
+            <Segmented
+              size="small"
+              label="Metric"
+              value={metric}
+              onChange={setMetric}
+              options={(Object.keys(METRIC) as Metric[]).map((k) => ({
+                value: k,
+                label: METRIC[k].label,
+              }))}
+            />
+          </div>
         </div>
         {metric === 'ssim_composite' && (
-          <p className="small muted" style={{ marginTop: -8, marginBottom: 16, maxWidth: '78ch' }}>
+          <p className="res-cap res-cap-note">
             Composite SSIM: the visible pixels are set to the real image before SSIM is taken, so only the filled pixels and their seams can
             differ. Runs scored before it was added (the Stage E rescore) have no composite SSIM and are left out.
           </p>
         )}
         {gainRows.length ? (
-          <div className="panel card stack gap-16">
-            <div className="legend">
-              <span>
-                <i className="swatch round" style={{ background: blue }} /> SAR + optical
-              </span>
-              <span>
-                <i className="swatch round" style={{ background: REFERENCE[theme] }} /> ablation (no SAR, or SAR only)
-              </span>
+          <div className="panel card res-panel">
+            <div className="res-chart-head">
+              <div className="legend">
+                <span>
+                  <i className="swatch round" style={{ background: blue }} /> SAR + optical
+                </span>
+                <span>
+                  <i className="swatch round" style={{ background: REFERENCE[theme] }} /> ablation (no SAR, or SAR only)
+                </span>
+              </div>
+              <p className="res-shown">
+                {shown === keyGains && canCurate
+                  ? 'Key runs: the fill this demo uses (all seeds), the fills in the land‑cover benchmark, and each radar ablation with its twin.'
+                  : `All ${gains.length} evaluated runs at ${levelLabel(lv)}.`}
+              </p>
             </div>
             <DotCIChart
               rows={gainRows}
-              labelWidth={350}
+              labelWidth={300}
               domain={gainDomain(gains.filter((g) => inputsOf.get(g.run) !== 'sar only'))}
               unit={metric === 'psnr' ? 'dB' : ''}
-              digits={metric === 'psnr' ? 2 : 3}
-              ariaLabel={`${metric === 'ssim_composite' ? 'Composite SSIM' : metric.toUpperCase()} gain over the Gaussian fill per run`}
+              digits={m.digits}
+              ariaLabel={`${m.label} gain over the Gaussian fill per run, ${levelLabel(lv)}`}
             />
-            {gains.some((g) => inputsOf.get(g.run) === 'sar only') && (
-              <p className="xs faint">
-                SAR‑only runs (no optical input at all) are far below the Gaussian fill and are drawn as edge markers so the
-                scale stays readable for the rest.
-              </p>
-            )}
-            {gains.some((g) => searchRunName(g.run)) && (
-              <p className="xs faint">
-                Stage A search runs are named by depth (D) and base width (W), fusion point, loss, refinement head if any, and seed.
-              </p>
-            )}
-            {superseded.length > 0 && (
-              <p className="xs faint">
-                Runs marked rescored are shown once, from their Stage E rescore (composite SSIM added, downstream scores redone
-                with the P2 classifier); the {superseded.length} original files they replace are listed under Data sources.
-              </p>
-            )}
-            <Disclosure summary="Table: fill quality per run">
+            <Disclosure summary={`Table: fill quality per run (${res.fusion_eval.filter((e) => e.levels[lv]).length})`}>
               <div className="table-wrap">
                 <table className="table">
                   <thead>
@@ -142,7 +308,9 @@ export function Results() {
                       const g = L.gain[metric]
                       return (
                         <tr key={e.file}>
-                          <td className="mono small">{e.run}</td>
+                          <td>
+                            <RunCell run={e.run} />
+                          </td>
                           <td className="muted small">{inputsOf.get(e.run)}</td>
                           <td className="num">{fmtNum(L.overall.model?.psnr, 2)}</td>
                           <td className="num">{fmtNum(L.overall.gaussian_fill?.psnr, 2)}</td>
@@ -152,7 +320,7 @@ export function Results() {
                           <td className="num">{fmtNum(L.overall.model?.rmse, 4)}</td>
                           <td className="num">{fmtNum(L.overall.model?.sam_deg, 2)}</td>
                           <td className="num">
-                            {fmtSigned(g?.mean, metric === 'psnr' ? 2 : 3)} <span className="faint">{fmtCI(g?.ci95, metric === 'psnr' ? 2 : 3)}</span>
+                            {fmtSigned(g?.mean, m.digits)} <span className="faint">{fmtCI(g?.ci95, m.digits)}</span>
                           </td>
                           <td className="num">{fmtP(g?.p_aoi)}</td>
                         </tr>
@@ -163,186 +331,213 @@ export function Results() {
               </div>
             </Disclosure>
           </div>
+        ) : metric === 'ssim_composite' && res.fusion_eval.some((e) => e.levels[lv]) ? (
+          <Empty title="No run at this level has a composite SSIM">
+            It was added in the Stage E rescore; earlier evaluations have only the plain SSIM.
+          </Empty>
         ) : (
-          metric === 'ssim_composite' && res.fusion_eval.some((e) => e.levels[lv]) ? (
-            <Empty title="No run at this level has a composite SSIM">It was added in the Stage E rescore; earlier evaluations have only the plain SSIM.</Empty>
-          ) : (
-            <Empty title="No fusion evaluation for this level">Appears when logs/eval_*_val.json exists.</Empty>
-          )
+          <Empty title="No fusion evaluation for this level">Appears when logs/eval_*_val.json exists.</Empty>
         )}
-      </motion.section>
+      </section>
 
-      {/* ---------------------------------------------------------------- downstream */}
-      <motion.section className="section" {...rise}>
+      {/* ---------------------------------------------------------------- Fig. 2: land cover */}
+      <section className="section res-fig" aria-labelledby="res-fig2">
         <div className="section-head">
           <div className="stack gap-4">
-            <h2 className="fig-title">
-              <span className="fig-no">Fig. 2</span>Land cover after filling
-            </h2>
-            <p className="small muted">mIoU agreement with Dynamic World on the hidden pixels. A better fill only matters if the land‑cover map gets better.</p>
+            <FigTitle n={2} id="res-fig2">
+              Land cover after filling
+            </FigTitle>
+            <p className="res-cap">
+              mIoU agreement with Dynamic World on the hidden pixels. A better fill only matters if the land‑cover map gets better.
+            </p>
           </div>
         </div>
-        {res.landcover.length ? (
-          res.landcover.map((b) => <BenchmarkBlock key={b.file} bench={b} level={lv} />)
+        {primary ? (
+          <div className="panel card res-panel">
+            <BenchmarkBlock bench={primary} level={lv} />
+          </div>
         ) : (
           <Empty title="No land-cover benchmark yet">Appears when logs/landcover_benchmark_*_val.json exists.</Empty>
         )}
-        {res.fusion_eval.some((e) => e.levels[lv]?.downstream && Object.keys(e.levels[lv].downstream).length) && (
-          <div className="panel card stack gap-12" style={{ marginTop: 16 }}>
-            <h3 className="title-s">Per fusion run (classifier on each fill)</h3>
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Run</th>
-                    <th className="num">True optical</th>
-                    <th className="num">Fusion fill</th>
-                    <th className="num">Gaussian fill</th>
-                    <th className="num">Mean fill</th>
-                    <th className="num">SAR fallback</th>
-                    <th className="num">Fusion − Gaussian [95% CI]</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {res.fusion_eval.map((e) => {
-                    const L = e.levels[lv]
-                    if (!L) return null
-                    const d = L.downstream
-                    return (
-                      <tr key={e.file}>
-                        <td className="mono small">{e.run}</td>
-                        <td className="num">{fmtNum(d.true_optical, 3)}</td>
-                        <td className="num">{fmtNum(d.model, 3)}</td>
-                        <td className="num">{fmtNum(d.gaussian_fill, 3)}</td>
-                        <td className="num">{fmtNum(d.mean_fill, 3)}</td>
-                        <td className="num">{fmtNum(d.cloud_masked_sar_fallback, 3)}</td>
-                        <td className="num">
-                          {fmtSigned(L.downstream_gain?.mean, 3)} <span className="faint">{fmtCI(L.downstream_gain?.ci95, 3)}</span>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </motion.section>
-
-      {/* ---------------------------------------------------------------- the rest, folded: one click each */}
-      <section className="section stack gap-8" aria-labelledby="more-detail">
-        <h2 id="more-detail" className="title-m">
-          More detail
-        </h2>
-        <p className="small muted" style={{ marginBottom: 8 }}>
-          The classifier benchmark, the architecture search, every training run and the change stories.
-        </p>
-      <Disclosure summary="Classifier benchmark">
-        {res.classifier_benchmark.length ? (
-          res.classifier_benchmark.map((b) => <BenchmarkBlock key={b.file} bench={b} level={lv} />)
-        ) : (
-          <Empty title="Not produced yet">Appears automatically when logs/classifier_benchmark_*_val.json is written.</Empty>
-        )}
-      </Disclosure>
-
-      <Disclosure summary="Stage A architecture search">
-        <p className="small muted" style={{ marginBottom: 12 }}>Successive halving on the selection slice (train AOIs, protocol P2).</p>
-        {res.stage_a && res.stage_a.runs.length ? (
-          <RunsTable runs={res.stage_a.runs} sortByPsnr />
-        ) : (
-          <Empty title="No Stage A results yet">Runs appear here as logs/stageA/*.json files are written by the training program.</Empty>
-        )}
-        {res.stage_a && Object.keys(res.stage_a.deciders).length > 0 && (
-          <div className="panel card stack gap-8" style={{ marginTop: 12 }}>
-            <h3 className="title-s">Decisions so far</h3>
-            {Object.entries(res.stage_a.deciders).map(([k, v]) => (
-              <div key={k} className="small" style={{ overflowWrap: 'anywhere' }}>
-                <span className="mono">{k}</span>: <span className="muted mono xs">{JSON.stringify(v).slice(0, 400)}</span>
-              </div>
+        {(otherBenches.length > 0 || hasDownstream) && (
+          <div className="res-folds">
+            {otherBenches.map((b) => (
+              <Disclosure key={b.file} summary={benchmarkSummary(b, primary)}>
+                <div className="panel card res-panel">
+                  <BenchmarkBlock bench={b} level={lv} />
+                </div>
+              </Disclosure>
             ))}
+            {hasDownstream && (
+              <Disclosure summary="Table: land cover per fusion run (classifier on each fill)">
+                <DownstreamTable evals={res.fusion_eval} level={lv} />
+              </Disclosure>
+            )}
           </div>
         )}
-      </Disclosure>
-
-      <Disclosure summary="Training runs">
-        <p className="small muted" style={{ marginBottom: 12 }}>Summaries written at training time (selection slice for P2 runs, val for P1 runs).</p>
-        {res.training_runs.length ? <RunsTable runs={res.training_runs} /> : <Empty title="No training summaries">logs/p2_*.json and logs/e0*.json</Empty>}
-      </Disclosure>
-
-      <Disclosure summary="Change stories">
-        <p className="small muted" style={{ marginBottom: 12 }}>Known land‑cover changes: does the classifier's class‑fraction change point the same way as Dynamic World's?</p>
-        {res.stories.length ? (
-          res.stories.map((f) => (
-            <div key={f.file} className="panel card stack gap-12" style={{ marginBottom: 12 }}>
-              <h3 className="title-s">
-                {f.name} <span className="small muted">· {f.ckpt}</span>
-              </h3>
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Site</th>
-                      <th>Class</th>
-                      <th className="num">Classifier Δ</th>
-                      <th className="num">Dynamic World Δ</th>
-                      <th>Direction</th>
-                      <th>Period</th>
-                      <th>Held out</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {f.stories.map((s) => (
-                      <tr key={s.aoi}>
-                        <td>{prettyAoi(s.aoi)}</td>
-                        <td>{s.class}</td>
-                        <td className="num">{fmtPp(s.clf_delta)}</td>
-                        <td className="num">{fmtPp(s.dw_delta)}</td>
-                        <td>{s.pass ? 'agrees' : 'disagrees'}</td>
-                        <td className="small" style={{ whiteSpace: 'nowrap' }}>
-                          {s.first ? fmtDate(s.first) : '?'} to {s.last ? fmtDate(s.last) : '?'}
-                        </td>
-                        <td className="muted">{s.held_out ? 'yes' : 'no'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ))
-        ) : (
-          <Empty title="No change stories">logs/story_*.json</Empty>
-        )}
-      </Disclosure>
       </section>
 
-      {(res.missing.length > 0 || res.errors.length > 0 || superseded.length > 0) && (
-        <section className="section">
-          <Disclosure
-            summary={`Data sources: ${res.missing.length} not yet produced, ${res.errors.length} unreadable${
-              superseded.length ? `, ${superseded.length} replaced by a rescore` : ''
-            }`}
-          >
-            <div className="stack gap-8 small">
-              {superseded.map((s) => (
-                <div key={s.file} className="muted">
-                  Replaced by its rescore: <span className="mono xs">{s.file}</span> → <span className="mono xs">{s.by}</span>
+      {/* ---------------------------------------------------------------- the rest, folded: one click each */}
+      <section className="section res-more" aria-labelledby="res-more">
+        <h2 id="res-more" className="title-m">
+          More detail
+        </h2>
+        <div className="res-folds">
+          <Disclosure summary="Classifier benchmark">
+            {res.classifier_benchmark.length ? (
+              <div className="stack gap-16">
+                {res.classifier_benchmark.map((b) => (
+                  <div key={b.file} className="panel card res-panel">
+                    <BenchmarkBlock bench={b} level={lv} titled />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Empty title="Not produced yet">Appears automatically when logs/classifier_benchmark_*_val.json is written.</Empty>
+            )}
+          </Disclosure>
+
+          <Disclosure summary="Stage A architecture search">
+            <div className="stack gap-12">
+              <p className="res-cap">Successive halving on the selection slice (train AOIs, protocol P2).</p>
+              {res.stage_a && res.stage_a.runs.length ? (
+                <RunsTable runs={res.stage_a.runs} sortByPsnr />
+              ) : (
+                <Empty title="No Stage A results yet">
+                  Runs appear here as logs/stageA/*.json files are written by the training program.
+                </Empty>
+              )}
+              {res.stage_a && Object.keys(res.stage_a.deciders).length > 0 && (
+                <div className="stack gap-8">
+                  <h3 className="title-s">Decisions so far</h3>
+                  {Object.entries(res.stage_a.deciders).map(([k, v]) => (
+                    <div key={k} className="small res-decision">
+                      <span className="mono">{k}</span>: <span className="muted mono xs">{JSON.stringify(v).slice(0, 400)}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-              {res.missing.map((m) => (
-                <div key={m} className="muted">
-                  Not yet produced: <span className="mono xs">{m}</span>
-                </div>
-              ))}
-              {res.errors.map((e) => (
-                <div key={e.file} className="muted">
-                  Could not read <span className="mono xs">{e.file}</span>: {e.error}
-                </div>
-              ))}
+              )}
             </div>
           </Disclosure>
-        </section>
-      )}
+
+          <Disclosure summary="Training runs">
+            <div className="stack gap-12">
+              <p className="res-cap">Summaries written at training time (selection slice for P2 runs, val for P1 runs).</p>
+              {res.training_runs.length ? (
+                <RunsTable runs={res.training_runs} />
+              ) : (
+                <Empty title="No training summaries">logs/p2_*.json and logs/e0*.json</Empty>
+              )}
+            </div>
+          </Disclosure>
+
+          <Disclosure summary="Change stories">
+            <div className="stack gap-16">
+              <p className="res-cap">
+                Known land‑cover changes: does the classifier's class‑fraction change point the same way as Dynamic World's?
+              </p>
+              {res.stories.length ? (
+                res.stories.map((f) => (
+                  <div key={f.file} className="stack gap-8">
+                    <h3 className="title-s">
+                      {f.name} <span className="small muted">· {f.ckpt}</span>
+                    </h3>
+                    <div className="panel res-table">
+                      <div className="table-wrap">
+                        <table className="table">
+                          <thead>
+                            <tr>
+                              <th>Site</th>
+                              <th>Class</th>
+                              <th className="num">Classifier Δ</th>
+                              <th className="num">Dynamic World Δ</th>
+                              <th>Direction</th>
+                              <th>Period</th>
+                              <th>Held out</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {f.stories.map((s) => (
+                              <tr key={s.aoi}>
+                                <td>{prettyAoi(s.aoi)}</td>
+                                <td>{s.class}</td>
+                                <td className="num">{fmtPp(s.clf_delta)}</td>
+                                <td className="num">{fmtPp(s.dw_delta)}</td>
+                                <td>{s.pass ? 'agrees' : 'disagrees'}</td>
+                                <td className="small nowrap">
+                                  {s.first ? fmtDate(s.first) : '?'} to {s.last ? fmtDate(s.last) : '?'}
+                                </td>
+                                <td className="muted">{s.held_out ? 'yes' : 'no'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <Empty title="No change stories">logs/story_*.json</Empty>
+              )}
+            </div>
+          </Disclosure>
+
+          {(res.missing.length > 0 || res.errors.length > 0 || superseded.length > 0) && (
+            <Disclosure
+              summary={`Data sources: ${res.missing.length} not yet produced, ${res.errors.length} unreadable${
+                superseded.length ? `, ${superseded.length} replaced by a rescore` : ''
+              }`}
+            >
+              <ul className="res-sources small">
+                {superseded.map((s) => (
+                  <li key={s.file} className="muted">
+                    Replaced by its rescore: <span className="mono xs">{s.file}</span> → <span className="mono xs">{s.by}</span>
+                  </li>
+                ))}
+                {res.missing.map((x) => (
+                  <li key={x} className="muted">
+                    Not yet produced: <span className="mono xs">{x}</span>
+                  </li>
+                ))}
+                {res.errors.map((e) => (
+                  <li key={e.file} className="muted">
+                    Could not read <span className="mono xs">{e.file}</span>: {e.error}
+                  </li>
+                ))}
+              </ul>
+            </Disclosure>
+          )}
+        </div>
+      </section>
     </div>
+  )
+}
+
+interface BandCell {
+  label: string
+  value: string
+  unit: string
+  sub: ReactNode
+  title?: string
+}
+
+/** "scene CI [+0.41, +0.98]": the word in the text face, the interval in mono. */
+function SceneCI({ ci, digits }: { ci: [number, number] | null; digits: number }) {
+  return (
+    <>
+      <span>scene CI</span>
+      <span className="mono">{fmtCI(ci, digits)}</span>
+    </>
+  )
+}
+
+/** A run as a person says it, with its ID underneath, so the chart's names and the logs' IDs meet in the tables. */
+function RunCell({ run }: { run: string }) {
+  return (
+    <span className="res-run">
+      <span>{runName(run)}</span>
+      <span className="mono xs faint">{run}</span>
+    </span>
   )
 }
 
@@ -356,10 +551,26 @@ function gainDomain(gs: { mean: number | null; ci95: [number, number] | null }[]
   return [lo - pad, hi + pad]
 }
 
-function BenchmarkBlock({ bench, level }: { bench: Benchmark; level: string }) {
+/** Short ID lists (a benchmark's classifier and fills) in mono; long ones are left to the contrast table. */
+function IdList({ ids }: { ids: (string | null)[] }) {
+  const list = ids.filter((x): x is string => !!x)
+  return (
+    <>
+      {list.map((id, i) => (
+        <span key={id}>
+          {i > 0 && ', '}
+          <span className="mono">{id}</span>
+        </span>
+      ))}
+    </>
+  )
+}
+
+function BenchmarkBlock({ bench, level, titled }: { bench: Benchmark; level: string; titled?: boolean }) {
   const theme = useTheme()
   const L = bench.levels[level]
-  if (!L) return <Empty title={`${bench.name}: no ${levelLabel(level)} results`} />
+  const kind = bench.kind === 'landcover' ? 'Land‑cover benchmark' : 'Classifier benchmark'
+  if (!L) return <Empty title={`${kind} ${bench.name}: no ${levelLabel(level)} results`} />
   const trained = L.rows.filter((r) => r.classifier !== 'rule')
   const rule = L.rows.filter((r) => r.classifier === 'rule')
   const ordered = orderSeries([...trained, ...rule], (r) => r.pipeline)
@@ -382,50 +593,145 @@ function BenchmarkBlock({ bench, level }: { bench: Benchmark; level: string }) {
       ['Seed spread (sd)', fmtNum(r.hidden_std, 3)],
     ],
   }))
+  const siteCI = L.contrasts.some((c) => c.aoi_ci95)
+  const allSaved = L.contrasts.length > 0 && L.contrasts.every((c) => c.verdict)
+  const shortLists = bench.classifiers.length <= 6 && bench.fusion.length <= 6
   return (
-    <div className="panel card stack gap-16" style={{ marginBottom: 16 }}>
-      <div className="section-head" style={{ marginBottom: 0 }}>
+    <div className="stack gap-16">
+      {titled && (
         <h3 className="title-s">
-          {bench.kind === 'landcover' ? 'Land‑cover benchmark' : 'Classifier benchmark'} {bench.name}{' '}
-          <span className="small muted">· {bench.n_scenes ?? '?'} scene‑levels</span>
+          {kind} <span className="mono">{bench.name}</span>
         </h3>
-      </div>
-      <DotCIChart rows={rows} zero={false} digits={3} labelWidth={260} ariaLabel={`mIoU agreement with Dynamic World by pipeline, ${levelLabel(level)}`} />
+      )}
+      <p className="res-bench-meta">
+        {!titled && (
+          <>
+            <span className="mono">{bench.name}</span> ·{' '}
+          </>
+        )}
+        <span className="mono">{bench.n_scenes ?? '?'}</span> scene‑levels
+        {shortLists && (
+          <>
+            {' '}
+            · classifier <IdList ids={bench.classifiers} /> · fills <IdList ids={bench.fusion} />
+          </>
+        )}
+      </p>
+      <DotCIChart
+        rows={rows}
+        zero={false}
+        digits={3}
+        labelWidth={260}
+        ariaLabel={`mIoU agreement with Dynamic World by pipeline, ${levelLabel(level)}`}
+      />
       {L.contrasts.length > 0 && (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Contrast (mIoU, A − B)</th>
-                <th>Classifier</th>
-                <th className="num">Difference</th>
-                <th className="num">95% CI</th>
-                <th className="num" title="Two-sided bootstrap p (Holm/BH-adjusted when available), or the one-sided probability that the difference is at most zero">
-                  p
-                </th>
-                <th>Reading</th>
-              </tr>
-            </thead>
-            <tbody>
-              {L.contrasts.map((c) => {
-                const v = c.verdict ?? ciVerdict(c.ci95)
-                return (
+        <div className="stack gap-8">
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Contrast (mIoU, A − B)</th>
+                  <th>Classifier</th>
+                  <th className="num">Difference</th>
+                  <th className="num">95% CI, scene</th>
+                  {siteCI && <th className="num">95% CI, site</th>}
+                  <th
+                    className="num"
+                    title="Two-sided bootstrap p (Holm/BH-adjusted when available), or the one-sided probability that the difference is at most zero"
+                  >
+                    p
+                  </th>
+                  <th>Reading</th>
+                </tr>
+              </thead>
+              <tbody>
+                {L.contrasts.map((c) => (
                   <tr key={c.name}>
-                    <td>{contrastLabel(c.name)}</td>
+                    <td>
+                      <WithIds text={contrastLabel(c.name)} />
+                    </td>
                     <td className="muted small">{classifierLabel(c.name.split(/\s[|@]\s/)[1] ?? '')}</td>
                     <td className="num">{fmtSigned(c.diff, 3)}</td>
                     <td className="num">{fmtCI(c.ci95, 3)}</td>
+                    {siteCI && <td className="num">{fmtCI(c.aoi_ci95, 3)}</td>}
                     <td className="num">
-                      {c.p_adj !== null || c.p !== null ? fmtP(c.p_adj ?? c.p) : c.p_le_0 !== null ? <span>P(Δ≤0) {fmtP(c.p_le_0)}</span> : '—'}
+                      {c.p_adj !== null || c.p !== null ? (
+                        fmtP(c.p_adj ?? c.p)
+                      ) : c.p_le_0 !== null ? (
+                        <span>P(Δ≤0) {fmtP(c.p_le_0)}</span>
+                      ) : (
+                        '—'
+                      )}
                     </td>
-                    <td className="small">{v === 'better' ? 'A higher' : v === 'worse' ? 'B higher' : v}</td>
+                    <td className="small">{contrastReading(c)}</td>
                   </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="res-note">
+            {allSaved
+              ? 'Readings are the site‑level verdicts saved with the benchmark (real, suggestive or noise), as in docs/claims.md.'
+              : 'Intervals here are per scene; the claims use site-level intervals (docs/claims.md).'}
+          </p>
         </div>
       )}
+    </div>
+  )
+}
+
+/** The classifier run on each run's fill. P1 rows (e01 to e06) were scored with classifier_dw, so they sit apart. */
+function DownstreamTable({ evals, level }: { evals: FusionEval[]; level: string }) {
+  const withLevel = evals.filter((e) => e.levels[level])
+  const current = withLevel.filter((e) => !isP1Run(e.run))
+  const p1 = withLevel.filter((e) => isP1Run(e.run))
+  const row = (e: FusionEval) => {
+    const L = e.levels[level]
+    const d = L.downstream
+    return (
+      <tr key={e.file}>
+        <td>
+          <RunCell run={e.run} />
+        </td>
+        <td className="num">{fmtNum(d.true_optical, 3)}</td>
+        <td className="num">{fmtNum(d.model, 3)}</td>
+        <td className="num">{fmtNum(d.gaussian_fill, 3)}</td>
+        <td className="num">{fmtNum(d.mean_fill, 3)}</td>
+        <td className="num">{fmtNum(d.cloud_masked_sar_fallback, 3)}</td>
+        <td className="num">
+          {fmtSigned(L.downstream_gain?.mean, 3)} <span className="faint">{fmtCI(L.downstream_gain?.ci95, 3)}</span>
+        </td>
+      </tr>
+    )
+  }
+  return (
+    <div className="panel res-table">
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th className="num">True optical</th>
+              <th className="num">Fusion fill</th>
+              <th className="num">Gaussian fill</th>
+              <th className="num">Mean fill</th>
+              <th className="num">SAR fallback</th>
+              <th className="num">Fusion − Gaussian [95% CI]</th>
+            </tr>
+          </thead>
+          <tbody>{current.map(row)}</tbody>
+          {p1.length > 0 && (
+            <tbody>
+              <tr className="res-group">
+                <th colSpan={7} scope="rowgroup">
+                  P1 runs (superseded): scored with classifier_dw, which was chosen on validation and is not used in the claims.
+                </th>
+              </tr>
+              {p1.map(row)}
+            </tbody>
+          )}
+        </table>
+      </div>
     </div>
   )
 }
@@ -434,7 +740,7 @@ function RunsTable({ runs, sortByPsnr }: { runs: TrainingRun[]; sortByPsnr?: boo
   const main = (r: TrainingRun) => r.metrics.trained_crcdnet ?? Object.values(r.metrics)[0] ?? {}
   const list = sortByPsnr ? [...runs].sort((a, b) => (main(b).psnr ?? -1) - (main(a).psnr ?? -1)) : runs
   return (
-    <div className="panel card">
+    <div className="panel res-table">
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -451,7 +757,7 @@ function RunsTable({ runs, sortByPsnr }: { runs: TrainingRun[]; sortByPsnr?: boo
           </thead>
           <tbody>
             {list.map((r) => {
-              const m = main(r)
+              const mm = main(r)
               const g = r.metrics.gaussian_fill_no_sar?.psnr
               const cfg = r.config
               return (
@@ -461,13 +767,23 @@ function RunsTable({ runs, sortByPsnr }: { runs: TrainingRun[]; sortByPsnr?: boo
                     {r.protocol} · {r.metrics_on}
                   </td>
                   <td className="muted xs mono">
-                    {[cfg.arch, cfg.depth && `d${cfg.depth}`, cfg.base && `w${cfg.base}`, cfg.fusion, cfg.loss, cfg.use_sar === false && 'no SAR', cfg.use_optical === false && 'no optical']
+                    {[
+                      cfg.arch,
+                      cfg.depth && `d${cfg.depth}`,
+                      cfg.base && `w${cfg.base}`,
+                      cfg.fusion,
+                      cfg.loss,
+                      cfg.use_sar === false && 'no SAR',
+                      cfg.use_optical === false && 'no optical',
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </td>
-                  <td className="num">{fmtNum(m.psnr, 2)}</td>
-                  <td className="num">{m.psnr !== undefined && g !== undefined && m.psnr !== null && g !== null ? fmtSigned(m.psnr - g, 2) : '—'}</td>
-                  <td className="num">{fmtNum(m.ssim, 3)}</td>
+                  <td className="num">{fmtNum(mm.psnr, 2)}</td>
+                  <td className="num">
+                    {mm.psnr !== undefined && g !== undefined && mm.psnr !== null && g !== null ? fmtSigned(mm.psnr - g, 2) : '—'}
+                  </td>
+                  <td className="num">{fmtNum(mm.ssim, 3)}</td>
                   <td className="num">{fmtInt(r.params)}</td>
                   <td className="num">{fmtSeconds(r.seconds)}</td>
                 </tr>

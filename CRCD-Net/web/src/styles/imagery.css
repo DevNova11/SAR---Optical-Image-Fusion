@@ -1,0 +1,134 @@
+/* ------------------------------------------------------------ imagery: dark screens with registration ticks */
+.tile,
+.swipe,
+.map-frame,
+.screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--screen);
+  border: 1px solid var(--screen-line);
+}
+
+.tile::after,
+.swipe::after,
+.map-frame::after,
+.screen::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  z-index: 4;
+  pointer-events: none;
+  --t: var(--tick);
+  background:
+    linear-gradient(var(--t), var(--t)) left top / 12px 1.5px no-repeat,
+    linear-gradient(var(--t), var(--t)) left top / 1.5px 12px no-repeat,
+    linear-gradient(var(--t), var(--t)) right top / 12px 1.5px no-repeat,
+    linear-gradient(var(--t), var(--t)) right top / 1.5px 12px no-repeat,
+    linear-gradient(var(--t), var(--t)) left bottom / 12px 1.5px no-repeat,
+    linear-gradient(var(--t), var(--t)) left bottom / 1.5px 12px no-repeat,
+    linear-gradient(var(--t), var(--t)) right bottom / 12px 1.5px no-repeat,
+    linear-gradient(var(--t), var(--t)) right bottom / 1.5px 12px no-repeat;
+}
+
+.tile {
+  aspect-ratio: 1 / 1;
+}
+
+.tile-button {
+  all: unset;
+  display: block;
+  cursor: pointer;
+  border-radius: var(--r-md);
+}
+
+.tile-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.tile.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.tile img,
+.screen img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-out);
+}
+
+.tile img.smooth {
+  image-rendering: auto;
+}
+
+.tile img.loaded,
+.screen img.loaded {
+  opacity: 1;
+}
+
+.tile .tile-tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 5;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+}
+
+.figure figcaption {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+
+.shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(160, 160, 170, 0.12) 50%, transparent 80%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* status text on an image screen ("Not available", "Map unavailable"): the screen stays dark in both themes */
+.tile .muted,
+.screen .muted,
+.map-frame .muted {
+  color: #a9a9b3;
+}

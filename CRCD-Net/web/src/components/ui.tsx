@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { AlertTriangle, Check, ChevronRight, Info, Minus, Plus } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import type { Aoi, Split } from '../lib/api'
@@ -34,12 +34,16 @@ export function Segmented<T extends string>({
 }) {
   const id = useId()
   const enabled = options.filter((o) => !o.disabled)
-  const onKey = (e: React.KeyboardEvent) => {
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const i = enabled.findIndex((o) => o.value === value)
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') onChange(enabled[(i + 1) % enabled.length].value)
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') onChange(enabled[(i - 1 + enabled.length) % enabled.length].value)
+    let next: SegOption<T>
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = enabled[(i + 1) % enabled.length]
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = enabled[(i - 1 + enabled.length) % enabled.length]
     else return
     e.preventDefault()
+    onChange(next.value)
+    // focus follows the selection, or it would stay on the old option (now out of the tab order)
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[options.indexOf(next)]?.focus()
   }
   return (
     <div className={`seg${size ? ' small' : ''}${fill ? ' fill' : ''}`} role="radiogroup" aria-label={label} onKeyDown={onKey}>
@@ -202,8 +206,8 @@ export function LiveNote() {
   return (
     <div className="live-note">
       <Callout tone="warn">
-        <b>Live area, outside the study.</b> Pulled from Earth Engine on request: never trained on, never in the evaluation. Its scores
-        are agreement with Dynamic World on synthetic clouds, an illustration only.
+        <b>Live area, outside the study.</b> Pulled from Earth Engine on request: never trained on, never in the evaluation. Its scores are
+        agreement with Dynamic World on synthetic clouds, an illustration only.
       </Callout>
     </div>
   )
@@ -219,6 +223,9 @@ export function SplitBadge({ split }: { split: Split }) {
   )
 }
 
+/** A boxed note. tone="warn" (amber, warning glyph) is kept for two things only: results that were never evaluated
+ *  (Provenance's rule-based screening) and data from outside the study (Any area, live areas), plus empty or
+ *  failed states. A standing note about how to read a number uses Caveat instead. */
 export function Callout({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' }) {
   return (
     <div className={`callout ${tone === 'warn' ? 'warn' : ''}`}>
@@ -264,15 +271,15 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function Disclosure({ summary, children, defaultOpen = false }: { summary: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
   const id = useId()
+  const reduce = useReducedMotion()
   return (
     <div>
       <button
         type="button"
-        className="btn small"
+        className="btn small disclosure-toggle"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        style={{ background: 'transparent', paddingLeft: 0, border: 0 }}
       >
         <motion.span animate={{ rotate: open ? 90 : 0 }} transition={spring} style={{ display: 'inline-grid' }} aria-hidden>
           <ChevronRight size={16} strokeWidth={2.2} />
@@ -283,8 +290,10 @@ export function Disclosure({ summary, children, defaultOpen = false }: { summary
         id={id}
         initial={false}
         animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
-        transition={softSpring}
+        transition={reduce ? { duration: 0 } : softSpring}
         style={{ overflow: 'hidden' }}
+        // closed content leaves the tab order and the accessibility tree
+        inert={!open}
       >
         <div style={{ paddingTop: 10 }}>{children}</div>
       </motion.div>
@@ -323,7 +332,17 @@ export function FigTitle({ n, children, small, id }: { n: number | string; child
 }
 
 /** The takeaway tile: one sentence a viewer should leave with, plus the numbers behind it. */
-export function Takeaway({ claim, quiet, children, label = 'Takeaway' }: { claim: ReactNode; quiet?: boolean; children?: ReactNode; label?: string }) {
+export function Takeaway({
+  claim,
+  quiet,
+  children,
+  label = 'Takeaway',
+}: {
+  claim: ReactNode
+  quiet?: boolean
+  children?: ReactNode
+  label?: string
+}) {
   return (
     <section className="takeaway" aria-label={label} aria-live="polite">
       <p className={`claim${quiet ? ' quiet' : ''}`}>{claim}</p>
@@ -332,7 +351,9 @@ export function Takeaway({ claim, quiet, children, label = 'Takeaway' }: { claim
   )
 }
 
-/** The standing caveat, a grey note with an info glyph. */
+/** The standing caveat, a grey note with an info glyph: how to read the numbers on a page (synthetic clouds,
+ *  agreement with Dynamic World, validation split). One per page; "not evaluated" and "outside the study" use a
+ *  warn Callout instead. */
 export function Caveat({ children }: { children: ReactNode }) {
   return (
     <aside className="caveat">

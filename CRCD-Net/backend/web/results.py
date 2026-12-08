@@ -25,7 +25,7 @@ from backend.web.config import WebConfig
 
 LEVELS = ["low_10", "headline_25", "medium_30", "high_60"]
 FILL_METRICS = ("psnr", "ssim", "ssim_composite", "rmse", "sam_deg")  # composite SSIM: the claims' SSIM
-DISCLAIMER = ("Validation split only (the test split is frozen until sign-off). Land-cover scores are agreement with "
+DISCLAIMER = ("Validation split only (the 7 test sites were scored once, in Phase 5, and are not shown in this app). Land-cover scores are agreement with "
               "Dynamic World weak labels, not ground truth. Clouds are synthetic, so fill quality is measured against "
               "the real cloud-free optical.")
 

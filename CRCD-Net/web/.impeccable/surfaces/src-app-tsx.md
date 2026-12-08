@@ -1,48 +1,56 @@
 ---
-version: 1
+version: 2
 slug: "src-app-tsx"
 primary_target: "src/App.tsx"
-related_targets: ["src/pages/Overview.tsx","src/pages/Explorer.tsx","src/pages/Provenance.tsx","src/pages/Change.tsx","src/pages/Results.tsx"]
+related_targets: ["src/pages/Overview.tsx","src/pages/Explorer.tsx","src/pages/Change.tsx","src/pages/Provenance.tsx","src/pages/Results.tsx","src/pages/LiveArea.tsx","src/components/TopBar.tsx","src/components/SiteHeader.tsx","src/components/ui.tsx"]
 ---
 
 # Surface brief: CRCD-Net web app (all views)
 
 ## Scope and mode
-- **Scope:** the React app in `web/`: Home, Explorer, Provenance (new), Change and Evaluation, plus the shared shell. A new read-only API route (`GET /api/web/provenance`) serves the Provenance workspace; model, training, evaluation and data code stay untouched.
-- **Mode:** Operate (Home's first viewport borrows Persuade's stage).
+- **Scope:** the React app in `web/`: Home, the three study-site workspaces (Explorer, Change, Provenance), Evaluation, and Any area, plus the shared shell (grouped rail, study-site header). Model, training, evaluation and data code stay untouched.
+- **Modes, per page:**
+  - **Home** (`Overview.tsx`): a research front door, Persuade-lite. A dark night stage with the globe, then findings and the pipeline.
+  - **Explorer, Change, Provenance, Any area:** Operate. Shared site header, one caveat, a figure with its controls.
+  - **Evaluation** (`Results.tsx`): Read. The answer, then numbered figures each beside a table of the same numbers.
+- **Every page:** leads with its answer, then one caveat, then numbered figures ("Fig. N"), then detail collapsed in disclosures.
 
 ## Audience, job and constraints
 - **Audience:** examiners in a live, narrated demo, on a laptop and on a projector; the presenter drives.
-- **Job:** the August Streamlit console's functions, in one place:
-  - Home: the night Earth, the sites, the pipeline from radar and optical to provenance, the findings;
-  - Explorer: a real site's layers and the three ways of handling cloud side by side;
-  - Provenance & early warning (multi-date T1…TN): temporal viewer with reliability maps, provenance maps, hotspot register with CSV and JSON export, hotspot drill-down;
-  - Change (two dates): the land-cover change view;
-  - Evaluation: the evaluated numbers with verdicts, PSNR, SSIM and composite SSIM.
-- **Constraints:**
-  - keep every existing function, route, API call and test;
-  - the test split is never shown;
-  - no invented numbers;
-  - the provenance engine is rule-based and was never evaluated: say so wherever its output appears.
+- **Job:**
+  - Home: the study, its sites on the night Earth, the findings, the pipeline from radar and optical to provenance.
+  - Explorer: one real site's layers, a synthetic cloud, and the fills side by side (before/after swipe).
+  - Change: land-cover change between two dates.
+  - Provenance: many dates, rule-based screening, hotspot register with CSV and JSON export.
+  - Evaluation: every evaluated score with its 95% interval and verdict.
+  - Any area: draw a box anywhere and pull it live from Earth Engine, outside the study.
+- **Content constraints (the design must keep them):**
+  - The 7 test-split sites are never shown.
+  - Land-cover scores are "agreement with Dynamic World, not ground truth".
+  - No invented numbers.
+  - The provenance engine is rule-based and was never evaluated: say so, in a warn Callout, wherever its output appears.
+  - Clouds are synthetic.
+  - Keep every existing function, route, API call and test.
 
-## Direction contract
-- **THESIS:** A night-side ground station for 31 patches of Earth: the VIIRS night-lights globe on navy-black, and each workspace a station on a left rail, its instruments in hairline-framed panels with registration ticks. It refuses the light keynote sheet it replaces and the stock Streamlit sidebar-and-expanders it inherits its functions from.
+## Direction contract (as shipped)
+- **THESIS:** A quiet graphite console for 31 patches of Earth: near-black ground, flat hairline panels, one blue for action and selection, and imagery in dark screens with registration ticks. It refuses the light keynote sheet and the navy-and-amber ground station it replaces, and the stock Streamlit sidebar-and-expanders it inherits its functions from.
 - **OWN-WORLD:**
-  - **Colour:** navy-black ground #070B14, panels #0D1422 on #1C2740 hairlines, ink #E6ECF5, secondary #A7B4C8, faint #8291A8. The one action colour is sodium-vapour amber #F2B34A (the city lights on the night Earth), on filled buttons with ink-dark text, the active station and the focus ring; atmosphere blue #6FB7FF only for links and the globe limb. Frosted glass only where the globe or a map passes under a panel. Daylight theme: #EEF2F7 ground, white panels, amber deepened to #8A5200 for text. Series colours stay the validated fusion blue, Gaussian orange, no-fill aqua. Provenance levels use one ordinal ember ramp with their names printed beside every swatch.
-  - **Type:** Atkinson Hyperlegible Next for display (700, tight tracking) and text (400 and 500), chosen for legibility across a projected room; Atkinson Hyperlegible Mono only for measurement: coordinates, dates, readouts, table numbers, run IDs.
-  - **Components:** a 240 px station rail (mark, five stations with a one-line readout each, the API lamp, the theme switch); panels with 10 px corners and 1 px hairlines; imagery in frames with four corner ticks; hardware segmented switches (inset track, raised amber-edged thumb); underline tabs; telemetry rows of label and mono value.
-- **STORY:** the examiner meets the Earth turning at night with the 31 sites glowing and the sentence "See the ground through the clouds."; below, the pipeline is drawn as a signal chain whose stages open their workspaces and say which are evaluated and which are rule-based; Explorer shows the fills on a real site; Provenance steps a site through four real dates and ranks its hotspots, with the not-evaluated banner in view; Evaluation gives the numbers and verdicts.
-- **FIRST VIEWPORT** (Home, 1440x900): rail at the left; the stage fills the rest, navy-black: the headline at about 64 px and one subhead at top left, the amber "Open the explorer" button and an "Evaluation" link under it; the globe about 600 px across, right of centre, turning, sites as amber and blue dots; a frosted site panel docked at the stage's right edge (validation first), a picked site opening Explorer, Provenance and Change; a mono telemetry strip along the stage's foot (sites, splits, test withheld, bands).
-- **FORM:** seed: none (pinned) — "use the functionality to the one similar to august streamlit but with the new necessary features and the dark earth console / use type faces wisely", theme "Dark first, light option". Signature interaction: Provenance's T1…TN scrubber that steps every panel in sync; the globe whose dots open a site; Explorer's before/after swipe.
-- **FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+  - **Colour:** dark default: ground #0c0c0e, rail #111114, panels #151518 on #25252b hairlines, ink #ececef / #a9a9b3 / #96969f. One accent for action, selection and focus: #2f6ae0 (hover #2a63d6, as text #85adff). Light theme behind `[data-theme='light']`: #f6f6f7 ground, white panels, accent #2563eb. Amber (`--warn*`, #e0a447) only for "not evaluated" and "outside the study" notes, warn tags and live areas. Series colours: fusion blue, Gaussian orange, no-fill aqua, references grey (`src/lib/colors.ts`). Imagery screens stay dark (#08080a) in both themes.
+  - **Type:** IBM Plex Sans Variable for every word (titles 620 to 660, labels 560 to 580); IBM Plex Mono for numbers, dates in readouts, coordinates, identifiers and "Fig. N". 12px floor; prose capped at about 65ch.
+  - **Components:** a 208px grouped rail (Home / Study sites / Evidence / Outside the study; API lamp, theme switch, credit), a top bar with a scrolling station row at 900px and below; the shared study-site header with the site picker; flat 10px panels on 1px hairlines; segmented switches with a sliding thumb; toggle chips; Caveat (grey, one per page) vs Callout tone="warn" (amber); Takeaway; FigTitle; stat rows with mono readouts; ledger tables; hand-rolled SVG charts each beside a table.
+- **STORY:** the examiner meets the night Earth turning with the study sites lit and "See the ground through the clouds."; below, three findings and the pipeline whose steps open their workspaces; Explorer hides a synthetic cloud and compares the fills on a real site; Change shows two dates; Provenance steps a site through its dates with the not-evaluated callout in view; Evaluation gives the numbers with their intervals.
+- **FIRST VIEWPORT** (Home, 1440x900): rail at left; the dark stage fills the rest: the 52px headline and one subhead at top left, "Open the explorer" (blue), "Pull any area" and "See the evaluation" under it, a split legend; the Black Marble globe centred; a frosted site list docked at the right (validation first, then training); a mono-number strip along the foot (training, validation, test withheld, scenes, classes, fill model).
+- **FORM:** dark first, light option; Plex Sans and Plex Mono. Signature interactions: the globe whose dots and list open a site; Explorer's before/after swipe; Provenance's date stops that step every panel in sync.
+- **FINISH:** reviewed (`.impeccable/review/finish/`, `finish-fixes/`) and documented in `web/DESIGN.md` and `.impeccable/design.json`.
 
 ## Signature interaction
-- **Timeline scrubber (Provenance):** T1…TN as stops on a rail; arrow keys or a click move every panel (optical, SAR, fused, reliability) to that date.
-- **The Earth (Home):** the globe turns until touched; a site dot or a site in the panel opens a card with Explore, Provenance and Change.
-- **Before/after swipe (Explorer):** between the cloudy input and the chosen method's output.
+- **The Earth (Home):** the globe turns until touched (never under reduced motion); a site dot or a row in the list opens a card with Explorer, Change and Provenance.
+- **Before/after swipe (Explorer):** a draggable blue divider between two layers.
+- **Date stops (Provenance):** picking dates moves every panel to that date.
 
 ## Replaced directions
-- "The Keynote Stage" (light, Apple-like) was replaced on 2026-12-07 at the user's request.
+- The "night ground station" world (navy-black, sodium amber, Atkinson Hyperlegible) was replaced in the build by the shipped graphite console; this brief records the change.
+- "The Keynote Stage" (light, Apple-like, system fonts, #0071e3) was replaced on 2026-12-07 at the user's request.
 - The "research poster you can drive" world (seed:91bf174078803809) was replaced on 2026-11-26.
 
 ## Unresolved

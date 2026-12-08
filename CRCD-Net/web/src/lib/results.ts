@@ -1,4 +1,5 @@
-// Selectors over the normalised /api/web/results payload. Pure (unit-tested in results.test.ts).
+// Selectors over the normalised /api/web/results payload. Pure (unit-tested in lib.test.ts, redesign.test.ts and
+// results.test.ts).
 import type { Benchmark, Contrast, FusionEval, Gain, ResultsPayload } from './api'
 import { isNum } from './format'
 
@@ -74,6 +75,120 @@ export function ciVerdict(ci: [number, number] | null | undefined): 'better' | '
   if (ci[0] > 0) return 'better'
   if (ci[1] < 0) return 'worse'
   return 'no difference'
+}
+
+/** How a contrast table reads a row. A verdict saved with the benchmark (real / suggestive / noise, from the
+ *  site-level test of evaluation/stats.py) is shown as is. Otherwise the reading comes from the per-scene interval,
+ *  which is narrower than the site-level one the claims use, so it says which interval it read. */
+export function contrastReading(c: Pick<Contrast, 'verdict' | 'ci95'>): string {
+  if (c.verdict) return c.verdict
+  const v = ciVerdict(c.ci95)
+  if (v === 'better') return 'A higher (scene interval)'
+  if (v === 'worse') return 'B higher (scene interval)'
+  if (v === 'no difference') return 'interval includes 0'
+  return '—'
+}
+
+/** A run id without the Stage E rescore prefix: 'E_p2_crcdnet_s0' -> 'p2_crcdnet_s0'. */
+export function baseRun(run: string): string {
+  return run.startsWith('E_') ? run.slice(2) : run
+}
+
+/** P1-protocol runs (e01 to e06): their saved downstream scores use classifier_dw, which was chosen on validation. */
+export function isP1Run(run: string): boolean {
+  return /^e\d\d_/.test(baseRun(run))
+}
+
+/** A checkpoint path or name as a run name: 'fusion/weights/stageA/r2_x_s0.pt' -> 'r2_x_s0'. */
+export function ckptName(path: string | null | undefined): string | null {
+  if (!path) return null
+  return path.split(/[\\/]/).pop()!.replace(/\.pt$/, '') || null
+}
+
+/** A run without its seed: every seed of one configuration shares it. */
+function runStem(run: string): string {
+  return baseRun(run).replace(/_s\d+$/, '')
+}
+
+/** What an input ablation shares with its full-input twin: the id without the experiment number and the input
+ *  token. 'E_p2_unet_nosar_s0' and 'E_p2_unet_full_s0' -> 'p2_unet_s0'; 'e03_unet_d4_nosar' and 'e02_unet_d4' ->
+ *  'unet_d4'. */
+function twinKey(run: string): string {
+  return baseRun(run)
+    .split('_')
+    .filter((t) => t && !/^e\d\d$/.test(t) && t !== 'nosar' && t !== 'saronly' && t !== 'full')
+    .join('_')
+}
+
+/** The runs Fig. 1 shows by default: every seed of the fill this app uses, the fills scored in the land-cover
+ *  benchmark, and each input ablation (no SAR, SAR only) next to its full-input twin. Empty when none match. */
+export function keyRuns(evals: FusionEval[], opts: { fill?: string | null; benchFusion?: (string | null)[] }): Set<string> {
+  const fill = ckptName(opts.fill)
+  const fillStem = fill ? runStem(fill) : null
+  const bench = new Set((opts.benchFusion ?? []).filter((f): f is string => !!f).map(baseRun))
+  const out = new Set<string>()
+  const ablationKeys = new Set<string>()
+  for (const e of evals) {
+    const inputs = runInputs(e)
+    if (inputs !== 'sar+optical') {
+      out.add(e.run)
+      ablationKeys.add(twinKey(e.run))
+    } else if ((fillStem && runStem(e.run) === fillStem) || bench.has(baseRun(e.run))) out.add(e.run)
+  }
+  for (const e of evals) if (runInputs(e) === 'sar+optical' && ablationKeys.has(twinKey(e.run))) out.add(e.run)
+  return out
+}
+
+/** The gain of the fill this app uses (its default checkpoint), if it was evaluated. */
+export function fillGainOf(gains: RunGain[], fill: string | null | undefined): RunGain | null {
+  const name = ckptName(fill)
+  return (name && gains.find((g) => baseRun(g.run) === name)) || null
+}
+
+/** The radar ablation at one level and metric: a run without SAR next to its full-input twin (Stage E rescores
+ *  first, then P2, then P1). Null when no optical-only run has a twin with a value. */
+export function radarAblation(gains: RunGain[], evals: FusionEval[]): { withSar: RunGain; noSar: RunGain } | null {
+  const inputs = new Map(evals.map((e) => [e.run, runInputs(e)]))
+  const rank = (r: string) => (r.startsWith('E_') ? 0 : isP1Run(r) ? 2 : 1)
+  const noSar = gains.filter((g) => inputs.get(g.run) === 'optical only').sort((a, b) => rank(a.run) - rank(b.run))
+  for (const n of noSar) {
+    const twin = gains.find((g) => inputs.get(g.run) === 'sar+optical' && twinKey(g.run) === twinKey(n.run))
+    if (twin) return { withSar: twin, noSar: n }
+  }
+  return null
+}
+
+/** The land-cover benchmark to lead with: the one scored with the classifier this app uses, else the newest
+ *  benchmark that is not a dev run, else the last one. */
+export function primaryBenchmark(benches: Benchmark[], classifier?: string | null): Benchmark | undefined {
+  const clf = ckptName(classifier)
+  return (
+    (clf ? benches.find((b) => b.classifiers.includes(clf)) : undefined) ??
+    [...benches].reverse().find((b) => !/^dev/.test(b.name)) ??
+    benches[benches.length - 1]
+  )
+}
+
+/** The label of a benchmark kept behind the primary one. */
+export function benchmarkSummary(b: Benchmark, primary?: Benchmark): string {
+  const fills = b.fusion.filter((f): f is string => !!f)
+  if (/^dev/.test(b.name) && fills.length && fills.every(isP1Run))
+    return `Dev run (${b.name}): P1 checkpoints and a classifier chosen on validation${primary ? `; superseded by ${primary.name}` : ''}`
+  return `Land‑cover benchmark ${b.name}`
+}
+
+/** The two land-cover contrasts that answer "does the fill help the map?" for the first fusion fill of a benchmark,
+ *  with the trained classifier: fusion fill vs Gaussian fill, and no fill (cloud-aware classifier) vs fusion fill. */
+export function landcoverAnswer(bench: Benchmark | undefined, level: string) {
+  const L = bench?.levels[level]
+  const fusion = L?.rows.find((r) => r.pipeline.startsWith('fusion:'))?.pipeline
+  if (!L || !fusion) return null
+  const find = (a: string, b: string) =>
+    L.contrasts.find((c) => {
+      const [pair, clf = ''] = c.name.split(/\s[|@]\s/)
+      return pair.trim() === `${a} vs ${b}` && clf.startsWith('trained')
+    }) ?? null
+  return { fusion: fusion.slice(7), vsGaussian: find(fusion, 'gaussian'), noFill: find('nofill', fusion) }
 }
 
 /** Human name of a benchmark pipeline key: "fusion:e01_crcdnet_v2" -> "Fusion fill · e01_crcdnet_v2". */

@@ -706,3 +706,37 @@ def test_ablation_builds_on_a_cached_screening(env):
     assert c.get(f"/api/web/ablation?aoi={TEST}").status_code == 403
     assert c.get("/api/web/ablation").status_code == 400
 
+
+
+def test_large_json_is_gzipped_only_when_accepted(env):
+    """/results is the biggest JSON answer; gzip only when the client asks for it, and the body decodes to the same
+    document. Small answers and clients without gzip get plain JSON."""
+    import gzip as _gz
+
+    c = env["client"]
+    plain = c.get("/api/web/results")
+    assert plain.status_code == 200 and "Content-Encoding" not in plain.headers
+    zipped = c.get("/api/web/results", headers={"Accept-Encoding": "gzip, deflate"})
+    assert zipped.status_code == 200
+    if len(plain.data) >= 2048:
+        assert zipped.headers.get("Content-Encoding") == "gzip"
+        assert "Accept-Encoding" in zipped.headers.get("Vary", "")
+        assert json.loads(_gz.decompress(zipped.data)) == plain.get_json()
+    else:
+        assert "Content-Encoding" not in zipped.headers
+    small = c.get("/api/web/aois", headers={"Accept-Encoding": "gzip"})
+    assert small.status_code == 200
+    if len(c.get("/api/web/aois").data) < 2048:
+        assert "Content-Encoding" not in small.headers
+
+
+def test_provenance_hotspot_prose_is_not_served():
+    """The rule-based engine's per-hotspot prose reads like a validated finding; it is stripped, also from manifests
+    cached before the change."""
+    from backend.web.provenance import _without_prose
+
+    man = {"key": "k", "hotspots": [{"id": 1, "explanation": "Verified transition ... HIGH priority", "priority_score": 0.8}]}
+    out = _without_prose(man)
+    assert out["hotspots"] == [{"id": 1, "priority_score": 0.8}]
+    assert man["hotspots"][0]["explanation"]  # the input is not mutated
+    assert _without_prose({"key": "k"}) == {"key": "k"}

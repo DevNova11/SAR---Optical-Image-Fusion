@@ -1,5 +1,6 @@
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
 import { Map as MapLibreMap, NavigationControl, ScaleControl, type GeoJSONSource, type ImageSource } from 'maplibre-gl'
+import './setup' // the worker URL, set once before the first map (kept out of the main bundle)
 import { useEffect, useRef, useState } from 'react'
 import type { Bounds } from '../lib/api'
 import { useTheme } from '../lib/theme'
@@ -63,6 +64,8 @@ export function SceneMap({
         attributionControl: controls.attribution === false ? false : { compact: true },
         maxPitch: 0,
         dragRotate: false,
+        // the wheel scrolls the page; Ctrl + wheel (or two fingers) zooms, as on the Home globe
+        cooperativeGestures: true,
       })
     } catch {
       setFailed(true)

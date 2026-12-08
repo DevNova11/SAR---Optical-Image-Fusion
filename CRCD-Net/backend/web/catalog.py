@@ -1,7 +1,7 @@
 """AOI catalogue, the test-split guard, and an in-memory LRU of loaded scenes.
 
 The guard FAILS CLOSED: if ``evaluation/splits.json`` cannot be read, no scene is listed or served (the test split
-is frozen until the user's Phase 5 sign-off, and without the file we cannot tell which AOIs are test). Test AOIs
+was scored once in Phase 5 and is never shown, and without the file we cannot tell which AOIs are test). Test AOIs
 are matched case-insensitively (Windows file names are), refused with 403 before any file is touched, never listed,
 and their names never appear in a response. A request must also name an AOI that is in the catalogue exactly.
 """
@@ -47,7 +47,7 @@ class Unavailable(WebError):
     status = 503
 
 
-TEST_REFUSAL = ("this AOI is in the frozen test split; it stays hidden until the Phase 5 sign-off "
+TEST_REFUSAL = ("this AOI is in the test split and is not shown in this app "
                 "(only train and val AOIs are served)")
 
 

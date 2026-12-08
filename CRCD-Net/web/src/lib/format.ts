@@ -137,12 +137,13 @@ export function levelLabel(level: string): string {
   return LEVEL_LABELS[level] ?? level.replace(/_/g, ' ')
 }
 
-/** "2024-02-01" -> "1 Feb 2024" (UTC, no locale surprises). */
+/** "2024-02-01" -> "1 Feb 2024" (UTC, no locale surprises). The spaces are non-breaking, so a date never splits
+ *  across two lines ("1 Feb 2016 and 1 / Feb 2023" in a wrapped heading). */
 export function fmtDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
   if (!m) return iso
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`
+  return `${Number(m[3])}\u00a0${months[Number(m[2]) - 1]}\u00a0${m[1]}`
 }
 
 /** Approximate ground size of a WGS84 bbox in km (east-west x north-south). */

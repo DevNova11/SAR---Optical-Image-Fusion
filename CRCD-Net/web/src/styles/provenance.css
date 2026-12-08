@@ -1,0 +1,641 @@
+/* ------------------------------------------------------------ provenance (Provenance.tsx and pages/provenance/*)
+   Every rule sits under the page root .prov, so it carries its own breakpoints at the end of this file: the shared
+   responsive.css rules for these classes are outranked here. Reading order: header (title, one control row, one status
+   line), the one rule-based caveat, the timeline, then what the rules flagged (stats, then tabs). */
+
+/* header: title and purpose, then site, dates and Run on one row, then a one-line status */
+/* header: the shared site header (page.css); its control row holds the date chips, Run and the status line */
+.prov .site-head {
+  margin-bottom: var(--s-6);
+}
+
+.prov .site-head-controls {
+  gap: var(--s-4) var(--s-5);
+}
+
+/* sized to its chips, so Run follows the dates instead of sitting at the far edge */
+.prov .prov-dates {
+  flex: 0 1 auto;
+}
+
+.prov .prov-hint {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--ink-3);
+}
+
+.prov .date-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prov .date-picks .chip {
+  height: 42px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 560;
+}
+
+.prov .prov-status {
+  flex: 1 0 100%;
+  margin-top: calc(-1 * var(--s-2));
+}
+
+.prov .prov-status:empty {
+  display: none;
+}
+
+.prov .prov-status p {
+  max-width: 65ch;
+  text-wrap: pretty;
+}
+
+/* the one caveat: a single line, its detail behind the disclosure at the end of that line */
+/* sits under the subtitle, above the controls, so a phone reads it before the Run button */
+.prov .prov-caveat {
+  margin: 0;
+}
+
+.prov .prov-caveat .callout {
+  padding-block: 8px;
+}
+
+.prov .prov-caveat .callout > svg {
+  margin-top: 7px;
+}
+
+.prov .prov-caveat .callout > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s-3);
+  max-width: none;
+  min-height: 32px;
+}
+
+/* the Disclosure's own wrapper steps aside so its button sits on the line and its body opens beneath */
+.prov .prov-caveat .callout > div > div {
+  display: contents;
+}
+
+.prov .prov-caveat .callout > div > div > [id] {
+  flex: 1 0 100%;
+}
+
+.prov .prov-caveat .callout .btn.small {
+  height: 32px;
+  font-size: 13px;
+}
+
+/* sections */
+.prov .prov-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.prov .prov-sec + .prov-sec {
+  margin-top: var(--s-7);
+}
+
+.prov .prov-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--s-4);
+}
+
+.prov .prov-sec-head p {
+  max-width: 65ch;
+}
+
+.prov .prov-prose {
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 65ch;
+  text-wrap: pretty;
+}
+
+.prov .prov-ink {
+  color: var(--ink);
+}
+
+.prov .prov-h-note {
+  font-size: var(--fs-sm);
+  font-weight: 450;
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
+
+.prov .prov-code {
+  font-family: var(--code);
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+
+.prov .prov-engine {
+  margin-top: var(--s-6);
+}
+
+/* the T1…TN scrubber: stops on a rail; it stays in view while the panels scroll under it */
+.prov .prov-scrub {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+  padding: var(--s-2) 0 var(--s-3);
+  background: var(--ground);
+  border-bottom: 1px solid var(--line);
+}
+
+.prov .prov-scrub > .btn {
+  flex: none;
+  margin-top: 2px;
+}
+
+.prov .scrubber {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 0 4px;
+}
+
+.prov .scrubber::before {
+  content: '';
+  position: absolute;
+  left: calc(100% / var(--n) / 2);
+  right: calc(100% / var(--n) / 2);
+  top: 19px;
+  height: 2px;
+  background: var(--line-2);
+}
+
+.prov .scrubber .fill {
+  position: absolute;
+  left: calc(100% / var(--n) / 2);
+  top: 19px;
+  height: 2px;
+  background: var(--accent);
+  transition: width 0.35s var(--ease-out);
+}
+
+.prov .scrubber button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 2px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.prov .scrubber .stop {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--line-2);
+  background: var(--ground);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--ink-3);
+  transition:
+    background 0.2s var(--ease-out),
+    border-color 0.2s var(--ease-out);
+}
+
+.prov .scrubber button:hover .stop {
+  border-color: var(--ink-3);
+}
+
+.prov .scrubber button.past .stop {
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+}
+
+.prov .scrubber button[aria-checked='true'] .stop {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* the ISO date breaks after the year only when its stop is too narrow (eight dates on a phone) */
+.prov .scrubber .d {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.prov .scrubber button[aria-checked='true'] .d {
+  color: var(--ink);
+}
+
+/* the synced panels */
+.prov .prov-frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-5) var(--s-4);
+}
+
+.prov .prov-frames figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.prov .prov-frames figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 13.5px;
+  font-weight: 580;
+}
+
+.prov .prov-frames figcaption span {
+  font-size: 12.5px;
+  font-weight: 450;
+  color: var(--ink-3);
+}
+
+.prov .screen {
+  aspect-ratio: 1 / 1;
+}
+
+.prov .screen img.under {
+  opacity: 0.38;
+  filter: grayscale(1);
+}
+
+.prov .screen img.over {
+  z-index: 2;
+}
+
+/* mean weight per date: a tone, not a box, so it sits level with the image panels */
+.prov .prov-weights {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--ground-2);
+}
+
+.prov .relbars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prov .relbar {
+  display: grid;
+  grid-template-columns: max-content minmax(40px, 1fr) max-content;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.prov .relbar.on {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.prov .relbar .track {
+  display: flex;
+  height: 12px;
+  gap: 2px;
+}
+
+.prov .relbar .track i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.prov .prov-classes .on {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* tabs under the stats: register, detail, maps, ablation */
+.prov .utabs {
+  display: flex;
+  gap: 4px;
+  margin-top: var(--s-2);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.prov .utabs button {
+  position: relative;
+  flex: none;
+  height: 46px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 580;
+  cursor: pointer;
+}
+
+.prov .utabs button:hover,
+.prov .utabs button[aria-selected='true'] {
+  color: var(--ink);
+}
+
+.prov .utabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.prov .utabs .count {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.prov [role='tabpanel'] {
+  padding-top: var(--s-2);
+}
+
+/* register */
+.prov .reg-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.prov .reg-tools .chip .num {
+  font-size: 12.5px;
+}
+
+.prov .table td.nowrap {
+  white-space: nowrap;
+}
+
+.prov .table td.num.left {
+  text-align: left;
+}
+
+.prov .prio {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 580;
+  white-space: nowrap;
+}
+
+/* provenance maps */
+.prov .prov-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.prov .levels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prov .level-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+
+.prov .level-row:last-child {
+  border-bottom: 0;
+}
+
+.prov .level-row .v {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.prov .level-row .bar {
+  grid-column: 2 / 4;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.prov .level-row .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+/* hotspot detail */
+.prov .prov-pick {
+  max-width: 520px;
+}
+
+.prov .prov-prio-lead {
+  font-size: 18px;
+}
+
+.prov .drill {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.prov .crops {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.prov .crop {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--r-md);
+  border: 1px solid var(--screen-line);
+  background-color: var(--screen);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  overflow: hidden;
+}
+
+.prov .crop .box {
+  position: absolute;
+  border: 1.5px solid #2f6ae0;
+  box-shadow: 0 0 0 1px rgba(8, 8, 10, 0.6);
+  pointer-events: none;
+}
+
+.prov .meters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prov .meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  font-size: var(--fs-sm);
+}
+
+.prov .meter .v {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.prov .meter .bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.prov .meter .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--ink-2);
+}
+
+/* the centre pixel's class per date: tone for each date, an outline where it differs from the first class */
+.prov .traj {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.prov .traj > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--ground-2);
+}
+
+.prov .traj > div.differs {
+  border-color: var(--accent-line);
+}
+
+.prov .traj .t {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.prov .traj .c {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 580;
+}
+
+/* ablation */
+.prov .prov-cell-note {
+  max-width: 46ch;
+  font-size: 13px;
+}
+
+.prov .prov-cell-note .num {
+  font-size: 12.5px;
+}
+
+/* ------------------------------------------------------------ provenance: breakpoints */
+@media (max-width: 1180px) {
+  .prov .prov-map,
+  .prov .drill {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1020px) {
+  .prov .prov-frames {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* the rail becomes a sticky bar across the top here, so the scrubber stops sticking */
+@media (max-width: 900px) {
+  .prov .prov-scrub {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .prov .prov-run {
+    width: 100%;
+    margin-left: 0;
+  }
+  .prov .prov-frames {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .prov .prov-play-label {
+    display: none;
+  }
+  /* the tabs wrap rather than scroll, so the last one cannot hide past the edge */
+  .prov .utabs {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .prov .utabs button {
+    height: 42px;
+    padding: 0 12px;
+  }
+  .prov .traj {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

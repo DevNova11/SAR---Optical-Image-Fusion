@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LiveLimits } from './api'
 import { liveBox, prettyAoi } from './format'
-import { boxAround, boxFrom, boxProblem, datesProblem, defaultDates, liveNameOf, sideKm, spreadDates } from './live'
+import { boxAround, boxFrom, boxOfName, boxProblem, datesProblem, defaultDates, liveNameOf, parsePoint, sideKm, spreadDates } from './live'
 
 const LIM: LiveLimits = {
   min_side_km: 1,
@@ -21,6 +21,23 @@ describe('live areas', () => {
     expect(liveBox('live_m1p5000_m0p1000_m1p4000_0p1000')).toEqual({ s: -1.5, w: -0.1, n: -1.4, e: 0.1 })
     expect(prettyAoi('live_17p4150_78p4650_17p4350_78p4950')).toBe('Area 17.425° N 78.480° E')
     expect(liveBox('custom_18p6600_81p2000')).toBeNull()
+  })
+
+  it('reads a box back from its name, exactly', () => {
+    const b: [number, number, number, number] = [78.4624, 17.4136, 78.4934, 17.4356]
+    expect(boxOfName(liveNameOf(b))).toEqual(b)
+    expect(boxOfName(liveNameOf([-0.1, -1.5, 0.1, -1.4]))).toEqual([-0.1, -1.5, 0.1, -1.4])
+    expect(boxOfName('telangana_rural')).toBeNull()
+  })
+
+  it('reads a typed centre point, and refuses one it cannot use', () => {
+    expect(parsePoint('17.425', ' 78.478 ')).toEqual([17.425, 78.478])
+    expect(parsePoint('−33.9', '-70.6')).toEqual([-33.9, -70.6])
+    expect(parsePoint('', '78.4')).toBeNull()
+    expect(parsePoint('17.4', 'east')).toBeNull()
+    expect(parsePoint('-60', '10')).toBeNull() // south of Sentinel‑2's reach
+    expect(parsePoint('85', '10')).toBeNull()
+    expect(parsePoint('10', '181')).toBeNull()
   })
 
   it('makes boxes from corners or a centre point', () => {

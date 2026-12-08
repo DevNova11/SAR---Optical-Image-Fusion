@@ -1,15 +1,48 @@
-import { ArrowLeftRight, ChartColumn, ChevronRight, History, Info, Layers, ScanEye, type LucideIcon } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { Disclosure, splitName, WithIds } from '../components/ui'
-import type { Aoi } from '../lib/api'
+import { ChevronRight } from 'lucide-react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Disclosure, splitName } from '../components/ui'
+import type { Aoi, FusionEval, Gain } from '../lib/api'
 import { SPLIT_COLORS } from '../lib/colors'
 import { useData } from '../lib/data'
-import { fmtCI, fmtDate, fmtLat, fmtLon, fmtSigned, prettyAoi } from '../lib/format'
-import { ciVerdict, contrastLabel, fillHeadline, noFillContrasts } from '../lib/results'
+import { fmtCI, fmtDate, fmtLat, fmtLon, fmtSigned, isNum, prettyAoi } from '../lib/format'
+import { runName } from '../lib/results'
 import type { Navigate, Page } from '../lib/router'
 import { GlobeMap } from '../map/GlobeMap'
 
 const byName = (a: Aoi, b: Aoi) => a.aoi.localeCompare(b.aoi)
+
+/** The Stage A winner, the default fill model, over its training seeds (docs/claims.md A1). */
+const WINNER = /^r2_d5_w64_early__l1_ssim__refine_s(\d+)$/
+
+/** Its PSNR gain over the Gaussian fill on the validation sites, 25% cloud: the range over seeds, how many seeds
+ *  have a site-level 95% interval above zero, and the first seed's interval. */
+function winnerGain(evals: FusionEval[] | undefined) {
+  const runs = (evals ?? [])
+    .filter((e) => e.split === 'val' && WINNER.test(e.run))
+    .map((e) => ({ seed: Number(WINNER.exec(e.run)?.[1]), g: e.levels.headline_25?.gain?.psnr }))
+    .filter((r): r is { seed: number; g: Gain } => !!r.g && isNum(r.g.mean))
+    .sort((a, b) => a.seed - b.seed)
+  if (!runs.length) return null
+  const means = runs.map((r) => r.g.mean as number)
+  return {
+    lo: Math.min(...means),
+    hi: Math.max(...means),
+    n: runs.length,
+    real: runs.filter((r) => r.g.aoi_ci95 && r.g.aoi_ci95[0] > 0).length,
+    sites: runs[0].g.n_aois,
+    first: runs[0],
+  }
+}
+
+/* Claims of record that the API does not serve (it reads val logs only, one classifier seed): fixed here, word for word
+   from docs/claims.md. A6 / T4: the U-Net fill with and without radar, PSNR gain over the Gaussian fill, on validation
+   and pooled over the withheld test sites. B4 / T6: no fill minus the fusion fill, hidden-pixel mIoU against Dynamic
+   World, classifier c01 over 3 seeds. */
+const RADAR = { val: { with: 0.38, without: 0.08 }, test: { with: 0.48, without: 0.2 } }
+const NO_FILL: { split: string; diff: number; ci95: [number, number] }[] = [
+  { split: 'validation', diff: 0.02, ci95: [-0.052, 0.115] },
+  { split: 'test sites, pooled', diff: -0.05, ci95: [-0.108, 0.033] },
+]
 
 /** One site in the docked list: split light, name, number of dates. */
 function SiteRow({ aoi, picked, onPick }: { aoi: Aoi; picked: boolean; onPick: (a: string) => void }) {
@@ -33,8 +66,7 @@ function SitePick({ aoi, navigate }: { aoi: Aoi | undefined; navigate: Navigate 
       <div>
         <p className="name">{prettyAoi(aoi.aoi)}</p>
         <p className="when">
-          {splitName(aoi.split)} · {aoi.dates.length} dates, {fmtDate(aoi.dates[0])} to{' '}
-          {fmtDate(aoi.dates[aoi.dates.length - 1])}
+          {splitName(aoi.split)} · {aoi.dates.length} dates, {fmtDate(aoi.dates[0])} to {fmtDate(aoi.dates[aoi.dates.length - 1])}
           {aoi.center && (
             <>
               <br />
@@ -47,11 +79,11 @@ function SitePick({ aoi, navigate }: { aoi: Aoi | undefined; navigate: Navigate 
         <button className="btn primary small" onClick={() => navigate('explorer', { aoi: aoi.aoi })}>
           Explore
         </button>
-        <button className="btn small" disabled={!multi} onClick={() => navigate('provenance', { aoi: aoi.aoi })}>
-          Provenance
-        </button>
         <button className="btn small" disabled={!multi} onClick={() => navigate('change', { aoi: aoi.aoi })}>
           Change
+        </button>
+        <button className="btn small" disabled={!multi} onClick={() => navigate('provenance', { aoi: aoi.aoi })}>
+          Provenance
         </button>
       </div>
       {!multi && <p className="hint">This site has one date, so change and provenance need another site.</p>}
@@ -59,12 +91,50 @@ function SitePick({ aoi, navigate }: { aoi: Aoi | undefined; navigate: Navigate 
   )
 }
 
-interface ChainStage {
+/** One finding: the claim, the number that carries it, one line on what the number is. */
+function Finding({
+  claim,
+  figure,
+  unit,
+  children,
+  more,
+}: {
+  claim: ReactNode
+  figure?: ReactNode
+  unit?: string
+  children?: ReactNode
+  more?: ReactNode
+}) {
+  return (
+    <article className="finding">
+      <h3 className="finding-claim">{claim}</h3>
+      <p className="finding-figure">
+        {figure}
+        {unit && <span className="finding-unit">{unit}</span>}
+      </p>
+      <p className="finding-detail">{children}</p>
+      <div className="finding-more">{more}</div>
+    </article>
+  )
+}
+
+/** "a to b", "a vs b": the joining word set quietly between two figures. */
+const Pair = ({ a, b, join }: { a: string; b: string; join: string }) =>
+  a === b ? (
+    <>{a}</>
+  ) : (
+    <>
+      {a}
+      <span className="finding-join"> {join} </span>
+      {b}
+    </>
+  )
+
+interface Step {
   name: string
   what: string
-  Icon: LucideIcon
-  tag?: { text: string; tone: 'ok' | 'warn' | 'quiet' }
-  go?: { page: Page; label: string }
+  go: { page: Page; label: string }
+  tag?: string
 }
 
 export function Overview({ navigate, initialAoi }: { navigate: Navigate; initialAoi?: string }) {
@@ -76,11 +146,7 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
   const [sel, setSel] = useState<string | undefined>(initialAoi)
   const selected = list.find((a) => a.aoi === sel)
   const counts = meta.data?.counts
-  const res = results.data
-  const fill = res ? fillHeadline(res.fusion_eval) : null
-  const lc = noFillContrasts(res?.landcover[0])
-  const lcAllZero = lc.length > 0 && lc.every((c) => ciVerdict(c.ci95) === 'no difference')
-  const waiting = results.loading ? 'Reading the saved evaluations…' : null
+  const win = useMemo(() => winnerGain(results.data?.fusion_eval), [results.data])
   const nSites = counts ? counts.train + counts.val : null
   const nClasses = meta.data?.classes.length
   const fusionName = meta.data?.checkpoints.fusion.default?.split('/').pop()?.replace('.pt', '')
@@ -96,42 +162,17 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
     return { left: Math.min(520, w * 0.4) + 40, right: 330, top: 0, bottom: 0 }
   }, [])
 
-  const chain: ChainStage[] = [
-    {
-      name: 'Fill the gap',
-      what: 'Hide part of a clear image, then fill it from radar and the pixels around it.',
-      Icon: ScanEye,
-      go: { page: 'explorer', label: 'Explorer' },
-    },
-    {
-      name: 'Map land cover',
-      what: `${nClasses ?? 'Five'} classes, scored against Dynamic World, not ground truth.`,
-      Icon: Layers,
-      go: { page: 'explorer', label: 'Explorer' },
-    },
-    {
-      name: 'Compare two dates',
-      what: 'Which pixels changed class: urban gain, vegetation loss, water.',
-      Icon: ArrowLeftRight,
-      go: { page: 'change', label: 'Change' },
-    },
-    {
-      name: 'Screen many dates',
-      what: 'When a change began and whether it held, by hand‑set rules.',
-      Icon: History,
-      tag: { text: 'Not evaluated', tone: 'warn' },
-      go: { page: 'provenance', label: 'Provenance' },
-    },
-    {
-      name: 'Check the numbers',
-      what: 'Every score with its 95% interval, on sites kept out of training.',
-      Icon: ChartColumn,
-      go: { page: 'results', label: 'Evaluation' },
-    },
+  // the chain from a cloudy image to a checked number; each step opens its workspace (with the picked site)
+  const steps: Step[] = [
+    { name: 'Fill the gap', what: 'From radar and nearby pixels', go: { page: 'explorer', label: 'Explorer' } },
+    { name: 'Map land cover', what: `${nClasses ?? 'Five'} classes, per pixel`, go: { page: 'explorer', label: 'Explorer' } },
+    { name: 'Compare two dates', what: 'Which pixels changed class', go: { page: 'change', label: 'Change' } },
+    { name: 'Screen many dates', what: 'When a change began', go: { page: 'provenance', label: 'Provenance' }, tag: 'Not evaluated' },
+    { name: 'Check the numbers', what: 'Every score, with its 95% interval', go: { page: 'results', label: 'Evaluation' } },
   ]
 
   return (
-    <div>
+    <div className="home">
       {/* ---------------------------------------------------------------- the stage: the night Earth */}
       <section className="stage" ref={stage} aria-labelledby="stage-title">
         <div className="globe-stage">
@@ -142,8 +183,8 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
             See the ground through the clouds.
           </h1>
           <p className="stage-sub">
-            Radar sees through cloud. CRCD‑Net uses Sentinel‑1 radar to fill the cloud gaps in Sentinel‑2 images, then maps land cover and how it
-            changes, at {nSites ?? '…'} sites in India and the Gulf.
+            Radar sees through cloud. CRCD‑Net uses Sentinel‑1 radar to fill the cloud gaps in Sentinel‑2 images, then maps land cover and
+            how it changes, at {nSites ?? '…'} sites in India and the Gulf.
           </p>
           <div className="stage-actions">
             <button className="btn primary" onClick={() => navigate('explorer', { aoi: sel })}>
@@ -174,7 +215,13 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
         <aside className="site-panel" aria-labelledby="site-panel-title">
           <div className="site-panel-head">
             <h2 id="site-panel-title">Sites</h2>
-            <span>{list.length ? `${list.length - mine.length} in the study${mine.length ? `, ${mine.length} live` : ''}` : aois.loading ? 'loading' : ''}</span>
+            <span>
+              {list.length
+                ? `${list.length - mine.length} in the study${mine.length ? `, ${mine.length} live` : ''}`
+                : aois.loading
+                  ? 'loading'
+                  : ''}
+            </span>
           </div>
           <div className="site-list">
             {val.length > 0 && (
@@ -225,123 +272,114 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
             Land‑cover classes <b>{nClasses ?? '…'}</b>
           </span>
           <span title={meta.data?.checkpoints.fusion.default ?? ''}>
-            Fill model <b>{fusionName ?? 'none'}</b>
+            Fill model <b>{fusionName ? runName(fusionName) : 'none'}</b>
           </span>
         </div>
       </section>
 
       <div className="page">
-        {/* ---------------------------------------------------------------- the chain */}
-        <section aria-labelledby="chain-title">
-          <h2 id="chain-title" className="home-h2">
-            What you can do here
-          </h2>
-          <div className="chain">
-            {chain.map(({ name, what, Icon, tag, go }) => {
-              const body = (
-                <>
-                  <Icon className="c-icon" size={22} strokeWidth={1.8} aria-hidden />
-                  <span className="c-name">{name}</span>
-                  <span className="c-what">{what}</span>
-                  {tag && <span className={`tag ${tag.tone}`}>{tag.text}</span>}
-                  {go && (
-                    <span className="c-go">
-                      {go.label} <ChevronRight size={15} strokeWidth={2.2} aria-hidden />
-                    </span>
-                  )}
-                </>
-              )
-              return go ? (
-                <button key={name} type="button" className="chain-stage" onClick={() => navigate(go.page, sel ? { aoi: sel } : undefined)}>
-                  {body}
-                </button>
-              ) : (
-                <div key={name} className="chain-stage">
-                  {body}
-                </div>
-              )
-            })}
-          </div>
-        </section>
-
         {/* ---------------------------------------------------------------- findings */}
-        <section className="section" aria-labelledby="findings">
+        <section aria-labelledby="findings">
           <h2 id="findings" className="home-h2">
             What we found
           </h2>
-          <p>{counts ? `On the ${counts.val} validation sites, with a quarter of each image hidden under synthetic cloud.` : 'With a quarter of each image hidden under synthetic cloud.'}</p>
-          <div className="findings">
-            <article className="bento-cell">
-              {fill && fill.median !== null ? (
-                <>
-                  <p className="claim">With radar, a trained fill beats the Gaussian fill.</p>
-                  <p className="figure-big">
-                    {fmtSigned(fill.median, 2)}
-                    <small>dB PSNR, median</small>
-                  </p>
-                  <p className="detail">
-                    Median of {fill.n} runs; the 95% interval is above zero in {fill.ciAboveZero} of them.
-                  </p>
-                </>
-              ) : (
-                <p className="detail">{waiting ?? 'No fusion evaluation in logs/ yet.'}</p>
-              )}
-            </article>
+          <p className="home-lede">
+            {counts ? `On the ${counts.val} validation sites` : 'On the validation sites'}, with a quarter of each image hidden under
+            synthetic cloud. Test‑site figures pool {counts ? `the ${counts.test_withheld}` : 'the'} withheld sites.
+          </p>
+          <div className="home-findings">
+            {win ? (
+              <Finding
+                claim="With radar, the chosen fill beats the Gaussian fill."
+                figure={<Pair a={fmtSigned(win.lo, 2)} b={fmtSigned(win.hi, 2)} join="to" />}
+                unit="dB PSNR"
+              >
+                {win.n} training seed{win.n === 1 ? '' : 's'},{' '}
+                {win.real === win.n ? (win.n === 1 ? 'a real gain' : 'each a real gain') : `a real gain in ${win.real} of them`} on the{' '}
+                {win.sites ?? counts?.val ?? ''} validation sites
+                {win.first.g.aoi_ci95 && (
+                  <>
+                    ; seed {win.first.seed}&rsquo;s site‑level 95% interval is {fmtSigned(win.first.g.aoi_ci95[0], 2)} to{' '}
+                    {fmtSigned(win.first.g.aoi_ci95[1], 2)} dB
+                  </>
+                )}
+                .
+              </Finding>
+            ) : (
+              <Finding claim="The chosen fill against the Gaussian fill" figure="—">
+                {results.loading ? 'Reading the saved evaluations…' : 'No evaluation of the chosen fill in logs/ yet.'}
+              </Finding>
+            )}
 
-            <article className="bento-cell">
-              {fill && fill.noSar.range ? (
-                <>
-                  <p className="claim">Without radar, the same fill gains at most {fmtSigned(fill.noSar.range[1], 2)} dB.</p>
-                  <p className="detail">So the radar is what helps the fill.</p>
-                </>
-              ) : (
-                <p className="detail">{waiting ?? 'No no‑radar ablation in logs/ yet.'}</p>
-              )}
-            </article>
+            <Finding
+              claim="Radar adds about 0.3 dB."
+              figure={<Pair a={fmtSigned(RADAR.val.with, 2)} b={fmtSigned(RADAR.val.without, 2)} join="vs" />}
+              unit="dB PSNR"
+            >
+              The same U‑Net with and without radar, on validation, where the no‑radar gain is noise. On the test sites:{' '}
+              {fmtSigned(RADAR.test.with, 2)} vs {fmtSigned(RADAR.test.without, 2)}, so radar is not the only thing that helps.
+            </Finding>
 
-            <article className="bento-cell">
-              {lc.length ? (
-                <>
-                  <p className="claim">
-                    {lcAllZero
-                      ? 'A better fill does not give better land cover than skipping the fill.'
-                      : 'Land cover after filling: the evidence is mixed.'}
-                  </p>
-                  <p className="detail">
-                    {lcAllZero
-                      ? 'Skipping the fill and classifying directly scores the same as every fill (each 95% interval includes zero).'
-                      : 'mIoU difference between the no‑fill classifier and each fill:'}
-                  </p>
-                  <Disclosure summary="The differences">
-                    <div className="telemetry">
-                      {lc.map((c) => (
-                        <div className="t-line" key={c.name}>
-                          <span className="t-key">
-                            <WithIds text={contrastLabel(c.name)} />
-                          </span>
-                          <span className="t-val">
-                            {fmtSigned(c.diff, 3)} <span className="faint">{fmtCI(c.ci95, 3)}</span>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </Disclosure>
-                </>
-              ) : (
-                <p className="detail">{waiting ?? 'No land‑cover benchmark in logs/ yet.'}</p>
-              )}
-            </article>
+            <Finding
+              claim="A better fill does not give clearly closer agreement with Dynamic World."
+              figure={fmtSigned(NO_FILL[0].diff, 3)}
+              unit="mIoU, no fill vs fusion fill"
+              more={
+                <Disclosure summary="The differences">
+                  <p className="hint">Classifier c01 over 3 seeds, with site‑level 95% intervals (docs/claims.md, B4 and T6).</p>
+                  <div className="telemetry">
+                    {NO_FILL.map((c) => (
+                      <div className="t-line" key={c.split}>
+                        <span className="t-key">No fill − fusion fill, {c.split}</span>
+                        <span className="t-val">
+                          {fmtSigned(c.diff, 3)} <span className="faint">{fmtCI(c.ci95, 3)}</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </Disclosure>
+              }
+            >
+              On validation, 95% interval {fmtSigned(NO_FILL[0].ci95[0], 3)} to {fmtSigned(NO_FILL[0].ci95[1], 3)}; on the test sites{' '}
+              {fmtSigned(NO_FILL[1].diff, 3)}. Neither is a clear difference.
+            </Finding>
           </div>
-          <p className="small muted" style={{ marginTop: 16, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-            <Info size={16} strokeWidth={2} style={{ flex: 'none', marginTop: 2 }} aria-hidden />
-            Land‑cover scores are agreement with Dynamic World (a pretrained model), not ground truth. Clouds are synthetic, so every fill is checked
-            against the real image.
-          </p>
-          <p className="xs faint" style={{ marginTop: 8 }}>
-            Night lights: NASA GIBS / VIIRS Black Marble. Imagery © Esri, Maxar, Earthstar Geographics. Site positions are the centres of the scene
-            footprints.
-          </p>
         </section>
+
+        {/* ---------------------------------------------------------------- the chain, one step per workspace */}
+        <section className="home-section" aria-labelledby="steps-title">
+          <h2 id="steps-title" className="home-h2">
+            What you can do here
+          </h2>
+          <ol className="home-steps">
+            {steps.map(({ name, what, go, tag }) => (
+              <li key={name}>
+                <button type="button" className="home-step" onClick={() => navigate(go.page, sel ? { aoi: sel } : undefined)}>
+                  <span className="step-name">{name}</span>
+                  <span className="step-what">{what}</span>
+                  {tag && <span className="tag warn">{tag}</span>}
+                  <span className="step-go">
+                    {go.label} <ChevronRight size={15} strokeWidth={2.2} aria-hidden />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* ---------------------------------------------------------------- the caveats and credits, once */}
+        <footer className="home-notes">
+          <p>
+            Land‑cover scores are agreement with Dynamic World (a pretrained model), not ground truth. Clouds are synthetic, so every fill
+            is checked against the real image. Provenance screening runs on hand‑set rules and is not evaluated.{' '}
+            {counts ? `The ${counts.test_withheld} test sites` : 'The test sites'} are withheld; the app shows none of them, only pooled
+            scores.
+          </p>
+          <p>
+            Night lights: NASA GIBS / VIIRS Black Marble. Imagery © Esri, Maxar, Earthstar Geographics. Site positions are the centres of
+            the scene footprints.
+          </p>
+        </footer>
       </div>
     </div>
   )

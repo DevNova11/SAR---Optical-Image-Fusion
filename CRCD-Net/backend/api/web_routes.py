@@ -29,6 +29,7 @@ app.config["CRCD_WEB_LIVE_SYNC"] (tests: run a pull inline instead of in a threa
 """
 from __future__ import annotations
 
+import gzip
 import os
 import threading
 
@@ -40,6 +41,25 @@ from backend.web import render as R
 from backend.web.config import PROJECT_ROOT, WebConfig, from_env
 
 web_api = Blueprint("web_api", __name__, url_prefix="/api/web")
+
+
+@web_api.after_request
+def _gzip_json(resp):
+    """Gzip larger JSON answers when the browser accepts it: /results is about 620 kB of JSON and every page load
+    fetches it, so this cuts the first screen's transfer by roughly ten times. PNGs and ZIPs pass through as is."""
+    if (resp.mimetype != "application/json" or resp.direct_passthrough or not 200 <= resp.status_code < 300
+            or "Content-Encoding" in resp.headers
+            or "gzip" not in request.headers.get("Accept-Encoding", "").lower()):
+        return resp
+    data = resp.get_data()
+    if len(data) < 2048:
+        return resp
+    body = gzip.compress(data, compresslevel=6)
+    resp.set_data(body)
+    resp.headers["Content-Encoding"] = "gzip"
+    resp.headers["Content-Length"] = str(len(body))
+    resp.vary.add("Accept-Encoding")
+    return resp
 web_ui = Blueprint("web_ui", __name__, url_prefix="/app")
 
 _state_lock = threading.Lock()
@@ -138,7 +158,7 @@ def meta():
         "live": LIVE.limits(),
         "threads": cfg.threads,
         "disclaimer": ("Scores are agreement with Dynamic World weak labels (a pretrained model), not ground truth. "
-                       "The 7 test-split AOIs are withheld until the Phase 5 sign-off."),
+                       "The 7 test-split AOIs are not shown in this app."),
     })
 
 

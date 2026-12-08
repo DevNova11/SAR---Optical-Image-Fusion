@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
 import { Map as MapLibreMap, type GeoJSONSource, type MapLayerMouseEvent, type MapMouseEvent, type PaddingOptions } from 'maplibre-gl'
+import './setup' // the worker URL, set once before the first map (kept out of the main bundle)
 import { Earth } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { TipRows, useTooltip } from '../components/Tooltip'
@@ -102,6 +103,7 @@ export function GlobeMap({
   onBox,
   focusBox,
   cooperative = true,
+  spin = true,
 }: {
   aois: Aoi[]
   selected?: string
@@ -121,6 +123,9 @@ export function GlobeMap({
   focusBox?: BBox | null
   /** false on a page that is a map tool: plain scroll zooms (Home keeps Ctrl + scroll so the page scrolls). */
   cooperative?: boolean
+  /** false: the globe stays still until moved (the Any area page, a map tool). The idle spin redraws every frame,
+   *  which is costly on a busy CPU or in software rendering. */
+  spin?: boolean
 }) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
@@ -264,16 +269,17 @@ export function GlobeMap({
     window.addEventListener('mouseup', cancel)
     let raf = 0
     let last = performance.now()
-    const spin = (t: number) => {
+    const turn = (t: number) => {
       const dt = Math.min(100, t - last)
       last = t
-      if (!REDUCED && !interacted.current && ready.current && !m.isMoving() && m.getZoom() < 3.2) {
+      if (interacted.current) return // touched once: the globe stays where the visitor left it, and the loop ends
+      if (ready.current && !m.isMoving() && m.getZoom() < 3.2) {
         const c = m.getCenter()
         m.setCenter([c.lng + dt * 0.0025, c.lat])
       }
-      raf = requestAnimationFrame(spin)
+      raf = requestAnimationFrame(turn)
     }
-    raf = requestAnimationFrame(spin)
+    if (spin && !REDUCED) raf = requestAnimationFrame(turn)
     return () => {
       window.removeEventListener('resize', pad)
       window.removeEventListener('mouseup', cancel)
@@ -355,9 +361,10 @@ export function GlobeMap({
         ref={el}
         className="map"
         aria-label={
+          // the zoom hint follows the gesture setting: Home keeps Ctrl + scroll, a map-tool page zooms on a plain scroll
           drawing
-            ? 'Globe in box-drawing mode: press and drag to draw a box. Ctrl + scroll to zoom.'
-            : 'Globe with the train and validation sites. Drag to turn it, Ctrl + scroll to zoom.'
+            ? `Globe in box-drawing mode: press and drag to draw a box. ${cooperative ? 'Ctrl + scroll' : 'Scroll'} to zoom.`
+            : `Globe with the train and validation sites. Drag to turn it, ${cooperative ? 'Ctrl + scroll' : 'scroll'} to zoom.`
         }
         role="region"
       />

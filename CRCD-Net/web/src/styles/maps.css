@@ -1,0 +1,205 @@
+/* ------------------------------------------------------------ maps */
+.map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* labels over imagery: frosted plates (the imagery passes under them) */
+.map-tag {
+  position: absolute;
+  top: 14px;
+  z-index: 5;
+  padding: 5px 10px;
+  border-radius: var(--r-xs);
+  background: rgba(8, 8, 10, 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(232, 232, 238, 0.16);
+  color: #ececef;
+  font-size: 12px;
+  font-weight: 580;
+  pointer-events: none;
+  max-width: 44%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-tag.left {
+  left: 14px;
+}
+
+.map-tag.right {
+  right: 14px;
+}
+
+.map-reset {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(232, 232, 238, 0.2);
+  background: rgba(8, 8, 10, 0.78);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #ececef;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 580;
+  cursor: pointer;
+}
+
+.map-reset:hover {
+  background: rgba(30, 30, 36, 0.9);
+}
+
+.map-credit {
+  position: absolute;
+  right: 48px;
+  bottom: 8px;
+  z-index: 7;
+  max-width: calc(100% - 150px);
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  background: rgba(8, 8, 10, 0.82);
+  color: #c3c3cb;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.map-credit a {
+  color: inherit;
+}
+
+.maplibregl-ctrl-attrib {
+  font-family: var(--font) !important;
+  font-size: 12px !important;
+  background: rgba(8, 8, 10, 0.82) !important;
+  color: #c3c3cb !important;
+  border-radius: var(--r-xs) !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #c3c3cb !important;
+}
+
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+.maplibregl-ctrl-group {
+  background: rgba(8, 8, 10, 0.78) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(232, 232, 238, 0.16);
+  border-radius: var(--r-sm) !important;
+  box-shadow: none !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(232, 232, 238, 0.14) !important;
+}
+
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+.maplibregl-ctrl-scale {
+  background: rgba(8, 8, 10, 0.82) !important;
+  color: #ececef !important;
+  border-color: #c3c3cb !important;
+  font-family: var(--mono) !important;
+}
+
+.maplibregl-cooperative-gesture-screen {
+  font-family: var(--font) !important;
+  font-size: var(--fs-sm) !important;
+  background: rgba(8, 8, 10, 0.6) !important;
+}
+
+/* the swipe divider, shared by the map swipe and the image swipe */
+.swipe-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 6;
+  width: 2px;
+  margin-left: -1px;
+  background: #2f6ae0;
+  box-shadow: 0 0 0 1px rgba(8, 8, 10, 0.5);
+  pointer-events: none;
+}
+
+.swipe-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: var(--r-sm);
+  display: grid;
+  place-items: center;
+  background: #2f6ae0;
+  color: #ffffff;
+  border: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.swipe-knob:focus-visible {
+  outline: 2px solid #ececef;
+  outline-offset: 3px;
+}
+
+.swipe {
+  user-select: none;
+  touch-action: none;
+  aspect-ratio: 1 / 1;
+  cursor: ew-resize;
+}
+
+.swipe img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.matrix td.cell {
+  text-align: center;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  border-radius: var(--r-xs);
+  padding: 0 2px;
+  height: 40px;
+  min-width: 38px;
+  border: 2px solid var(--chart-surface);
+}
+
+.matrix th {
+  white-space: normal;
+  line-height: 1.2;
+  padding: 8px 6px;
+}
+
+.matrix th.num {
+  text-align: center;
+}
+
+.matrix th .row {
+  flex-wrap: wrap;
+}

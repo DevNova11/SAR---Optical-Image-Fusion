@@ -139,7 +139,7 @@ export function DotCIChart({
           const ok = isNum(r.value)
           return (
             <g key={r.id}>
-              <text x={0} y={labelY} style={{ fill: 'var(--text)', fontSize: 15, fontWeight: 700, ...(stacked ? HALO : {}) }}>
+              <text x={0} y={labelY} style={{ fill: 'var(--ink)', fontSize: 15, fontWeight: 700, ...(stacked ? HALO : {}) }}>
                 {r.label.length > maxChars ? `${r.label.slice(0, maxChars - 1)}…` : r.label}
               </text>
               {r.sub && (
@@ -291,7 +291,7 @@ export function GroupedBars({
                 )
               })}
               <text x={left + ci * band + band / 2} y={height - 10} textAnchor="middle">
-                {c}
+                {band < 80 ? (SHORT_CLASS[c] ?? c) : c}
               </text>
             </g>
           )
@@ -311,7 +311,8 @@ function textOn(hex: string): string {
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
   })
   const L = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  return L > 0.3 ? '#111214' : '#ffffff'
+  // dark text from L 0.18 up: white on mid-tones (forest green, the mid blues) fell under 4.5:1
+  return L > 0.18 ? '#111214' : '#ffffff'
 }
 
 export function CompositionBars({
@@ -352,7 +353,7 @@ export function CompositionBars({
           let x = x0
           return (
             <g key={r.name}>
-              <text x={0} y={y + barH / 2 + 5} style={{ fill: 'var(--text)', fontSize: 15 }}>
+              <text x={0} y={y + barH / 2 + 5} style={{ fill: 'var(--ink)', fontSize: 15 }}>
                 {r.name.length > 26 ? `${r.name.slice(0, 25)}…` : r.name}
               </text>
               {classes.map((c, i) => {
@@ -420,7 +421,7 @@ export function DivergingBars({
           return (
             <g key={r.name}>
               <rect x={0} y={y + barH / 2 - 5} width={10} height={10} rx={3} fill={r.color} />
-              <text x={16} y={y + barH / 2 + 5} style={{ fill: 'var(--text)', fontSize: 15 }}>
+              <text x={16} y={y + barH / 2 + 5} style={{ fill: 'var(--ink)', fontSize: 15 }}>
                 {r.name}
               </text>
               {isNum(r.value) && <path d={hBarPath(cx + (v >= 0 ? 1 : -1), sx(v), y, barH)} fill={r.color} />}
@@ -450,7 +451,7 @@ export function DivergingBars({
 }
 
 // ================================================================ transition matrix (row-normalised heat table)
-const SEQ = ['#cde2fb', '#b7d3f6', '#9ec5f4', '#86b6ef', '#6da7ec', '#5598e7', '#3987e5', '#2a78d6', '#256abf', '#1c5cab', '#184f95', '#104281', '#0d366b']
+const SEQ = ['#cde2fb', '#b7d3f6', '#9ec5f4', '#86b6ef', '#6da7ec', '#5598e7', '#3987e5', '#2a6ed0', '#256abf', '#1c5cab', '#184f95', '#104281', '#0d366b']
 
 export function seqColor(t: number, theme: 'dark' | 'light'): string {
   const ramp = theme === 'dark' ? [...SEQ].reverse() : SEQ
@@ -494,7 +495,7 @@ export function TransitionMatrix({
         <tbody>
           {matrix.map((r, i) => (
             <tr key={classes[i]}>
-              <th scope="row" style={{ color: 'var(--text)' }}>
+              <th scope="row" style={{ color: 'var(--ink)' }}>
                 <span className="row gap-8">
                   <i className="swatch" style={{ background: colors[i] }} aria-hidden />
                   <span className="stack">
@@ -508,7 +509,7 @@ export function TransitionMatrix({
               {r.map((v, j) => {
                 const share = rowSum[i] > 0 ? v / rowSum[i] : 0
                 const bg = rowSum[i] > 0 && share > 0.0005 ? seqColor(share, theme) : 'transparent'
-                const fg = bg === 'transparent' ? 'var(--text-3)' : textOn(bg)
+                const fg = bg === 'transparent' ? 'var(--ink-3)' : textOn(bg)
                 return (
                   <td
                     key={j}
