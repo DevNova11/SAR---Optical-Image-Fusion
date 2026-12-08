@@ -1,0 +1,88 @@
+{
+ "name": "loro_fus_s1_gulf",
+ "config": {
+  "arch": "flex",
+  "depth": 5,
+  "base": 64,
+  "fusion": "early",
+  "sar_branch": "separate",
+  "head": "refine",
+  "loss": "l1_ssim",
+  "use_sar": true,
+  "use_optical": true,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "iters": 1500,
+  "batch": 8,
+  "patch": 128,
+  "lr": 0.002,
+  "seed": 1,
+  "split": "v2",
+  "protocol": "P2",
+  "select_aois": [
+   "godavari_delta",
+   "kolar_town",
+   "jaisalmer_desert_town",
+   "nagarjuna_sagar"
+  ]
+ },
+ "params": 66752680,
+ "sec_per_it": 2.6126608848571777,
+ "sec_per_it_mean": 2.600969601313273,
+ "eval_sec": 19.971889853477478,
+ "iters_done": 1500,
+ "seconds": 4023,
+ "select": {
+  "iter": 1500,
+  "psnr": 22.467263335094973,
+  "ssim": 0.5110954997961608,
+  "rmse": 0.038259553888095016,
+  "sam_deg": 7.714584938591158
+ },
+ "history": [
+  {
+   "iter": 250,
+   "psnr": 21.797310161643953,
+   "ssim": 0.4977635403948251,
+   "rmse": 0.041508115682644106,
+   "sam_deg": 7.844679921643762
+  },
+  {
+   "iter": 500,
+   "psnr": 21.96877085495656,
+   "ssim": 0.5023145771943975,
+   "rmse": 0.040691373577428844,
+   "sam_deg": 7.597339294807616
+  },
+  {
+   "iter": 750,
+   "psnr": 22.115061788717178,
+   "ssim": 0.5048280185382779,
+   "rmse": 0.039897196342537654,
+   "sam_deg": 7.900759098383247
+  },
+  {
+   "iter": 1000,
+   "psnr": 22.272531377252445,
+   "ssim": 0.5074240771024542,
+   "rmse": 0.039179202752150456,
+   "sam_deg": 7.868210070043834
+  },
+  {
+   "iter": 1250,
+   "psnr": 22.414126550596198,
+   "ssim": 0.5091977130077142,
+   "rmse": 0.03852296806876518,
+   "sam_deg": 7.596425149811121
+  },
+  {
+   "iter": 1500,
+   "psnr": 22.467263335094973,
+   "ssim": 0.5110954997961608,
+   "rmse": 0.038259553888095016,
+   "sam_deg": 7.714584938591158
+  }
+ ],
+ "final": true,
+ "weights": "fusion\\weights\\postP5\\loro_fus_s1_gulf.pt"
+}

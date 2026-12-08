@@ -1,0 +1,21 @@
+{
+ "n_rung0": 62,
+ "promoted": [
+  "r0_d3_w48_early",
+  "r0_d4_w48_early",
+  "r0_d3_w32_early",
+  "r0_d5_w64_xattn_separate",
+  "r0_d5_w48_early",
+  "r0_d3_w48_xattn_separate",
+  "r0_d5_w64_early",
+  "r0_d3_w64_mid_separate",
+  "r0_d3_w64_xattn_shared",
+  "r0_d4_w64_mid_shared",
+  "r0_d4_w64_early",
+  "r0_d3_w48_mid_shared",
+  "r0_d5_w48_xattn_separate",
+  "r0_d5_w64_mid_separate",
+  "r0_d4_w32_mid_shared",
+  "r0_d5_w32_early"
+ ]
+}

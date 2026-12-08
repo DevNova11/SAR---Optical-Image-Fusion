@@ -1,0 +1,363 @@
+# CRCD-Net research program: status
+
+Updated: 2026-12-08 16:35. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+
+> **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints still match.
+> **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
+> The test split is now spent: any further change to models or thresholds must not be scored on it as a clean estimate.
+> Stages A–F are done, and all program compute is finished.
+> Read `docs/claims.md` (every claim, real vs noise) and `docs/final_protocol.md` (the frozen protocol for the one test run).
+> Phase 5 ran once after the user's sign-off: `python -I run_all.py --stage P5 --phase5-confirmed` (14 jobs, 2.7 h). Do not rerun it to get different numbers.
+> **Corrected on 1 Dec** before sign-off: see "Corrections" at the end of `docs/experiments.md`. Where an older summary below disagrees, `docs/claims.md` is right.
+> **2026-12-01 23:20:** the reversible choices are settled under the user's delegation (`docs/final_protocol.md` section 8). The user then signed off Phase 5 ("commit and run", 2026-12-01 23:40); the frozen state is committed before the run starts.
+Compute: one laptop CPU (no CUDA). Every job runs through `program/run_jobs.py`:
+- one job at a time, from `program/jobs.jsonl`;
+- a job is done once its result file exists, so the runner is safe to restart;
+- failures and timeouts are logged to `logs/program/status.tsv` and skipped;
+- hard 6 h timeout per job, and no job projected over 5.5 h is queued without approval;
+- while it runs, it asks Windows not to idle-sleep (no power settings changed). A closed lid, Sleep, or a flat battery still pauses everything, so keep the charger in.
+  - 23 Nov 20:50–21:12: the laptop slept and paused e06 for 22 min. Training resumed on wake and the metrics are unaffected; only its logged wall time is inflated.
+  - 23 Nov 21:41–23:17: two old scratchpad queue scripts (`p2_queue.sh`, `phase2_queue.sh`) were still alive although I believed they were stopped.
+    - `p2_queue.sh` ran the same jobs in parallel with the runner: the e02–e06 evals and `p2_unet_full_s0` training. Each copy ran at about half speed.
+    - Both copies ran the same code and seed and gave **bit-identical** results; all files load cleanly. Only the wall times (e.g. 53 min for `p2_unet_full_s0`) are inflated.
+    - Both scripts were stopped at 23:17 and verified gone. From now on, every stop is checked with a process listing.
+  - 25 Nov: OneDrive locked one result file for a moment, and Stage A config `r0_d3_w48_mid_separate` crashed writing its summary. Its result was intact and has been recovered (see experiments.md), and result writes now retry. The project sits inside OneDrive, so pausing OneDrive sync while the program runs would remove this risk (tray icon → Pause syncing); that is left to the user.
+
+Restart after a reboot or sleep (resumes where it stopped):
+
+```
+python -I -u program/run_jobs.py
+```
+
+## Done
+- Phase 1 tooling:
+  - protocol P2: checkpoint and config selection on a 4-AOI slice of train, val scored once post hoc;
+  - post-hoc evaluator with cloud-cover, class and AOI strata, and scene- and AOI-level paired bootstrap;
+  - downstream land-cover test, aggregator, story check.
+- e01 (CRCDNet, v2, val-selected):
+  - +0.41 dB PSNR over the Gaussian fill, AOI-level CI [+0.08, +0.87];
+  - **downstream mIoU 0.03 lower** than the Gaussian fill (negative result).
+- Bare-land diagnosis: the drop is one AOI (Dubai, 99% of val bare pixels). Every fill is too dark (regression to the mean against the sea). CRCDNet sends bare land to **Water** (36%) and Urban, not cropland.
+- 5-pipeline land-cover benchmark (dev): with the trained classifier, Gaussian fill, fusion fill and **no-fill cloud-aware** cannot be told apart (all CIs include 0). They trade classes instead.
+- e02 (U-Net d4 w24, val-selected): val PSNR 21.42, SSIM 0.495.
+- Stage A code: `FlexFusionNet` covering 63 architectures plus a refinement head; trainer, successive-halving controller, tests.
+- Tests: 57 passing.
+
+## Running
+- **8 Dec 16:30:** the 7 remaining LORO fusion seeds were restarted (post hoc, train + val only; user: "do all these"):
+  - seed 2 for the five folds that hold unseen AOIs, then seeds 1 and 2 for tn_coast;
+  - outputs go to `fusion/weights/postP5/` and `logs/postP5/`; the log is `logs/postP5/loro_more_runs.log`;
+  - each training takes about 2.3 h (slower than the earlier 70 min because the CPU is shared).
+  - The first run, `loro_fus_s2_east_coast`, finished training on 8 Dec at 00:04 (exit 0). Its evaluation was then cut off with no output: the shell was gone and so was every Python process, though the machine had not rebooted. The script skips finished work, so the restart begins with that evaluation.
+- **8 Dec 16:35:** post hoc, val only: **real clouds, rc1** (claims R; stage summary below).
+- **5 Dec 23:19:** post hoc, train + val only: **the LORO seed check on all 10 unseen AOIs** (claims Q.2).
+  - Seed-1 LORO fusion models for northwest and western_ghats (20:51–23:12, both exit 0), decided after seeing the 8-AOI result. `evaluation/loro_seed_check.py` gained `--regions`/`--out-stem` (5 tests); the 8-AOI files are kept and reproduce byte for byte.
+  - Full − LORO s1 on all 10 unseen AOIs: +0.30 / +0.30 / +0.23 dB, **real ×3** (against s0: +0.34 / +0.33 / +0.27). The two LORO seeds agree on average (+0.04, noise).
+  - `jaisalmer_desert_town` reverses the 8-AOI pattern (LORO s1 much worse there), so the 20:45 revision to 0.2–0.3 dB is withdrawn: Q's "about 0.3 dB" stands. Claims, experiments, paper drafts, MODEL_CARD, stageD_results and reproduce.md updated. Not committed.
+- **5 Dec 20:55:** proof-reading the assembled report. The methods draft never defined the LORO folds, so it now has a short paragraph. The mask-seed and compute lines were corrected (`docs/experiments.md`, report-assembly entry). Report: 703 lines, all 32 citations verified. Not committed.
+- **5 Dec 20:45:** post hoc, train + val only: **is the LORO-gap effect robust to the LORO seed?** (claims Q.2).
+  - Seed-1 LORO fusion models were trained for east_coast, deccan_south and gulf, which hold 8 of the 10 unseen AOIs. Same recipe as Stage D's seed 0; 17:07–20:39, about 67 min per fold plus scoring.
+  - `evaluation/loro_seed_check.py` (4 tests) compares the models on identical pixels.
+  - Against LORO s1 the full model still wins for all 3 seeds and 7 of 8 AOIs, but by +0.13 to +0.23 dB (1 real, 2 suggestive) instead of +0.27 to +0.36 against s0. The size is 0.2–0.3 dB, not 0.3.
+  - Nagarjuna Sagar's large effect was mostly the seed-0 LORO model, and Q.1's landscape lean weakens (+0.35 and +0.52).
+  - Paper, model card and Stage D notes now give 0.2–0.3 dB. A wrong scene count (115 for 38) in claims Q and experiments was fixed. Not committed.
+  - (Superseded at 23:19: with all 10 unseen AOIs the size is about 0.3 dB again; see the 23:19 bullet.)
+- The program runner itself has exited and nothing is queued there. What is left: see "Next" below.
+- **5 Dec 17:10:** report assembly: `paper/introduction.md`, `tools/build_report.py` (5 tests) → `paper/report.md` (all 32 citations verified, no TODO); a numbers audit of the drafts against claims.md found no discrepancy; README and methods fixes. Not committed.
+- **5 Dec 17:02:** post hoc on post hoc, train + val only (user: "keep working for the next 5hrs"): does landscape similarity explain the per-AOI LORO gap? `evaluation/loro_landscape.py` (7 tests). Both measures lean the predicted way (class mix +0.55, band medians +0.64, mean of seeds; Holm p 0.09 and 0.10), so it is not established, and the largest effect (Nagarjuna Sagar) is explained by neither. `docs/claims.md` section Q.1. Not committed.
+- **5 Dec 15:45:** LORO-gap work committed (`8b340bea`; user: "go ahead"). Stale text fixed: the DATA_CARD header, the commit notes and the Next section of this file. The related-work TODO was checked against the literature: "rarely run" was too strong ([Gu2022] runs a version of the comparison), so the sentence is rewritten and 3 references are added to the verified list. Docs only, no compute. Committed in `d3946d3c`.
+- **5 Dec 16:54:** `paper/results_discussion.md`: a Discussion paragraph comparing the fill vs no-fill result with [Gu2022] (user: "add the paragraph"). Numbers from claims B4, B6, B7, T6, T7, T9 only. Our results lean the same way on test but are not real, so they neither confirm nor contradict it. Committed with this note.
+- **5 Dec 08:52:** post hoc, train + val only (user: "also contiue"): **why LORO gains less than val.**
+  - 18 inference runs (the full Stage A model on the LORO folds, seeds 0–2, 53 min) plus `evaluation/loro_gap.py`.
+  - Finding: the same-AOI part of the gap is a model (training-coverage) effect, +0.27 to +0.34 dB, real ×3. It is not a mask effect (noise).
+  - A bug in my first version (seed 0's val file used for every seed) was caught and fixed before reporting.
+  - `docs/claims.md` section Q. Committed in `8b340bea`.
+- **5 Dec 07:40:** post-Phase 5 checks (user: "yes run all three checks"): test class mix, overlaps and distances (`results/test_meta.json`). **A second test AOI overlaps val** (Bailadila contains val `custom_18p6600_81p2000`, 2 shared dates). Post hoc without it: 9/11 unchanged; without both overlaps: 8/11 (T9 suggestive). Docs committed in `c06db346`.
+- **5 Dec 00:28:** Phase 5 results committed (`44031253`). Test figures made with the new `make_figures.py --split test`: 63 figures in `figures/test/` (2 new tests). Figure verdicts use Holm per figure, not per file; claims keep the per-file verdicts.
+- **4 Dec 23:14:** Phase 5 statistics done (30 `stats.py` runs, `results/stats_*`); claims, experiments log, model card and paper drafts updated.
+- **2 Dec 02:24:** Phase 5 done: 14/14 jobs ok in 2.7 h (P5_barrier).
+- **27 Nov 10:00:** the rest of Stage E and Stage F are done (summary below). STOP.
+- **27 Nov 09:33:** Stage D is done: 34/34 jobs in 11.25 h (summary below). All program compute is now finished.
+  - Stage D statistics: `logs/stageD/stats/` (LORO by region and by AOI; stress and uncertainty with and without Dubai).
+  - Code: `stats.py` can drop an AOI from stress and uncertainty files, and has `--cluster {region,aoi}` for LORO files (2 new tests).
+- **26 Nov 22:17:** Stage C is done (33/33 jobs in 4.5 h; summary below). The runner was relaunched on Stage D at once.
+  - Stage D: 34 jobs (projected ~14 h; Stage C's projection was ~8× too pessimistic, so Stage D may also finish early), then `D_barrier`.
+  - Then the rest of Stage E, then Stage F and STOP.
+  - Code: `stats.py` can now drop an AOI from change benchmarks (claims rebuilt from saved pairs), and its tables no longer break on change-claim names. Full suite: 343 pass (1 new test, 1 extended).
+- **26 Nov 17:46:** Stage A is done (summary below). The runner was relaunched straight away on Stages C and D.
+  - Stage C: 33 jobs (~38 h projected), then `C_summary` and `C_barrier`. Change heads train first, then the change benchmark per classifier group.
+  - Stage D: 34 jobs (~14 h), then `D_barrier`. It covers stress tests, ensemble uncertainty, and LORO for the classifier and fusion models.
+  - Both stages now use the Stage A winner as their fusion model, replacing P2 CRCDNet. Stage D keeps the P2 CRCDNet stress and uncertainty jobs for comparison.
+  - Tests: 342 pass (3 new, 2 updated).
+  - Rough finish of the compute: about 52 h of jobs, so the evening of 28 Nov if nothing interrupts. Stage F follows, then STOP.
+  - 26 Nov 15:00–15:06: the user asked to rest the CPU. The runner and its job were frozen (not killed) for 5 min 18 s, and nothing was lost.
+- **25 Nov 21:40:** Stage E compute is done (11/11 succeeded), and the Stage E analysis of the finished files is written up in experiments.md.
+  - **Composite SSIM:** about half of the reported SSIM gain was visible pixels. CRCDNet goes from +0.0104 to +0.0060, now mostly "suggestive".
+  - **P2 downstream classifier:** the fusion fill beats the Gaussian fill by +0.035 to +0.063 mIoU. The val-selected P1 classifier showed −0.002 to −0.017. No fill still beats both fills.
+  - **Per-pipeline temperatures:** these fix clear-sky and no-fill ECE (0.04), but are slightly worse than pooled on fills (0.10 vs 0.08). Adopted, since mean ECE goes 0.111 to 0.072.
+  - **Without Dubai:** no headline claim changes sign except c07 on clear sky (+0.035 to −0.014). The multi-date gain shrinks to +0.11 to +0.19, now "suggestive".
+  - Running now: the loss sweep (since 21:40).
+- **25 Nov 20:11:** Stage A rung 1 is done (16/16 succeeded; results in experiments.md).
+  - Top 3, a 0.03 dB tie, all early fusion: d5_w64_early 20.914, d3_w48_early 20.896, d4_w48_early 20.882.
+  - Queue now: Stage E rescoring (~1.3 h), then the loss sweep (15 runs, 4.6 h projected), then rung 2 (~7–8 h), then `A_barrier`, then Stages C and D.
+  - The finish slips about 2 h, to late evening on 28 Nov.
+- **25 Nov 14:22:** Stage B is done (summary below). The runner was relaunched immediately. Queue order:
+  1. Stage A rung 1 (16 configs, ~5.7 h projected) and `A_promote_loss`;
+  2. Stage E rescoring (10 fusion evals and `bench_stageB_pp`, ~1.3 h);
+  3. the loss sweep (~2.9 h), then rung 2 (12 runs plus evals, ~7 h), then `A_barrier`;
+  4. then Stage C (~34 h projected) and Stage D (~19 h).
+- Rough finish of all compute: evening of 28 Nov, if nothing interrupts.
+- **24 Nov 01:22 interruption:** Windows Update restarted the laptop twice (driver, firmware and OS preview updates). The runner died with it and about 6 h were lost.
+  - Restarted 07:32. It reruns the interrupted `p2_unet_nossim_s0` from scratch; its losses match the first attempt exactly.
+  - To avoid a repeat, the user could pause Windows Update while the program runs (Settings → Windows Update → Pause updates). That is a system setting, so it is left to the user.
+- **24 Nov 08:33–23:34 interruption:** the battery ran flat and the laptop suspended for about 15 h. The runner and its training job survived the suspend and resumed when the charger went in; nothing was lost except the time. **Keep the charger in.**
+- **P2 progress:**
+  - Done: 5 post-hoc evals of e02–e06; ablations full, nosar, saronly, d2, nomask (+ evals).
+  - Running: nossim. Then 4 CRCDNet seeds, the Phase 2 seed-0 classifiers c01–c05, story checks, bench_p2 and bare_p2, then `P2_barrier` (now about 06:30 on 25 Nov).
+- **Queue order after P2_barrier:**
+  1. Stage A rung 0 (63 configs, ~9 h) and `A_promote1`.
+  2. **Stage B** (30 jobs, ~15 h, ending at `B_barrier`).
+  3. Stage A rung 1, then the loss sweep and rung 2 (appended by the deciders as they run).
+- **Stage C and Stage D code: done** (23 + 36 tests). They will be queued after Stage B, because they need the Stage A/B models. Stage C found the Dubai story number was a label-coverage artefact (see experiments.md).
+- **More parallel sessions** (resumed after the usage-limit reset): web app (Apple-style React + Flask), code review, reproducibility pack, real-cloud tooling, figures.
+- **Parallel code sessions** (no compute, own files only):
+  - Stage C: change-detection benchmark, Dubai fix, held-out story table;
+  - Stage D: leave-one-region-out folds and evaluator, stress tests, ensemble uncertainty.
+  - Their job plans are queued here once reviewed.
+
+
+## Stage summary: real clouds on val, rc1 (2026-12-08 16:35; post hoc, val only; details in claims.md section R)
+1. Question: does the fill gain survive real clouds? Until now every number used synthetic masks on cloud-free scenes.
+2. Data: exported on 7 Dec (21:54–22:07) from the user's Earth Engine project: 6 val AOIs, 24 masks and 24 cloudy/clear pairs; 46 of 48 files OK. No test AOI.
+3. Run: `evaluation/real_cloud_eval.py --mode both --name rc1`, with Stage A s0–s2, P2 CRCDNet s0 and c01 s0–s2. 22:09–23:10, exit 0. Expectations were written before the run.
+4. Real cloudy scene against the nearest clear date: Stage A vs the Gaussian fill +0.71 / +0.66 / +0.72 dB, real ×3. Synthetic val gave +0.67 / +0.72 / +0.68.
+5. Real mask shapes on clear scenes: +0.76 / +0.74 / +0.71 dB (draw 2: +0.81 / +0.79 / +0.79), real ×3. Stage A beats P2 CRCDNet by +0.72 dB, real.
+6. Absolute PSNR is about 2.3 dB lower than on synthetic val, partly because the real masks are larger (28–52% hidden vs 25%). All four worst scenes are Dubai.
+7. Land cover, which is agreement with Dynamic World: no fill beats the Stage A fill by +0.057 (real scene) and +0.049 / +0.002 (mask draws), suggestive at best.
+8. Expectations: 1, 3 and 5 hold. 2 is split: the gain did not shrink as predicted. 4 is refuted in part (two of six contrasts fall outside ±0.05).
+9. Reading: the main fill result transfers to real clouds on val. The land-cover advice holds in direction, with uncertain size. 6 AOIs that were also used for selection, so not unbiased.
+10. Updated: experiments, claims R, real_clouds.md, paper/limitations.md, MODEL_CARD and README; report rebuilt. Not committed.
+
+## Stage summary: the LORO seed check on all 10 unseen AOIs (2026-12-05 23:19; post hoc, train + val only; details in claims.md section Q.2)
+1. Question: the first run (3 folds, 8 AOIs) gave a smaller margin against a second LORO seed. Does that hold on all 10 unseen AOIs?
+2. Decided after seeing the first run: seed-1 LORO fusion models for northwest and western_ghats, which hold the last 2 unseen AOIs. Configs match Stage D except the seed; 2 × ~67 min, both exit 0.
+3. `evaluation/loro_seed_check.py` gained `--regions`/`--out-stem` and an overwrite guard (5 tests). The first run's files reproduce byte for byte.
+4. Full − LORO s0 on the 10 AOIs: +0.34 / +0.33 / +0.27, real ×3 (identical to Q).
+5. Full − LORO s1 on the 10 AOIs: +0.30 / +0.30 / +0.23, real ×3; 9 of 10 AOIs positive for each full seed.
+6. LORO s1 − s0: +0.04 on the unseen AOIs and −0.03 on all 28 held-out AOIs (both noise).
+7. Jaisalmer reverses the first run's pattern: LORO gain −0.59 (s1) vs +0.03 (s0), so its effect against s1 is +1.08 to +1.20.
+8. Q.1 is unchanged at +0.35 / +0.52 with all 10 AOIs on two LORO seeds (no rank changes).
+9. Reading: Q's "about 0.3 dB" stands (six-pair mean +0.30, range 0.23–0.34). The 0.2–0.3 dB revision of 20:45 is withdrawn; per-AOI readings still need several LORO seeds.
+10. Updated claims Q, Q.1 and Q.2, experiments, the paper drafts, MODEL_CARD, stageD_results and reproduce.md; report rebuilt. Not committed.
+
+## Stage summary: is the LORO-gap model effect robust to the LORO seed? (first run, superseded in size by the summary above; 2026-12-05 20:45; post hoc, train + val only; details in claims.md section Q.2)
+1. Question: section Q compared the full model (3 seeds) with one LORO model per fold (seed 0). Is the +0.27 to +0.34 dB effect partly an unlucky LORO seed?
+2. Trained seed-1 LORO fusion models for the 3 folds holding 8 of the 10 unseen AOIs (east_coast, deccan_south, gulf). Configs match Stage D except the seed; 3 × ~67 min, all exit 0.
+3. `evaluation/loro_seed_check.py` (new, 4 tests): identical pixels, AOI-cluster bootstrap, Holm over 8 claims. Expected beforehand: full − LORO s1 positive and of similar size.
+4. Full − LORO s0 on these 8 AOIs: +0.36 / +0.35 / +0.27, real ×3 (as in Q).
+5. Full − LORO s1: +0.23 suggestive / +0.22 real / +0.13 suggestive; 7 of 8 AOIs positive for each seed. Sign holds, size about 40 % smaller.
+6. LORO s1 − s0: +0.13 on the unseen AOIs (suggestive), +0.01 on all 17 held-out AOIs (noise).
+7. Per-AOI seed spread is large: Nagarjuna Sagar's LORO gain is +0.59 (s0) vs +1.42 (s1); its effect drops to +0.24 to +0.64.
+8. Q.1 sensitivity (added after seeing the table): with the LORO side averaged over both seeds, class mix +0.35 (p 0.32), band medians +0.52 (p 0.12).
+9. Reading: the training-coverage effect is not a LORO-seed artefact, but its size is 0.2–0.3 dB (six-pair mean +0.26), and per-AOI readings need several seeds.
+10. Updated claims Q, Q.1 and Q.2, experiments, the paper drafts, MODEL_CARD, stageD_results and README. Fixed the 115 → 38 scene count. Not committed.
+
+## Stage summary: does landscape similarity explain the per-AOI LORO gap? (2026-12-05 17:02; exploratory, train + val only; details in claims.md section Q.1)
+1. Question: section Q's model effect varies from +0.02 to +1.24 dB across the 10 unseen AOIs, and distance does not predict it. Does landscape similarity to each model's training AOIs?
+2. `evaluation/loro_landscape.py` (new, 7 tests) reads the saved loro_gap reports, AOI metadata and the 31 train + val GeoTIFFs. No model run; test AOIs refused.
+3. Measure 1 (fixed first): DW class-mix similarity. Measure 2 (chosen after seeing 1, fixed before computing): z-scored band medians (VV, VH, B2, B3, B4, B8).
+4. Predictor: how much closer a match only the full model trained on. Expected: positive Spearman with the per-AOI effect.
+5. Class mix: +0.23 / +0.61 / +0.41 by seed, +0.55 mean of seeds (p 0.10).
+6. Band medians: +0.58 / +0.53 / +0.64, +0.64 mean (p 0.04); Holm over the two measures gives p 0.09 and 0.10.
+7. For 6 of 10 AOIs both models' nearest is the same AOI; the result rests on 4 AOIs (Telangana, Jaisalmer vs Madikeri, custom_18p66).
+8. Nagarjuna Sagar, the largest effect, has Δ ≈ 0 on both measures, so the `chilika_lagoon` hypothesis in claims Q is not supported.
+9. Reading: consistent with landscape coverage rather than distance, but exploratory (two measures, 10 AOIs). Not a finding.
+10. claims Q.1, experiments, results_discussion (one Discussion bullet, Conclusion clause) updated. No figure. Not committed.
+
+## Stage summary: why LORO gains less than val (2026-12-05 08:52; post hoc, train + val only; details in claims.md section Q)
+1. Question: LORO gains +0.41 dB on the same 6 val AOIs where the val protocol gains +0.67 to +0.72. Is that the masks (LORO and val hide different pixels) or the model?
+2. The full Stage A model (s0–s2) was scored on every LORO held-out scene with the LORO masks: 18 `loro.py eval` runs, 53 min, inference only, no training.
+3. `evaluation/loro_gap.py` (new, 6 tests) pairs it with each fold's LORO model on identical pixels; `stats.py` rules, Holm per file.
+4. **Model effect:** on the 10 AOIs neither model trained on, full − LORO = +0.34 / +0.33 / +0.27 dB, real ×3 (val AOIs only +0.29 to +0.37, real ×3).
+5. **Mask effect:** the full model's val gain under val vs LORO masks is −0.11 / −0.04 / −0.02 dB, noise ×3. So the masks do not explain the gap.
+6. It is not data quantity: LORO fits 20–24 AOIs and the full model 21. What differs is that only the full model has training AOIs in the held-out region.
+7. Robust: without Dubai +0.28 to +0.36, without Nagarjuna Sagar +0.18 to +0.24, all real. Positive in 9–10 of 10 AOIs. Distance does not predict it (Spearman −0.14 to +0.37).
+8. The PSNR advantage does not reach land cover (mIoU noise or suggestive). LORO is one seed; the full model's seed spread is 0.06 dB.
+9. A bug (seed 0's val file for all seeds) was caught and fixed before reporting; it had made two sensitivity mask rows look "real". All 9 analyses were rerun.
+10. claims Q, experiments, MODEL_CARD, stageD_results note, limitations and results_discussion updated; `make_figures.py` has a `loro_gap` source (2 tests). Committed in `8b340bea`.
+
+## Stage summary: post-Phase 5 checks (2026-12-05 07:40; details in claims.md section P.1)
+1. The user approved the three checks left out of Phase 5. `tools/phase5_aoi_meta.py --allow-test` reads test headers and DW labels only (no model); 4 new tests.
+2. **New finding: `bailadila_mining_test` (test) contains val `custom_18p6600_81p2000`**: the same centre, 14 % of the test footprint, 2 of 4 dates identical.
+3. The protocol excluded only the Dubai crop, so results without Bailadila and without both are post hoc (30 `stats.py` runs on the saved results, no new inference).
+4. Without Bailadila: 9 of 11, unchanged. Without both: 8 of 11, because T9 (−0.111) is suggestive with 5 AOIs (CI still excludes 0).
+5. Dropping the overlaps raises every reconstruction gain (T1 up to +0.92 dB). The overlaps did not inflate the headline results.
+6. Test class mix F/A/U/B/W 0.52/0.15/0.12/0.07/0.14, with 26 % of pixels ignored. It is the most forested split.
+7. Test Bare Land is 74 % `kutch_flats`, 22 % the Dubai crop (val's is 99 % Dubai). `kutch_flats` labels are the least confident (55 % ignored).
+8. Nearest train AOI: Dubai crop 3 km, the rest 26–489 km (val: 3 and 61–259). Test is not closer to training than val.
+9. Exploratory: per-AOI gain does not shrink with distance (Spearman +0.54, n = 7). Why test agrees with val and not LORO stays open (addressed later the same day on train + val, not on test: see the summary above).
+10. DATA_CARD, MODEL_CARD, claims P.1, README, paper limitations and methods updated; `paper/results_discussion.md` drafted (abstract, results, discussion, conclusion; numbers from claims.md only). Committed in `c06db346`.
+
+## Stage summary: Phase 5, the one test run (run 2026-12-02 02:24, analysed 2026-12-04; details in claims.md section P)
+1. Signed off by the user ("commit and run"); frozen state committed as `e814b46d`; 14/14 jobs ok in 2.7 h; all 56 fingerprints still match.
+2. **9 of 11 predictions pass. T4 and T5 fail; T8 passes on sign only.** Every T-row is reported with and without the AOI inside val Dubai.
+3. T1/T2: the Stage A fill beats the Gaussian fill by +0.68 to +0.78 dB PSNR and +0.017 to +0.022 composite SSIM, real ×3 (val size, not LORO's +0.19).
+4. T3: Stage A beats P2 CRCDNet by +0.38 dB (real). Dropping the overlapping AOI raises every fill-vs-Gaussian PSNR/SSIM gain.
+5. T4 fails: the no-SAR U-Net gains +0.20 dB (real), not ~0; SAR adds about 0.3 dB on val and test (unpaired, not tested).
+6. T5 fails in the fill's favour: the Stage A fill improves c01 mIoU by +0.046 to +0.049, real for 2 of 3 seeds; LORO's null does not reproduce.
+7. T6 passes (not real), but no fill now trails both fills (−0.050 / −0.059, suggestive); val's lean to no fill reverses.
+8. T7, T9, T11 hold at val size (optical-only −0.281; c09 needs its fill −0.165; SAR outage −0.356 mIoU, −0.89 dB). T8 shrinks to +0.052.
+9. T10: change F1 from the better fill is positive in 11/12 claims, none real, as on val.
+10. Not done (outside the 14 jobs): test class fractions, the named test AOIs' overlap check, test-to-train distances. Results committed as `44031253` (2026-12-05).
+
+## Stage summary: Stage E (rest) and Stage F, claims and final protocol (2026-11-27; details in experiments.md)
+1. No compute. Everything comes from saved files.
+2. **`docs/claims.md`:** every headline claim in one table, with effect, AOI CI, verdict, the no-Dubai version and the LORO result, plus what survives everything and what does not.
+3. **What survives:**
+   - the Stage A fill beats the Gaussian fill on val (PSNR and composite SSIM, real, with or without Dubai); out of region only the SSIM gain stays real;
+   - SAR is essential, and missing SAR is the worst failure;
+   - fill-tuned classifiers need the fill;
+   - ~~cloud costs land cover more in unseen regions~~ (withdrawn 1 Dec: not supported).
+4. **What does not survive:**
+   - "a better fill gives better land cover" (noise out of region and after fine-tuning);
+   - "no fill is best" (noise; suggestive without Dubai);
+   - multi-date input is real only with Dubai;
+   - change-F1 gains are real only without Dubai.
+5. **`docs/final_protocol.md`:** frozen splits, models (SHA-256 in `docs/final_protocol.sha256`) and statistics; 11 pre-registered test claims with predictions; sensitivity analyses; the Phase 5 procedure and job block (14 jobs, ~3.8 h).
+6. **Code:** `fusion/eval_fusion.py --split test` behind `--phase5-confirmed`, writing to `results/`. Before this, the file deliberately had no test option; that block was replaced by the flag.
+7. **Tests:** `tests/test_final_protocol.py` (3 new); 2 new eval_fusion guard tests; one run_all test made hermetic. **Full suite: 350 pass** (343 + 2 Stage D stats + 2 eval_fusion + 3 final protocol).
+8. **Cards and paper drafts:** val/LORO numbers filled in the model card, data card, `paper/methods.md`, `limitations.md` and `related_work.md`. Test numbers stay TODO. The pinned `requirements-lock.txt` was re-checked (unchanged), and 271 figures were regenerated.
+9. Corrections: total compute is ~75 h of job wall time (not ~5 days). The P2 training set is 78 scenes by file name vs 77 recorded loaded (not investigated).
+10. **STOP.** Phase 5 needs the user's sign-off. Open user decisions: the split leak (kept, handled by sensitivity analysis); the optional real-cloud export (needs their Earth Engine account); whether to adopt the per-pipeline temperatures and the Stage A winner as frozen (proposed).
+
+## Stage summary: Stage D, robustness (2026-11-27, D_barrier at 09:33; details in experiments.md and docs/stageD_results.md)
+1. All 34 jobs succeeded in 11.25 h:
+   - leave-one-region-out (6 regions × classifier + Stage A fusion config);
+   - 4 stress runs (Stage A / P2 CRCDNet fill × c01 / c04);
+   - 3 seed-ensemble uncertainty runs.
+2. **Out of region, the Stage A fusion gain shrinks:** PSNR +0.19 dB over the Gaussian fill (suggestive), against +0.69 (real) on val. It is negative in the two arid regions (northwest −0.79, gulf −0.18) and +0.37 to +0.47 elsewhere. Val AOIs neighbour training AOIs.
+3. The SSIM gain transfers: composite +0.013, real by region and by AOI.
+4. Land cover in unseen regions: fusion fill vs Gaussian fill −0.007 (noise); no fill vs fills depends on the weighting (noise).
+5. **The cloud costs a classifier 0.22–0.27 mIoU in an unseen region (real)**, against 0.15 on val. True-optical skill transfers (fold mean 0.598), SAR-under-cloud skill less (0.381 vs 0.441).
+6. The Stage A fill keeps +0.42 to +0.89 dB at 10–90% cloud, for both rectangles and blobs. **P2 CRCDNet's gain vanishes on blob-shaped clouds.**
+7. **Missing SAR is the failure mode** (all real):
+   - no fill collapses (0.441 → 0.116), below the Gaussian fill under the same outage;
+   - the Stage A fill drops 0.82 dB, below Gaussian;
+   - the temporal c04 loses only 0.13.
+   - SAR noise σ ≤ 3 dB is harmless.
+8. **SAR 2–5 years off-date keeps about 85% of SAR's value to the fill** (−0.06 to −0.12 dB, against −0.82 without SAR). The models use SAR mostly as a static structure prior.
+9. **Uncertainty:** fusion seed std flags the top-10% errors (AUROC 0.82–0.91, above distance-to-visible and Gauss disagreement). Ensembling adds ≤ 0.06 dB. Classifier ensembles help on clear sky only (E-AURC 0.057 vs 0.089); under cloud, seeds fail together.
+10. Without Dubai, no stress or fusion-uncertainty claim changes sign (apart from one noise row at 0.000). The classifier ensemble's cloudy mIoU turns slightly negative (−0.025 real at 60%). Next: the rest of Stage E, then Stage F, then STOP.
+
+## Stage summary: Stage C, change detection under cloud (2026-11-26, C_barrier at 22:17; details in experiments.md and docs/stageC_results.md)
+1. All 33 jobs succeeded in 4.5 h: 2 change heads × 3 seeds, then select → val → known stories for 7 classifier families and the shipped models. Scored against Dynamic World change (weak labels).
+2. **Cloud removes most of the change signal on hidden pixels:** urban-gain F1 drops from 0.09–0.19 (true optical) to 0.004–0.07, water from 0.2–0.75 to 0.015–0.18. Forest loss keeps most of its F1 (0.09–0.19 vs 0.13–0.24).
+3. **The Stage A fusion fill beats the Gaussian fill on change too:** +0.01 to +0.03 F1, positive in 54/60 claims. None is "real" on all AOIs (the gain is at the 0.02 MID); without Dubai, 10 are real (up to +0.085).
+4. **No pipeline wins every change type:** no fill is best for urban gain (real with the change heads), the fusion fill for forest loss (15/20) and water (12/20).
+5. Classifiers fine-tuned on fills (c08/c09) need the fill: without Dubai, no fill loses a real −0.09 to −0.10 urban-gain F1.
+6. **Calibrated thresholds** help a little (99/117 claims up, typically 0 to +0.03), but do not stop cloudy pipelines over-predicting change area (×1.1 to ×12, water ×4 to ×19). They are fitted on whole scenes, which are mostly clear.
+7. **Change heads** help forest loss (6/6 seeds under cloud), are mixed on urban gain, and lose clear-sky water badly (0.18 vs 0.59). They are not a general improvement.
+8. **Multi-date input is not a change lever:** stacked dates keep predicted change areas near DW's but lose water F1 (0.20 vs 0.52). The temporal c04 is the best no-fill water model (0.18 vs 0.06).
+9. **Held-out stories:** signs right 6/6 (Bengaluru urban growth 2.3× over-estimated; Chimakurthy loss 0.25–1.33× by seed). Dubai shows no change, as DW does, apart from two change-head false alarms.
+10. Caveat: each change type sits mostly in one AOI (urban 51% and water 84% Dubai, forest loss 73% Telangana), so AOI CIs rest on 3–6 AOIs. Next: Stage D (running since 22:17).
+
+## Stage summary: Stage A, fusion architecture search (2026-11-26, A_barrier at 17:41; details in experiments.md and docs/stageA_results.md)
+1. All 106 search runs and 12 val evals succeeded: rung 0 (63), rung 1 (16), loss sweep (15), rung 2 (4 configs × 3 seeds). That is about 30 CPU hours of jobs (rung 0 3.8 h, rung 1 5.8 h, loss sweep 6.0 h, rung 2 13.9 h).
+2. **Winner** (formal rule: mean selection-slice PSNR over 3 seeds): depth 5, width 64, early fusion, L1+SSIM loss, refinement head (66.8 M params). Val was not used to choose it.
+3. **It is a tie:** the 4 rung-2 configs span 0.087 dB on the selection slice, under the 0.10 dB MID. The refinement head adds nothing measurable (+0.035 dB, noise). The 2.3 M-param d3_w48 is within the tie.
+4. **Val: +0.69 ± 0.03 dB PSNR over the Gaussian fill, real for all 3 seeds** (6/6 AOIs improved). That is vs +0.24 for P2 CRCDNet and +0.38 for the P2 U-Net at the same budget. Without Dubai: +0.74 to +0.80 dB, still real.
+5. **Paired against P2 CRCDNet** (same scenes): +0.36 dB, real (one seed pair). Composite SSIM gain over the Gaussian fill is +0.018, real (CRCDNet: +0.006).
+6. **Early fusion leads at every rung,** and depth, width and the SAR branch matter less than the seed. The **mask-aware loss is the one loss factor that matters** (−0.3 dB without it, 9/9 pairs). SSIM and SAM terms are within noise.
+7. **Land cover barely moves:** the fusion fill beats the Gaussian fill by +0.06 mIoU (real for 1 seed, suggestive for 2), about the same as P2 CRCDNet despite a 2.8× bigger PSNR gain.
+8. **No fill (cloud-aware) is still the best land-cover pipeline:** 0.441 vs 0.417–0.425 for the fusion fills. Reconstruction quality is not the bottleneck.
+9. The PSNR gain grows with cloud cover (+0.61 dB at 10%, +0.84 at 60%). One AOI (Nagarjuna Sagar, +1.86 dB) carries a large share, but every val AOI gains.
+10. Next: Stages C and D use the winner as their fusion model (queued 17:46, ~52 h). Then the rest of Stage E, then Stage F and STOP.
+
+## Stage summary: Stage B, classifiers (2026-11-25, B_barrier at 14:22; details in experiments.md)
+1. All 30 jobs succeeded: 8 families × 3 seeds, story checks and the val benchmark (87 min).
+2. **Multi-date input is the biggest lever.** The stacked-date classifier c07 scores 0.640 on hidden pixels at 25% cloud, vs 0.439 for the reference with no fill ("real", +0.20). It doesn't care about the fill. Caveat: the other dates are clear here.
+3. **SAR is essential:** optical-only with no fill scores 0.185, a real loss of 0.25.
+4. **Fine-tuning on fills:** with a fill, c08/c09 score about 0.51 ("suggestive", +0.09 to +0.11), but they then need the fill: with no fill they lose 0.13 (real), and they lose 0.027 on clear sky (real).
+5. **Once the classifier is fine-tuned, the fusion fill and the Gaussian fill give the same result** (+0.004 to +0.011, noise or suggestive). Reconstruction quality is not what limits land cover.
+6. Class-balanced sampling (c06) gives the best clear-sky model (0.730, suggestive) and does well with no fill (0.472). Focal loss does not help Agriculture; multi-date context does (0.29 → 0.38).
+7. **Calibration, negative:** one temperature per classifier pooled over pipelines makes clear-sky ECE worse (0.07 → 0.15). The per-pipeline fix is coded and tested; `bench_stageB_pp` is queued in Stage E (~30 min).
+8. Known stories held out: signs are right in 6/6 seed × story checks. Urban growth is about 2× over-estimated, and the size of the forest loss varies by seed.
+9. Seed spread matters: c01's clear-sky mIoU varies by ±0.047 across seeds, so single-seed classifier comparisons (P2) were fragile.
+10. Next: Stage A round 1 (running since 14:22), then the loss sweep, round 2, Stage E rescoring, then Stages C and D.
+
+## Stage summary: Phase 1 / P2 (2026-11-25, P2_barrier at 01:55; details in experiments.md)
+1. All 26 P2 and seed-0 classifier jobs succeeded.
+2. **Reconstruction:** CRCDNet beats the Gaussian fill by +0.24 ± 0.10 dB over 4 seeds. The U-Net (one seed) reached +0.38.
+3. **SAR is the only ablation factor that matters:** without SAR the gain vanishes. Depth, the mask-aware loss and the SSIM term are within noise.
+4. **Downstream (P2 classifier):**
+   - fusion fill vs Gaussian fill: +0.049 mIoU, AOI CI excludes 0;
+   - **no fill (cloud-aware) is best:** 0.441, vs fusion fill 0.407 and Gaussian 0.358;
+   - the gap between no fill and fusion fill is noise.
+5. **Classifiers:**
+   - SAR keeps cloudy mIoU at 0.40, vs 0.15 for optical only;
+   - multi-date context lifts cloudy mIoU to 0.64 (optimistic: the other dates are clear);
+   - focal loss does not help Agriculture.
+6. Held-out known stories: both signs right. Dubai's numbers were a label-coverage artefact (corrected).
+7. **Code review: 14 findings, 2 fixed** (no test-split gate on `--eval-only`; sleep-inflated timing could drop Stage A configs). Open items are handled in Stage E:
+   - hidden-pixel SSIM bias;
+   - P1 classifier inside the `eval_*` downstream numbers;
+   - scene-only CIs in `bench_p2`;
+   - c09 fine-tunes on in-sample fusion fills.
+8. A split leak was found (train/test AOIs overlapping val Dubai); it is the user's decision.
+9. Lost time: Windows Update restart (~6 h), battery suspend (~15 h), idle at the barrier (~2.5 h).
+10. Stage A relaunched 04:33 on 25 Nov: rung 0, then Stage B, then the rest of Stage A.
+
+## Next (as of 2026-12-05 23:19)
+- The user: review the results; merge `helper/dashboard-docs` into `master` if wanted (nothing has been pushed); commit the web UI files (theirs); decide whether the web Results tab shows composite SSIM.
+- Report: a first full draft is assembled (`paper/report.md`, built by `python -I tools/build_report.py`). The user should read it; edit the drafts, not the report.
+- Never committed, reason not recorded: 11 older Stage B/C val logs in `logs/` (`change_benchmark_*_val.json`, `classifier_benchmark_stageB*_val.json`, about 28 MB). The user's call.
+- Optional, not needed for the current claims:
+  - the remaining LORO fusion seeds: seed 1 for tn_coast and seed 2 for all six (7 runs, about 70 min each, about 8 h of CPU). The unseen-AOI claims already have two LORO seeds (claims Q.2); only per-AOI readings and the all-held-out row would gain;
+  - a real test of the landscape-type explanation needs folds held out by landscape type, not region (claims Q.1 and Q.2);
+  - ~~the real-cloud export~~: done for val on 7 Dec (claims R). Train AOIs were not exported.
+
+## Plan as of 23 Nov (all done; kept for the record)
+- Stage B:
+  - 6 pipelines × 3 seeds;
+  - Agriculture fixes (focal, class-balanced sampling, multi-date, stacked-date or ConvLSTM temporal model);
+  - calibration (temperature scaling, ECE, reliability diagrams).
+- Stage C: change maps per pipeline vs DW change (P/R/F1 per change type); the Dubai under-detection; held-out known stories.
+- Stage D: leave-one-region-out CV; stress tests (cloud 10–90%, SAR noise, missing SAR, date shifts); ensemble uncertainty vs error.
+- Stage E: AOI-level paired bootstrap for every headline claim, Holm correction, effect sizes, a "real vs noise" note.
+- Stage F: `make_figures.py`, `run_all.py`, pinned requirements, model card, `docs/final_protocol.md` (then STOP), dashboard selector, README, report draft.
+  - **Delegated (23 Nov, user request) to a parallel helper session** on its own git branch, with no compute runs. It covers:
+    - the dashboard stubs and method selector;
+    - the README;
+    - `paper/` drafts with numbers left as TODO;
+    - `make_figures.py` and `evaluation/stats.py` (Stage E will use these);
+    - proposals for `.gitignore`, repo-root migration and a model-card template.
+  - It reports in `docs/helper_notes.md`.
+  - Still owned here: `run_all.py`, pinned requirements, `docs/final_protocol.md`, and filling in the numbers.
+- Stage B code **done and queued** (`program/stage_b.py`, `evaluation/classifier_benchmark.py`, 20 tests). Details in experiments.md.
+- Both trainers accept `--splits` (CV fold files; `fusion.protocol.load_fold_splits` refuses test AOIs), for Stage D.
+- Rough total: about 5 days of CPU. A GPU would cut Stage A from ~3 days to a few hours.
+
+## Decisions made autonomously (and why)
+- **25 Nov, open decisions settled after the user said "do whatever is correct":**
+  - **Change-detection "real" threshold:** a minimum F1 difference of 0.02 (`stats.CHANGE_F1_MID`), fixed now, before any Stage C result exists, so it cannot be tuned to the results. It is twice the mIoU threshold (0.01), because a change map compounds the errors of two single-date maps and change pixels are rare.
+  - **Split leak (Dubai):** `splits.json` stays frozen. Changing it now would invalidate every finished P2 run and change the test split, which only the user may do. Instead, a sensitivity analysis is pre-registered:
+    - every headline val claim is also reported without `dubai_islands_v2`;
+    - in Phase 5, test results are also reported without `custom_25p2986_55p3123`;
+    - this goes into `docs/final_protocol.md`, and LORO (Stage D) gives the clean estimate for the Gulf region.
+  - **Not done:** the real-cloud export, which would download data through the user's Google Earth Engine account. It is optional and needs the user to run it or say yes.
+  - **Review findings fixed** (tests added; 310 tests pass):
+    - #1 and #2 (High), going forward: composite SSIM next to the plain SSIM, and fusion evals take a P2 downstream classifier. The finished P2 evals are rescored by Stage E (10 jobs, ~50 min, new file names). On the selection slice, the SSIM gain over the Gaussian fill drops from +0.021 to +0.010 with the fix;
+    - #5: the runner now trusts the last status over a done file, so a job killed mid-write is retried with `--retry-failed` instead of counting as done;
+    - #9: Stage A/C deciders queue their next step before marking themselves done;
+    - `stats.main()` now routes every result type to the right analyzer.
+- **Loss presets are swept only on the top-3 architectures**, not as a 432-run full factorial, which doesn't fit this CPU. Assumption: no strong architecture × loss interaction outside the top 3.
+- **Dropped** the planned 3 extra seeds of the width-24 U-Net. Stage A's "top 3 × 3 seeds" supersedes them. All other approved runs are kept.
+- **No-fill cloud-aware classifier = the standard trained classifier fed the cloud mask.** Its recipe already trains with masked optical, so a "separate" model with the same recipe and seed would be the same model.
+- **New idea = residual-refinement head** (iterative, SAR-conditioned, full resolution), not a cloud-shadow module. The benchmark uses synthetic clouds on cloud-free scenes and has no real shadows, so a shadow module could not be evaluated fairly without inventing a shadow simulator.
+- Perceptual loss not used (user's choice: a 528 MB download, and RGB only).
+
+## Known limitations so far
+- Scores measure agreement with Dynamic World, not ground truth.
+- The P1 runs e01–e06 were inspected on val before P2 existed, a small leak.
+- Val has 6 AOIs, so AOI-level CIs are wide. Bare Land on val is effectively one AOI (Dubai).
+- Classifier comparisons are single-seed until Stage B.

@@ -1,0 +1,3167 @@
+{
+ "thresholds": "logs/change_thresholds_c04_p2_temporal.json",
+ "models": [
+  "trained:c04_p2_temporal_s0",
+  "trained:c04_p2_temporal_s1",
+  "trained:c04_p2_temporal_s2"
+ ],
+ "fills": [
+  "gaussian",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s2"
+ ],
+ "levels": [
+  "headline_25"
+ ],
+ "scenarios": [
+  "t2",
+  "both"
+ ],
+ "stories": {
+  "dubai_islands_v2": {
+   "class": "Urban",
+   "expected_sign": 1,
+   "type": "urban_gain",
+   "t1": "2016-02-01",
+   "t2": "2023-02-01",
+   "n_dates": 4,
+   "split": "val",
+   "train_footprints_inside": [
+    "custom_25p2900_55p3400",
+    "custom_25p3333_55p2681"
+   ],
+   "train_footprint_px_frac": 0.01123493195301501,
+   "dw_coverage": {
+    "2016-02-01": {
+     "labelled": 0.531612016493226,
+     "no_data": 0.4299555539689056
+    },
+    "2018-06-02": {
+     "labelled": 0.4584308136355895,
+     "no_data": 0.40301001245955126
+    },
+    "2020-10-02": {
+     "labelled": 0.45354448398576513,
+     "no_data": 0.40257829181494664
+    },
+    "2023-02-01": {
+     "labelled": 0.8590461344743145,
+     "no_data": 0.0
+    }
+   },
+   "t2_only_labelled": {
+    "px_frac": 0.34834276677805526,
+    "dw_t2": {
+     "Forest": 0.0,
+     "Agriculture": 0.0,
+     "Urban": 0.5677956091924509,
+     "Bare Land": 0.19443831043779689,
+     "Water": 0.23776608036975222
+    }
+   },
+   "rows": [
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "true",
+     "raw_key": "true|trained:c04_p2_temporal_s0",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.020053372931098504,
+        "sign_agrees": false,
+        "ratio": -19.279461279461227,
+        "gross": 0.03472392466151616,
+        "gross_ratio": 18.192660550458715
+       },
+       "soft": {
+        "net": -0.005396664142608643,
+        "sign_agrees": false,
+        "ratio": -5.1883928819938765
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.014540971779588005,
+        "gross_ratio": 7.61834862385321,
+        "bin": 52
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.020267063365565108,
+        "sign_agrees": false,
+        "ratio": -19.265993265993213,
+        "gross": 0.03511847837636808,
+        "gross_ratio": 18.192660550458715
+       },
+       "soft": {
+        "net": -0.005451902747154236,
+        "sign_agrees": false,
+        "ratio": -5.182611793279636
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.014706194878333865,
+        "gross_ratio": 7.618348623853211,
+        "bin": 52
+       }
+      }
+     },
+     "story_check_convention": {
+      "clf_delta": 0.01116433809000944,
+      "dw_delta": 0.2046225740702676
+     },
+     "t2_only_labelled_clf": {
+      "t1": {
+       "Forest": 0.011565027603029914,
+       "Agriculture": 0.0005957119013994094,
+       "Urban": 0.6455770959044806,
+       "Bare Land": 0.12233149313133906,
+       "Water": 0.21993067145975093
+      },
+      "t2": {
+       "Forest": 0.010871742200539223,
+       "Agriculture": 5.135447425856978e-05,
+       "Urban": 0.6685633585826165,
+       "Bare Land": 0.09636667094620618,
+       "Water": 0.22414687379637951
+      }
+     },
+     "timeline": [
+      {
+       "date": "2016-02-01",
+       "dw_labelled_share_of_X": 0.0,
+       "X_dw": NaN,
+       "X_clf_same_px": NaN,
+       "X_clf_all": 0.6455770959044806,
+       "aoi_dw_labelled": 0.04998237219843868,
+       "aoi_clf_same_px": 0.14884244103080668,
+       "aoi_clf_all_valid": 0.3989075915249094
+      },
+      {
+       "date": "2018-06-02",
+       "dw_labelled_share_of_X": 0.5049480035948132,
+       "X_dw": 0.06382848890425727,
+       "X_clf_same_px": 0.7292374346561439,
+       "X_clf_all": 0.713813363045037,
+       "aoi_dw_labelled": 0.02935690123770604,
+       "aoi_clf_same_px": 0.5685978530786227,
+       "aoi_clf_all_valid": 0.4818583555185056
+      },
+      {
+       "date": "2020-10-02",
+       "dw_labelled_share_of_X": 0.5779073051739633,
+       "X_dw": 0.54604427145815,
+       "X_clf_same_px": 0.7174962011143398,
+       "X_clf_all": 0.6847559816967014,
+       "aoi_dw_labelled": 0.28489320967311643,
+       "aoi_clf_same_px": 0.5266622726488082,
+       "aoi_clf_all_valid": 0.4435195729537367
+      },
+      {
+       "date": "2023-02-01",
+       "dw_labelled_share_of_X": 1.0,
+       "X_dw": 0.5677956091924509,
+       "X_clf_same_px": 0.6685633585826165,
+       "X_clf_all": 0.6685633585826165,
+       "aoi_dw_labelled": 0.2546049462687063,
+       "aoi_clf_same_px": 0.33839088478083945,
+       "aoi_clf_all_valid": 0.41007192961491884
+      }
+     ]
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "true",
+     "raw_key": "true|trained:c04_p2_temporal_s1",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": 3.5021608332352905e-05,
+        "sign_agrees": true,
+        "ratio": 0.033670033670044945,
+        "gross": 0.031106192520785326,
+        "gross_ratio": 16.297247706422016
+       },
+       "soft": {
+        "net": 0.005628742277622223,
+        "sign_agrees": true,
+        "ratio": 5.4115145200932275
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.027880702393376713,
+        "gross_ratio": 14.607339449541284,
+        "bin": 36
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": 6.7297134558858e-05,
+        "sign_agrees": true,
+        "ratio": 0.06397306397307184,
+        "gross": 0.03145963942903694,
+        "gross_ratio": 16.297247706422016
+       },
+       "soft": {
+        "net": 0.005704715847969055,
+        "sign_agrees": true,
+        "ratio": 5.422937459114814
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.028197499380157972,
+        "gross_ratio": 14.607339449541284,
+        "bin": 36
+       }
+      }
+     },
+     "story_check_convention": {
+      "clf_delta": 0.024713917134015606,
+      "dw_delta": 0.2046225740702676
+     },
+     "t2_only_labelled_clf": {
+      "t1": {
+       "Forest": 0.011339067916292207,
+       "Agriculture": 0.0003902940043651303,
+       "Urban": 0.6081602259596868,
+       "Bare Land": 0.16024650147644112,
+       "Water": 0.21986391064321478
+      },
+      "t2": {
+       "Forest": 0.011457183207086918,
+       "Agriculture": 1.540634227757093e-05,
+       "Urban": 0.6267043266144563,
+       "Bare Land": 0.13851842341764026,
+       "Water": 0.22330466041853897
+      }
+     },
+     "timeline": [
+      {
+       "date": "2016-02-01",
+       "dw_labelled_share_of_X": 0.0,
+       "X_dw": NaN,
+       "X_clf_same_px": NaN,
+       "X_clf_all": 0.6081602259596868,
+       "aoi_dw_labelled": 0.04998237219843868,
+       "aoi_clf_same_px": 0.09985729874926551,
+       "aoi_clf_all_valid": 0.3549845599128929
+      },
+      {
+       "date": "2018-06-02",
+       "dw_labelled_share_of_X": 0.5049480035948132,
+       "X_dw": 0.06382848890425727,
+       "X_clf_same_px": 0.7037304476944043,
+       "X_clf_all": 0.7007990178631301,
+       "aoi_dw_labelled": 0.02935690123770604,
+       "aoi_clf_same_px": 0.5452241753514655,
+       "aoi_clf_all_valid": 0.4784593182205251
+      },
+      {
+       "date": "2020-10-02",
+       "dw_labelled_share_of_X": 0.5779073051739633,
+       "X_dw": 0.54604427145815,
+       "X_clf_same_px": 0.6586512400806874,
+       "X_clf_all": 0.6331277379197716,
+       "aoi_dw_labelled": 0.28489320967311643,
+       "aoi_clf_same_px": 0.463572807306624,
+       "aoi_clf_all_valid": 0.3904341637010676
+      },
+      {
+       "date": "2023-02-01",
+       "dw_labelled_share_of_X": 1.0,
+       "X_dw": 0.5677956091924509,
+       "X_clf_same_px": 0.6267043266144563,
+       "X_clf_all": 0.6267043266144563,
+       "aoi_dw_labelled": 0.2546049462687063,
+       "aoi_clf_same_px": 0.30422126995199894,
+       "aoi_clf_all_valid": 0.3796984770469085
+      }
+     ]
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "true",
+     "raw_key": "true|trained:c04_p2_temporal_s2",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": 0.00993913244471839,
+        "sign_agrees": true,
+        "ratio": 9.555555555555522,
+        "gross": 0.04057253325301711,
+        "gross_ratio": 21.25688073394495
+       },
+       "soft": {
+        "net": 0.0049667879939079285,
+        "sign_agrees": true,
+        "ratio": 4.775106768365243
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.031449404282442264,
+        "gross_ratio": 16.477064220183482,
+        "bin": 40
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": 0.010062692593773251,
+        "sign_agrees": true,
+        "ratio": 9.56565656565655,
+        "gross": 0.041033542308645914,
+        "gross_ratio": 21.256880733944953
+       },
+       "soft": {
+        "net": 0.005007855594158173,
+        "sign_agrees": true,
+        "ratio": 4.760497878446713
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.03180675096518259,
+        "gross_ratio": 16.477064220183486,
+        "bin": 40
+       }
+      }
+     },
+     "story_check_convention": {
+      "clf_delta": 0.02403440019813352,
+      "dw_delta": 0.2046225740702676
+     },
+     "t2_only_labelled_clf": {
+      "t1": {
+       "Forest": 0.013121068173064578,
+       "Agriculture": 0.0028399024264989087,
+       "Urban": 0.6331133650019258,
+       "Bare Land": 0.12782128642958018,
+       "Water": 0.22310437796893054
+      },
+      "t2": {
+       "Forest": 0.012699961484144305,
+       "Agriculture": 0.0002773141609962768,
+       "Urban": 0.6484169983309795,
+       "Bare Land": 0.10757735267685196,
+       "Water": 0.23102837334702786
+      }
+     },
+     "timeline": [
+      {
+       "date": "2016-02-01",
+       "dw_labelled_share_of_X": 0.0,
+       "X_dw": NaN,
+       "X_clf_same_px": NaN,
+       "X_clf_all": 0.6331133650019258,
+       "aoi_dw_labelled": 0.04998237219843868,
+       "aoi_clf_same_px": 0.12712498950726098,
+       "aoi_clf_all_valid": 0.3834228798886172
+      },
+      {
+       "date": "2018-06-02",
+       "dw_labelled_share_of_X": 0.5049480035948132,
+       "X_dw": 0.06382848890425727,
+       "X_clf_same_px": 0.6147407603278888,
+       "X_clf_all": 0.6220784781005143,
+       "aoi_dw_labelled": 0.02935690123770604,
+       "aoi_clf_same_px": 0.45854173591693875,
+       "aoi_clf_all_valid": 0.3791324925377148
+      },
+      {
+       "date": "2020-10-02",
+       "dw_labelled_share_of_X": 0.5779073051739633,
+       "X_dw": 0.54604427145815,
+       "X_clf_same_px": 0.666240125118854,
+       "X_clf_all": 0.6364145255470703,
+       "aoi_dw_labelled": 0.28489320967311643,
+       "aoi_clf_same_px": 0.4769274830124131,
+       "aoi_clf_all_valid": 0.3982758007117438
+      },
+      {
+       "date": "2023-02-01",
+       "dw_labelled_share_of_X": 1.0,
+       "X_dw": 0.5677956091924509,
+       "X_clf_same_px": 0.6484169983309795,
+       "X_clf_all": 0.6484169983309795,
+       "aoi_dw_labelled": 0.2546049462687063,
+       "aoi_clf_same_px": 0.33423023900875315,
+       "aoi_clf_all_valid": 0.4074572800867507
+      }
+     ]
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.039725010331374475,
+        "sign_agrees": false,
+        "ratio": -38.19191919191908,
+        "gross": 0.02449761502847257,
+        "gross_ratio": 12.8348623853211
+       },
+       "soft": {
+        "net": -0.03765777498483658,
+        "sign_agrees": false,
+        "ratio": -36.20446381690313
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.01970315684777508,
+        "gross_ratio": 10.322935779816515,
+        "bin": 37
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.04016222151383134,
+        "sign_agrees": false,
+        "ratio": -38.1784511784511,
+        "gross": 0.024775971381008042,
+        "gross_ratio": 12.8348623853211
+       },
+       "soft": {
+        "net": -0.03807938098907471,
+        "sign_agrees": false,
+        "ratio": -36.198490352341544
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.019927035738320404,
+        "gross_ratio": 10.322935779816513,
+        "bin": 37
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.008359657908929813,
+        "sign_agrees": false,
+        "ratio": -8.037037037037011,
+        "gross": 0.03324251062905813,
+        "gross_ratio": 17.41651376146789
+       },
+       "soft": {
+        "net": -0.0001055300235748291,
+        "sign_agrees": false,
+        "ratio": -0.10145734636871867
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.47339449541284406
+        ],
+        [
+         "Bare Land->Urban",
+         0.3981651376146789
+        ],
+        [
+         "Forest->Urban",
+         0.12477064220183487
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.037564177097269016,
+        "gross_ratio": 19.680733944954127,
+        "bin": 37
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.008397974002054331,
+        "sign_agrees": false,
+        "ratio": -7.983164983164963,
+        "gross": 0.03361314773492013,
+        "gross_ratio": 17.412844036697248
+       },
+       "soft": {
+        "net": -0.00037594884634017944,
+        "sign_agrees": false,
+        "ratio": -0.3573792518088304
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.47339449541284406
+        ],
+        [
+         "Bare Land->Urban",
+         0.3981651376146789
+        ],
+        [
+         "Forest->Urban",
+         0.12477064220183487
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.037672227535153896,
+        "gross_ratio": 19.515596330275226,
+        "bin": 37
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.008741393439752332,
+        "sign_agrees": false,
+        "ratio": -8.40404040404038,
+        "gross": 0.02371663316266136,
+        "gross_ratio": 12.425688073394495
+       },
+       "soft": {
+        "net": -0.015831217169761658,
+        "sign_agrees": false,
+        "ratio": -15.220249455284137
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.02538716388011403,
+        "gross_ratio": 13.30091743119266,
+        "bin": 30
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.00880884071830837,
+        "sign_agrees": false,
+        "ratio": -8.373737373737361,
+        "gross": 0.023986115538554176,
+        "gross_ratio": 12.425688073394495
+       },
+       "soft": {
+        "net": -0.01599889248609543,
+        "sign_agrees": false,
+        "ratio": -15.208644160267044
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.02567208585697588,
+        "gross_ratio": 13.29908256880734,
+        "bin": 30
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": 0.0024445082615974084,
+        "sign_agrees": true,
+        "ratio": 2.3501683501683446,
+        "gross": 0.026486842381749538,
+        "gross_ratio": 13.877064220183485
+       },
+       "soft": {
+        "net": 0.008375488221645355,
+        "sign_agrees": true,
+        "ratio": 8.05225641694331
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.4917431192660551
+        ],
+        [
+         "Urban->Urban",
+         0.3577981651376147
+        ],
+        [
+         "Forest->Urban",
+         0.13761467889908258
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.034272145914028954,
+        "gross_ratio": 17.95596330275229,
+        "bin": 30
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": 0.0026529238833988694,
+        "sign_agrees": true,
+        "ratio": 2.5218855218855256,
+        "gross": 0.02678425955442213,
+        "gross_ratio": 13.875229357798165
+       },
+       "soft": {
+        "net": 0.008390933275222778,
+        "sign_agrees": true,
+        "ratio": 7.9764720255678165
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.4917431192660551
+        ],
+        [
+         "Urban->Urban",
+         0.3577981651376147
+        ],
+        [
+         "Forest->Urban",
+         0.13761467889908258
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.034466758757482376,
+        "gross_ratio": 17.855045871559632,
+        "bin": 30
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.01823224929781675,
+        "sign_agrees": false,
+        "ratio": -17.528619528619465,
+        "gross": 0.023688615875995488,
+        "gross_ratio": 12.411009174311925
+       },
+       "soft": {
+        "net": -0.022539474070072174,
+        "sign_agrees": false,
+        "ratio": -21.669617330034498
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.025954513935097956,
+        "gross_ratio": 13.598165137614679,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.018428789005773383,
+        "sign_agrees": false,
+        "ratio": -17.518518518518476,
+        "gross": 0.02395777990295045,
+        "gross_ratio": 12.411009174311927
+       },
+       "soft": {
+        "net": -0.022808969020843506,
+        "sign_agrees": false,
+        "ratio": -21.68234418738967
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.0262494244324018,
+        "gross_ratio": 13.598165137614679,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": 0.00959241852222821,
+        "sign_agrees": true,
+        "ratio": 9.222222222222186,
+        "gross": 0.03471692033984969,
+        "gross_ratio": 18.188990825688073
+       },
+       "soft": {
+        "net": 0.006782755255699158,
+        "sign_agrees": true,
+        "ratio": 6.5209911454606715
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.48807339449541287
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Forest->Urban",
+         0.12110091743119267
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04240416336879855,
+        "gross_ratio": 22.21651376146789,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": 0.009772252328835052,
+        "sign_agrees": true,
+        "ratio": 9.28956228956227,
+        "gross": 0.035111394467467145,
+        "gross_ratio": 18.188990825688073
+       },
+       "soft": {
+        "net": 0.006629981100559235,
+        "sign_agrees": true,
+        "ratio": 6.302500215895234
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.48807339449541287
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Forest->Urban",
+         0.12110091743119267
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04259908617575178,
+        "gross_ratio": 22.06788990825688,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.040421940337188045,
+        "sign_agrees": false,
+        "ratio": -38.86195286195272,
+        "gross": 0.025085978048455897,
+        "gross_ratio": 13.143119266055045
+       },
+       "soft": {
+        "net": -0.027400873601436615,
+        "sign_agrees": false,
+        "ratio": -26.343402849855156
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.02511399533512177,
+        "gross_ratio": 13.157798165137613,
+        "bin": 33
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.04086707044947403,
+        "sign_agrees": false,
+        "ratio": -38.84848484848477,
+        "gross": 0.02537101972868629,
+        "gross_ratio": 13.143119266055045
+       },
+       "soft": {
+        "net": -0.02770618349313736,
+        "sign_agrees": false,
+        "ratio": -26.33766594483991
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.025399355364290017,
+        "gross_ratio": 13.157798165137615,
+        "bin": 33
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.018873144730298594,
+        "sign_agrees": false,
+        "ratio": -18.14478114478108,
+        "gross": 0.030755976437461915,
+        "gross_ratio": 16.11376146788991
+       },
+       "soft": {
+        "net": -0.008277639746665955,
+        "sign_agrees": false,
+        "ratio": -7.958184168294596
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Urban->Urban",
+         0.4954128440366973
+        ],
+        [
+         "Water->Urban",
+         0.001834862385321101
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.03544186763232915,
+        "gross_ratio": 18.568807339449542,
+        "bin": 33
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.018871533312081606,
+        "sign_agrees": false,
+        "ratio": -17.9393939393939,
+        "gross": 0.031105443983990365,
+        "gross_ratio": 16.11376146788991
+       },
+       "soft": {
+        "net": -0.008289337158203125,
+        "sign_agrees": false,
+        "ratio": -7.879894140994892
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Urban->Urban",
+         0.4954128440366973
+        ],
+        [
+         "Water->Urban",
+         0.001834862385321101
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.03584457903871356,
+        "gross_ratio": 18.568807339449542,
+        "bin": 33
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.010681590541364028,
+        "sign_agrees": false,
+        "ratio": -10.26936026936024,
+        "gross": 0.024255965930979416,
+        "gross_ratio": 12.708256880733945
+       },
+       "soft": {
+        "net": -0.011329717934131622,
+        "sign_agrees": false,
+        "ratio": -10.892474745710652
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.06696481729226933,
+        "gross_ratio": 35.08440366972477,
+        "bin": 11
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.010771083483866406,
+        "sign_agrees": false,
+        "ratio": -10.239057239057225,
+        "gross": 0.024531576523925902,
+        "gross_ratio": 12.708256880733945
+       },
+       "soft": {
+        "net": -0.011446334421634674,
+        "sign_agrees": false,
+        "ratio": -10.880954872929664
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.0676867495484008,
+        "gross_ratio": 35.064220183486235,
+        "bin": 11
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.0034566327424020715,
+        "sign_agrees": false,
+        "ratio": -3.323232323232321,
+        "gross": 0.02708571188423257,
+        "gross_ratio": 14.190825688073394
+       },
+       "soft": {
+        "net": 0.0028771981596946716,
+        "sign_agrees": true,
+        "ratio": 2.7661596233094086
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5174311926605505
+        ],
+        [
+         "Urban->Urban",
+         0.3669724770642202
+        ],
+        [
+         "Forest->Urban",
+         0.11192660550458716
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.08804082118667218,
+        "gross_ratio": 46.126605504587154,
+        "bin": 11
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.003286933730032235,
+        "sign_agrees": false,
+        "ratio": -3.1245791245791206,
+        "gross": 0.027393475719902242,
+        "gross_ratio": 14.190825688073394
+       },
+       "soft": {
+        "net": 0.0029781535267829895,
+        "sign_agrees": true,
+        "ratio": 2.8310507919752173
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5174311926605505
+        ],
+        [
+         "Urban->Urban",
+         0.3669724770642202
+        ],
+        [
+         "Forest->Urban",
+         0.11192660550458716
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.08876846243757305,
+        "gross_ratio": 45.98532110091743,
+        "bin": 11
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.012775882719638018,
+        "sign_agrees": false,
+        "ratio": -12.282828282828241,
+        "gross": 0.030430275479971142,
+        "gross_ratio": 15.943119266055046
+       },
+       "soft": {
+        "net": -0.012341007590293884,
+        "sign_agrees": false,
+        "ratio": -11.864736112179537
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04102781416133754,
+        "gross_ratio": 21.495412844036696,
+        "bin": 23
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.012910423971947721,
+        "sign_agrees": false,
+        "ratio": -12.272727272727245,
+        "gross": 0.030776042220097048,
+        "gross_ratio": 15.943119266055044
+       },
+       "soft": {
+        "net": -0.012496821582317352,
+        "sign_agrees": false,
+        "ratio": -11.879554334463469
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04148337052385506,
+        "gross_ratio": 21.48990825688073,
+        "bin": 23
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": 0.002255391576602761,
+        "sign_agrees": true,
+        "ratio": 2.168350168350158,
+        "gross": 0.03659057638562993,
+        "gross_ratio": 19.17064220183486
+       },
+       "soft": {
+        "net": 0.0018420740962028503,
+        "sign_agrees": true,
+        "ratio": 1.7709836810827193
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.618348623853211
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Agriculture->Urban",
+         0.005504587155963303
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.05370913853847824,
+        "gross_ratio": 28.1394495412844,
+        "bin": 23
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": 0.002337689937307416,
+        "sign_agrees": true,
+        "ratio": 2.2222222222222268,
+        "gross": 0.03699217228066447,
+        "gross_ratio": 19.163302752293575
+       },
+       "soft": {
+        "net": 0.0012869536876678467,
+        "sign_agrees": true,
+        "ratio": 1.2233859752163714
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.618348623853211
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Agriculture->Urban",
+         0.005504587155963303
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.05304076789572486,
+        "gross_ratio": 27.477064220183482,
+        "bin": 23
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.04511483585372174,
+        "sign_agrees": false,
+        "ratio": -43.373737373737214,
+        "gross": 0.02334890627517178,
+        "gross_ratio": 12.233027522935778
+       },
+       "soft": {
+        "net": -0.03703537583351135,
+        "sign_agrees": false,
+        "ratio": -35.606084662454975
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.026872080073405292,
+        "gross_ratio": 14.078899082568807,
+        "bin": 28
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.04561328941309814,
+        "sign_agrees": false,
+        "ratio": -43.36026936026926,
+        "gross": 0.02361421032125527,
+        "gross_ratio": 12.23302752293578
+       },
+       "soft": {
+        "net": -0.037450335919857025,
+        "sign_agrees": false,
+        "ratio": -35.60051629714886
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.02717741649842383,
+        "gross_ratio": 14.078899082568807,
+        "bin": 28
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.012632294125475424,
+        "sign_agrees": false,
+        "ratio": -12.144781144781108,
+        "gross": 0.03360323319488124,
+        "gross_ratio": 17.605504587155963
+       },
+       "soft": {
+        "net": -0.004729069769382477,
+        "sign_agrees": false,
+        "ratio": -4.546562706430737
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5082568807339449
+        ],
+        [
+         "Urban->Urban",
+         0.48623853211009177
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04627405108952223,
+        "gross_ratio": 24.244036697247704,
+        "bin": 28
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.012563312435802082,
+        "sign_agrees": false,
+        "ratio": -11.942760942760922,
+        "gross": 0.033985052952219034,
+        "gross_ratio": 17.605504587155963
+       },
+       "soft": {
+        "net": -0.004667937755584717,
+        "sign_agrees": false,
+        "ratio": -4.437369920990673
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5082568807339449
+        ],
+        [
+         "Urban->Urban",
+         0.48623853211009177
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04679984415400418,
+        "gross_ratio": 24.244036697247704,
+        "bin": 28
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.021923526816045494,
+        "sign_agrees": false,
+        "ratio": -21.077441077440998,
+        "gross": 0.023376923561837654,
+        "gross_ratio": 12.247706422018348
+       },
+       "soft": {
+        "net": -0.022710338234901428,
+        "sign_agrees": false,
+        "ratio": -21.833887403761825
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.05980289838830558,
+        "gross_ratio": 31.332110091743118,
+        "bin": 11
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.022140757269861505,
+        "sign_agrees": false,
+        "ratio": -21.047138047137995,
+        "gross": 0.023642545956858996,
+        "gross_ratio": 12.247706422018348
+       },
+       "soft": {
+        "net": -0.02295593172311783,
+        "sign_agrees": false,
+        "ratio": -21.822047822854685
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.060443452697198315,
+        "gross_ratio": 31.311926605504585,
+        "bin": 11
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.009792041689722558,
+        "sign_agrees": false,
+        "ratio": -9.414141414141382,
+        "gross": 0.02710322268839874,
+        "gross_ratio": 14.2
+       },
+       "soft": {
+        "net": 0.0006498098373413086,
+        "sign_agrees": true,
+        "ratio": 0.6247319910261344
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.4954128440366973
+        ],
+        [
+         "Urban->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Forest->Urban",
+         0.12293577981651377
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.09128031995741373,
+        "gross_ratio": 47.82385321100917,
+        "bin": 11
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.009694329330924803,
+        "sign_agrees": false,
+        "ratio": -9.215488215488193,
+        "gross": 0.02741118549215457,
+        "gross_ratio": 14.2
+       },
+       "soft": {
+        "net": 0.0007560253143310547,
+        "sign_agrees": true,
+        "ratio": 0.718682245774701
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.4954128440366973
+        ],
+        [
+         "Urban->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Forest->Urban",
+         0.12293577981651377
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.09224666170793043,
+        "gross_ratio": 47.787155963302745,
+        "bin": 11
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.02244885094103062,
+        "sign_agrees": false,
+        "ratio": -21.582491582491514,
+        "gross": 0.025947509613431487,
+        "gross_ratio": 13.594495412844037
+       },
+       "soft": {
+        "net": -0.022012338042259216,
+        "sign_agrees": false,
+        "ratio": -21.162824848183806
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.02847606973502651,
+        "gross_ratio": 14.91926605504587,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.022693302164134163,
+        "sign_agrees": false,
+        "ratio": -21.572390572390518,
+        "gross": 0.026242340523500867,
+        "gross_ratio": 13.594495412844037
+       },
+       "soft": {
+        "net": -0.02227235585451126,
+        "sign_agrees": false,
+        "ratio": -21.172236459273233
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.028799631636737152,
+        "gross_ratio": 14.91926605504587,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": 0.004675384712367531,
+        "sign_agrees": true,
+        "ratio": 4.494949494949479,
+        "gross": 0.03728400423061028,
+        "gross_ratio": 19.533944954128437
+       },
+       "soft": {
+        "net": 0.004407808184623718,
+        "sign_agrees": true,
+        "ratio": 4.237699439128225
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6110091743119266
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Agriculture->Urban",
+         0.012844036697247707
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.046028899831195846,
+        "gross_ratio": 24.115596330275228,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": 0.004625792512308283,
+        "sign_agrees": true,
+        "ratio": 4.397306397306378,
+        "gross": 0.0375270074026848,
+        "gross_ratio": 19.440366972477065
+       },
+       "soft": {
+        "net": 0.0038689225912094116,
+        "sign_agrees": true,
+        "ratio": 3.6778212632193625
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6110091743119266
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Agriculture->Urban",
+         0.012844036697247707
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.045708922183260725,
+        "gross_ratio": 23.678899082568808,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.045370493594547825,
+        "sign_agrees": false,
+        "ratio": -43.61952861952846,
+        "gross": 0.023306880345172972,
+        "gross_ratio": 12.211009174311926
+       },
+       "soft": {
+        "net": -0.03792150318622589,
+        "sign_agrees": false,
+        "ratio": -36.45801406326105
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.025737379963437442,
+        "gross_ratio": 13.48440366972477,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.045871852087982154,
+        "sign_agrees": false,
+        "ratio": -43.60606060606051,
+        "gross": 0.02357170686784968,
+        "gross_ratio": 12.211009174311926
+       },
+       "soft": {
+        "net": -0.038346439599990845,
+        "sign_agrees": false,
+        "ratio": -36.452357886415456
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.026029823256472923,
+        "gross_ratio": 13.48440366972477,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.01066758189803109,
+        "sign_agrees": false,
+        "ratio": -10.255892255892224,
+        "gross": 0.034569829584853856,
+        "gross_ratio": 18.111926605504586
+       },
+       "soft": {
+        "net": -0.0029572993516921997,
+        "sign_agrees": false,
+        "ratio": -2.8431695026379944
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5045871559633027
+        ],
+        [
+         "Urban->Urban",
+         0.4917431192660551
+        ],
+        [
+         "Water->Urban",
+         0.001834862385321101
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04709005456366578,
+        "gross_ratio": 24.67155963302752,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.010572734034640305,
+        "sign_agrees": false,
+        "ratio": -10.050505050505018,
+        "gross": 0.03496263238054759,
+        "gross_ratio": 18.111926605504586
+       },
+       "soft": {
+        "net": -0.0028407424688339233,
+        "sign_agrees": false,
+        "ratio": -2.7004270074945445
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5045871559633027
+        ],
+        [
+         "Urban->Urban",
+         0.4917431192660551
+        ],
+        [
+         "Water->Urban",
+         0.001834862385321101
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.047625119540962706,
+        "gross_ratio": 24.671559633027524,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.020970939069405822,
+        "sign_agrees": false,
+        "ratio": -20.16161616161609,
+        "gross": 0.023481988386834678,
+        "gross_ratio": 12.302752293577981
+       },
+       "soft": {
+        "net": -0.022184230387210846,
+        "sign_agrees": false,
+        "ratio": -21.32808342189693
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.05643031750590114,
+        "gross_ratio": 29.565137614678896,
+        "bin": 12
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.021177345659334823,
+        "sign_agrees": false,
+        "ratio": -20.13131313131309,
+        "gross": 0.023748804590372968,
+        "gross_ratio": 12.302752293577981
+       },
+       "soft": {
+        "net": -0.02242424339056015,
+        "sign_agrees": false,
+        "ratio": -21.316621671571827
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.05703609251585025,
+        "gross_ratio": 29.54678899082569,
+        "bin": 12
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.006188318192324668,
+        "sign_agrees": false,
+        "ratio": -5.949494949494933,
+        "gross": 0.02879826853168405,
+        "gross_ratio": 15.088073394495412
+       },
+       "soft": {
+        "net": 0.003207661211490631,
+        "sign_agrees": true,
+        "ratio": 3.0838692491805006
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5155963302752293
+        ],
+        [
+         "Urban->Urban",
+         0.3761467889908257
+        ],
+        [
+         "Forest->Urban",
+         0.10275229357798166
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.08785520666251077,
+        "gross_ratio": 46.02935779816514,
+        "bin": 12
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.0060532001558459975,
+        "sign_agrees": false,
+        "ratio": -5.754208754208743,
+        "gross": 0.029125491446180003,
+        "gross_ratio": 15.088073394495412
+       },
+       "soft": {
+        "net": 0.0033606216311454773,
+        "sign_agrees": true,
+        "ratio": 3.1946272899707084
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5155963302752293
+        ],
+        [
+         "Urban->Urban",
+         0.3761467889908257
+        ],
+        [
+         "Forest->Urban",
+         0.10275229357798166
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.08882159175433003,
+        "gross_ratio": 46.012844036697246,
+        "bin": 12
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.021545293446056213,
+        "sign_agrees": false,
+        "ratio": -20.713804713804638,
+        "gross": 0.02604557011676204,
+        "gross_ratio": 13.645871559633026
+       },
+       "soft": {
+        "net": -0.022397316992282867,
+        "sign_agrees": false,
+        "ratio": -21.53294646243247
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.028255433602532763,
+        "gross_ratio": 14.803669724770641,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.021779477915914003,
+        "sign_agrees": false,
+        "ratio": -20.70370370370366,
+        "gross": 0.02634151524811391,
+        "gross_ratio": 13.645871559633028
+       },
+       "soft": {
+        "net": -0.022666223347187042,
+        "sign_agrees": false,
+        "ratio": -21.54664928488654
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.028576488506357807,
+        "gross_ratio": 14.803669724770641,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": 0.005134167781521204,
+        "sign_agrees": true,
+        "ratio": 4.9360269360269236,
+        "gross": 0.03771126785226485,
+        "gross_ratio": 19.757798165137615
+       },
+       "soft": {
+        "net": 0.005408093333244324,
+        "sign_agrees": true,
+        "ratio": 5.199380990531691
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6110091743119266
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Agriculture->Urban",
+         0.012844036697247707
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04597986957953057,
+        "gross_ratio": 24.089908256880733,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": 0.005273970176743539,
+        "sign_agrees": true,
+        "ratio": 5.013468013468014,
+        "gross": 0.03812559770481352,
+        "gross_ratio": 19.75045871559633
+       },
+       "soft": {
+        "net": 0.005002900958061218,
+        "sign_agrees": true,
+        "ratio": 4.7557879713448505
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6110091743119266
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Agriculture->Urban",
+         0.012844036697247707
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04586831013353168,
+        "gross_ratio": 23.761467889908257,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.053320398685989256,
+        "sign_agrees": false,
+        "ratio": -51.262626262626085,
+        "gross": 0.02334890627517178,
+        "gross_ratio": 12.233027522935778
+       },
+       "soft": {
+        "net": -0.045261189341545105,
+        "sign_agrees": false,
+        "ratio": -43.51444270103051
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.027754624603380285,
+        "gross_ratio": 14.541284403669724,
+        "bin": 27
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.05391208869053944,
+        "sign_agrees": false,
+        "ratio": -51.249158249158135,
+        "gross": 0.02361421032125527,
+        "gross_ratio": 12.23302752293578
+       },
+       "soft": {
+        "net": -0.04576946049928665,
+        "sign_agrees": false,
+        "ratio": -43.50872654129149
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6036697247706422
+        ],
+        [
+         "Bare Land->Urban",
+         0.3908256880733945
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.028069989019941205,
+        "gross_ratio": 14.541284403669724,
+        "bin": 27
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|trained:c04_p2_temporal_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.011595654518838122,
+        "sign_agrees": false,
+        "ratio": -11.148148148148108,
+        "gross": 0.03962344766721067,
+        "gross_ratio": 20.759633027522934
+       },
+       "soft": {
+        "net": -0.0038191303610801697,
+        "sign_agrees": false,
+        "ratio": -3.6717402189969888
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5064220183486239
+        ],
+        [
+         "Urban->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Water->Urban",
+         0.001834862385321101
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.057491472238371075,
+        "gross_ratio": 30.121100917431193,
+        "bin": 27
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.011507810009563274,
+        "sign_agrees": false,
+        "ratio": -10.939393939393911,
+        "gross": 0.04007367265256969,
+        "gross_ratio": 20.759633027522938
+       },
+       "soft": {
+        "net": -0.003692619502544403,
+        "sign_agrees": false,
+        "ratio": -3.5102264786308384
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5064220183486239
+        ],
+        [
+         "Urban->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Water->Urban",
+         0.001834862385321101
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.05814472425884603,
+        "gross_ratio": 30.121100917431193,
+        "bin": 27
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.03750814252393728,
+        "sign_agrees": false,
+        "ratio": -36.06060606060594,
+        "gross": 0.023573044568498763,
+        "gross_ratio": 12.350458715596329
+       },
+       "soft": {
+        "net": -0.03591974079608917,
+        "sign_agrees": false,
+        "ratio": -34.533504873514055
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.06331906786487262,
+        "gross_ratio": 33.174311926605505,
+        "bin": 10
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.03790245457443417,
+        "sign_agrees": false,
+        "ratio": -36.030303030302946,
+        "gross": 0.023840895406085076,
+        "gross_ratio": 12.350458715596329
+       },
+       "soft": {
+        "net": -0.036315664649009705,
+        "sign_agrees": false,
+        "ratio": -34.52189091028581
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.5009174311926605
+        ],
+        [
+         "Bare Land->Urban",
+         0.48990825688073397
+        ],
+        [
+         "Forest->Urban",
+         0.009174311926605505
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.06399957496546595,
+        "gross_ratio": 33.154128440366975,
+        "bin": 10
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|trained:c04_p2_temporal_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.013658427249613012,
+        "sign_agrees": false,
+        "ratio": -13.131313131313085,
+        "gross": 0.03172257282743453,
+        "gross_ratio": 16.62018348623853
+       },
+       "soft": {
+        "net": -0.0017386823892593384,
+        "sign_agrees": false,
+        "ratio": -1.6715821281627314
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5027522935779817
+        ],
+        [
+         "Urban->Urban",
+         0.3761467889908257
+        ],
+        [
+         "Forest->Urban",
+         0.11376146788990826
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.10685442918280579,
+        "gross_ratio": 55.9834862385321,
+        "bin": 10
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.013601105089788554,
+        "sign_agrees": false,
+        "ratio": -12.929292929292908,
+        "gross": 0.03208302341231892,
+        "gross_ratio": 16.62018348623853
+       },
+       "soft": {
+        "net": -0.001625753939151764,
+        "sign_agrees": false,
+        "ratio": -1.54545154761184
+       },
+       "dw_change_goes_to": [
+        [
+         "Bare Land->Urban",
+         0.5027522935779817
+        ],
+        [
+         "Urban->Urban",
+         0.3761467889908257
+        ],
+        [
+         "Forest->Urban",
+         0.11376146788990826
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.10802252683030496,
+        "gross_ratio": 55.95963302752293,
+        "bin": 10
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": -0.03241600067241489,
+        "sign_agrees": false,
+        "ratio": -31.164983164983063,
+        "gross": 0.025929998809265317,
+        "gross_ratio": 13.585321100917431
+       },
+       "soft": {
+        "net": -0.030732177197933197,
+        "sign_agrees": false,
+        "ratio": -29.546142803849893
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.028272944406698933,
+        "gross_ratio": 14.812844036697246,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": -0.03277370453015975,
+        "sign_agrees": false,
+        "ratio": -31.154882154882092,
+        "gross": 0.026224630751248538,
+        "gross_ratio": 13.58532110091743
+       },
+       "soft": {
+        "net": -0.031096868216991425,
+        "sign_agrees": false,
+        "ratio": -29.560871392939962
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6201834862385321
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Water->Urban",
+         0.003669724770642202
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.028594198278610136,
+        "gross_ratio": 14.812844036697246,
+        "bin": 29
+       }
+      }
+     }
+    },
+    {
+     "model": "trained:c04_p2_temporal_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|trained:c04_p2_temporal_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "net": 0.0018281279549482027,
+        "sign_agrees": true,
+        "ratio": 1.7575757575757511,
+        "gross": 0.03973201465304092,
+        "gross_ratio": 20.81651376146789
+       },
+       "soft": {
+        "net": 0.0019192248582839966,
+        "sign_agrees": true,
+        "ratio": 1.8451569952346596
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6110091743119266
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Agriculture->Urban",
+         0.012844036697247707
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04857847291779028,
+        "gross_ratio": 25.45137614678899,
+        "bin": 29
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "net": 0.0018241065419898755,
+        "sign_agrees": true,
+        "ratio": 1.7340067340067353,
+        "gross": 0.04005596288031736,
+        "gross_ratio": 20.75045871559633
+       },
+       "soft": {
+        "net": 0.001489482820034027,
+        "sign_agrees": true,
+        "ratio": 1.4159113958929492
+       },
+       "dw_change_goes_to": [
+        [
+         "Urban->Urban",
+         0.6110091743119266
+        ],
+        [
+         "Bare Land->Urban",
+         0.3743119266055046
+        ],
+        [
+         "Agriculture->Urban",
+         0.012844036697247707
+        ]
+       ],
+       "calibrated": {
+        "gross": 0.04840789147451564,
+        "gross_ratio": 25.077064220183484,
+        "bin": 29
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "skipped": [
+  {
+   "aoi": "bengaluru_sarjapur",
+   "model": "trained:c04_p2_temporal_s0",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "bengaluru_sarjapur",
+   "model": "trained:c04_p2_temporal_s1",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "bengaluru_sarjapur",
+   "model": "trained:c04_p2_temporal_s2",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "chimakurthy_quarry",
+   "model": "trained:c04_p2_temporal_s0",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "chimakurthy_quarry",
+   "model": "trained:c04_p2_temporal_s1",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "chimakurthy_quarry",
+   "model": "trained:c04_p2_temporal_s2",
+   "reason": "train AOI seen by this checkpoint"
+  }
+ ],
+ "clf": [
+  "semantics/weights/exp/c04_p2_temporal_s0.pt",
+  "semantics/weights/exp/c04_p2_temporal_s1.pt",
+  "semantics/weights/exp/c04_p2_temporal_s2.pt"
+ ],
+ "head": [],
+ "fusion": [
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt",
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s1.pt",
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s2.pt"
+ ]
+}

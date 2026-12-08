@@ -1,0 +1,418 @@
+{
+ "_note": "Test-split descriptive facts, computed once on user request after Phase 5 (2026-12-05). Same rules as evaluation/folds/aoi_meta.json: bbox from the first S2 header, DW merged classes Forest/Agriculture/Urban/Bare Land/Water over all dates, min_prob 0.5. Overlap = share of the test footprint inside the other AOI's bbox; distances are centre-to-centre haversine.",
+ "aois": {
+  "bailadila_mining_test": {
+   "split": "test",
+   "lat": 18.66,
+   "lon": 81.2,
+   "bbox": [
+    81.1749,
+    18.6349,
+    81.2251,
+    18.6851
+   ],
+   "shape_px": [
+    554,
+    529
+   ],
+   "dates": [
+    "2018-02-01",
+    "2019-10-15",
+    "2021-05-15",
+    "2023-02-01"
+   ],
+   "n_dates": 4,
+   "no_label_dates": [],
+   "class_counts": [
+    1010994,
+    29958,
+    3996,
+    4345,
+    0
+   ],
+   "class_mix": [
+    0.9635,
+    0.0286,
+    0.0038,
+    0.0041,
+    0.0
+   ],
+   "n_labelled_px": 1049293,
+   "n_px": 1172264,
+   "ignored_frac": 0.1049,
+   "relations": {
+    "overlaps": [
+     {
+      "aoi": "custom_18p6600_81p2000",
+      "split": "val",
+      "share_of_test_footprint": 0.137,
+      "centre_km": 0.0
+     }
+    ],
+    "near": [
+     {
+      "aoi": "custom_18p6600_81p2000",
+      "split": "val",
+      "centre_km": 0.0
+     }
+    ],
+    "nearest_train": {
+     "aoi": "godavari_delta",
+     "centre_km": 240.77
+    },
+    "nearest_val": {
+     "aoi": "custom_18p6600_81p2000",
+     "centre_km": 0.0
+    }
+   }
+  },
+  "custom_12p9532_80p1416": {
+   "split": "test",
+   "lat": 12.9532,
+   "lon": 80.1416,
+   "bbox": [
+    80.1323,
+    12.9441,
+    80.1509,
+    12.9623
+   ],
+   "shape_px": [
+    201,
+    201
+   ],
+   "dates": [
+    "2021-08-20",
+    "2022-08-30",
+    "2025-08-20",
+    "2025-08-30"
+   ],
+   "n_dates": 4,
+   "no_label_dates": [],
+   "class_counts": [
+    160,
+    371,
+    155078,
+    0,
+    880
+   ],
+   "class_mix": [
+    0.001,
+    0.0024,
+    0.991,
+    0.0,
+    0.0056
+   ],
+   "n_labelled_px": 156489,
+   "n_px": 161604,
+   "ignored_frac": 0.0317,
+   "name_centre_km": 0.0,
+   "relations": {
+    "overlaps": [],
+    "near": [],
+    "nearest_train": {
+     "aoi": "chennai_oragadam",
+     "centre_km": 25.51
+    },
+    "nearest_val": {
+     "aoi": "mandya_city",
+     "centre_km": 354.86
+    }
+   }
+  },
+  "custom_25p2986_55p3123": {
+   "split": "test",
+   "lat": 25.2985,
+   "lon": 55.3123,
+   "bbox": [
+    55.3021,
+    25.2893,
+    55.3225,
+    25.3078
+   ],
+   "shape_px": [
+    203,
+    203
+   ],
+   "dates": [
+    "2017-02-01",
+    "2022-02-01"
+   ],
+   "n_dates": 2,
+   "no_label_dates": [],
+   "class_counts": [
+    0,
+    0,
+    901,
+    48373,
+    19426
+   ],
+   "class_mix": [
+    0.0,
+    0.0,
+    0.0131,
+    0.7041,
+    0.2828
+   ],
+   "n_labelled_px": 68700,
+   "n_px": 82418,
+   "ignored_frac": 0.1664,
+   "name_centre_km": 0.01,
+   "relations": {
+    "overlaps": [
+     {
+      "aoi": "dubai_islands_v2",
+      "split": "val",
+      "share_of_test_footprint": 1.0,
+      "centre_km": 0.0
+     }
+    ],
+    "near": [
+     {
+      "aoi": "dubai_islands_v2",
+      "split": "val",
+      "centre_km": 0.0
+     },
+     {
+      "aoi": "custom_25p2900_55p3400",
+      "split": "train",
+      "centre_km": 2.94
+     },
+     {
+      "aoi": "custom_25p3333_55p2681",
+      "split": "train",
+      "centre_km": 5.89
+     }
+    ],
+    "nearest_train": {
+     "aoi": "custom_25p2900_55p3400",
+     "centre_km": 2.94
+    },
+    "nearest_val": {
+     "aoi": "dubai_islands_v2",
+     "centre_km": 0.0
+    }
+   }
+  },
+  "hyderabad_outskirts": {
+   "split": "test",
+   "lat": 17.3,
+   "lon": 78.4,
+   "bbox": [
+    78.3794,
+    17.2794,
+    78.4206,
+    17.3206
+   ],
+   "shape_px": [
+    450,
+    432
+   ],
+   "dates": [
+    "2018-02-01",
+    "2020-02-01",
+    "2022-02-01",
+    "2024-02-01"
+   ],
+   "n_dates": 4,
+   "no_label_dates": [],
+   "class_counts": [
+    282095,
+    14847,
+    200347,
+    1828,
+    11825
+   ],
+   "class_mix": [
+    0.5521,
+    0.0291,
+    0.3921,
+    0.0036,
+    0.0231
+   ],
+   "n_labelled_px": 510942,
+   "n_px": 777600,
+   "ignored_frac": 0.3429,
+   "relations": {
+    "overlaps": [],
+    "near": [],
+    "nearest_train": {
+     "aoi": "guntur_city",
+     "centre_km": 244.91
+    },
+    "nearest_val": {
+     "aoi": "telangana_rural",
+     "centre_km": 103.53
+    }
+   }
+  },
+  "krs_reservoir": {
+   "split": "test",
+   "lat": 12.43,
+   "lon": 76.57,
+   "bbox": [
+    76.5497,
+    12.4098,
+    76.5903,
+    12.4503
+   ],
+   "shape_px": [
+    446,
+    439
+   ],
+   "dates": [
+    "2018-02-01",
+    "2020-02-01",
+    "2022-02-01",
+    "2024-02-01"
+   ],
+   "n_dates": 4,
+   "no_label_dates": [],
+   "class_counts": [
+    113533,
+    46451,
+    26867,
+    1794,
+    418698
+   ],
+   "class_mix": [
+    0.1869,
+    0.0765,
+    0.0442,
+    0.003,
+    0.6894
+   ],
+   "n_labelled_px": 607343,
+   "n_px": 783176,
+   "ignored_frac": 0.2245,
+   "relations": {
+    "overlaps": [],
+    "near": [],
+    "nearest_train": {
+     "aoi": "nagarhole_forest",
+     "centre_km": 62.2
+    },
+    "nearest_val": {
+     "aoi": "mandya_city",
+     "centre_km": 37.2
+    }
+   }
+  },
+  "kutch_flats": {
+   "split": "test",
+   "lat": 23.7,
+   "lon": 69.8,
+   "bbox": [
+    69.7797,
+    23.6797,
+    69.8203,
+    23.7202
+   ],
+   "shape_px": [
+    446,
+    411
+   ],
+   "dates": [
+    "2018-02-01",
+    "2020-02-01",
+    "2022-02-01",
+    "2024-02-01"
+   ],
+   "n_dates": 4,
+   "no_label_dates": [],
+   "class_counts": [
+    101237,
+    54680,
+    6852,
+    164384,
+    7
+   ],
+   "class_mix": [
+    0.3094,
+    0.1671,
+    0.0209,
+    0.5025,
+    0.0
+   ],
+   "n_labelled_px": 327160,
+   "n_px": 733224,
+   "ignored_frac": 0.5538,
+   "relations": {
+    "overlaps": [],
+    "near": [],
+    "nearest_train": {
+     "aoi": "thar_dunes",
+     "centre_km": 352.86
+    },
+    "nearest_val": {
+     "aoi": "telangana_rural",
+     "centre_km": 1131.4
+    }
+   }
+  },
+  "parbhani_rural": {
+   "split": "test",
+   "lat": 19.5,
+   "lon": 76.5,
+   "bbox": [
+    76.4796,
+    19.4796,
+    76.5205,
+    19.5204
+   ],
+   "shape_px": [
+    448,
+    425
+   ],
+   "dates": [
+    "2018-02-01",
+    "2020-02-01",
+    "2022-02-01",
+    "2024-02-01"
+   ],
+   "n_dates": 4,
+   "no_label_dates": [],
+   "class_counts": [
+    211874,
+    361960,
+    4858,
+    0,
+    1601
+   ],
+   "class_mix": [
+    0.3651,
+    0.6238,
+    0.0084,
+    0.0,
+    0.0028
+   ],
+   "n_labelled_px": 580293,
+   "n_px": 761600,
+   "ignored_frac": 0.2381,
+   "relations": {
+    "overlaps": [],
+    "near": [],
+    "nearest_train": {
+     "aoi": "sandur_mining",
+     "centre_km": 489.42
+    },
+    "nearest_val": {
+     "aoi": "telangana_rural",
+     "centre_km": 296.73
+    }
+   }
+  }
+ },
+ "pooled": {
+  "n_aois": 7,
+  "n_scenes": 26,
+  "n_labelled_px": 3300220,
+  "class_mix": [
+   0.5211,
+   0.154,
+   0.1209,
+   0.0669,
+   0.1371
+  ],
+  "ignored_frac": 0.262
+ }
+}

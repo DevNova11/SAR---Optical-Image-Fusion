@@ -1,0 +1,88 @@
+{
+ "name": "loro_fus_s1_northwest",
+ "config": {
+  "arch": "flex",
+  "depth": 5,
+  "base": 64,
+  "fusion": "early",
+  "sar_branch": "separate",
+  "head": "refine",
+  "loss": "l1_ssim",
+  "use_sar": true,
+  "use_optical": true,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "iters": 1500,
+  "batch": 8,
+  "patch": 128,
+  "lr": 0.002,
+  "seed": 1,
+  "split": "v2",
+  "protocol": "P2",
+  "select_aois": [
+   "godavari_delta",
+   "kolar_town",
+   "mandya_city",
+   "custom_25p1181_55p1333"
+  ]
+ },
+ "params": 66752680,
+ "sec_per_it": 2.6081883907318115,
+ "sec_per_it_mean": 2.631037769317627,
+ "eval_sec": 15.990925550460815,
+ "iters_done": 1500,
+ "seconds": 4044,
+ "select": {
+  "iter": 1250,
+  "psnr": 21.418033694789038,
+  "ssim": 0.4294367119198009,
+  "rmse": 0.04534659514818449,
+  "sam_deg": 7.9526891525655605
+ },
+ "history": [
+  {
+   "iter": 250,
+   "psnr": 21.106919298092063,
+   "ssim": 0.40780492004459207,
+   "rmse": 0.047059960453509346,
+   "sam_deg": 8.4680542569001
+  },
+  {
+   "iter": 500,
+   "psnr": 21.26704116155393,
+   "ssim": 0.4191222225217041,
+   "rmse": 0.04606373012272346,
+   "sam_deg": 8.34272548787923
+  },
+  {
+   "iter": 750,
+   "psnr": 21.200251400207737,
+   "ssim": 0.42477575521623345,
+   "rmse": 0.04657106303365882,
+   "sam_deg": 8.42178728403272
+  },
+  {
+   "iter": 1000,
+   "psnr": 21.286812035648605,
+   "ssim": 0.42941568791231793,
+   "rmse": 0.04579540926098368,
+   "sam_deg": 8.257373367695207
+  },
+  {
+   "iter": 1250,
+   "psnr": 21.418033694789038,
+   "ssim": 0.4294367119198009,
+   "rmse": 0.04534659514818449,
+   "sam_deg": 7.9526891525655605
+  },
+  {
+   "iter": 1500,
+   "psnr": 21.40090029494743,
+   "ssim": 0.43015106945013165,
+   "rmse": 0.045307138268439795,
+   "sam_deg": 8.150567760489968
+  }
+ ],
+ "final": true,
+ "weights": "fusion\\weights\\postP5\\loro_fus_s1_northwest.pt"
+}

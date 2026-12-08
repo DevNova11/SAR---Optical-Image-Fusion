@@ -1,0 +1,32 @@
+{
+ "_note": "P2 checkpoint-selection slice for fold loro_east_coast, carved out of that fold's train. fusion_selection.json's 4 AOIs where possible; any inside the held-out region is replaced by the fold-train AOI with the closest Dynamic World class mix (L1), never thar_dunes, chilika_lagoon or a demo/known-story AOI.",
+ "base_split": "v2",
+ "fold": "loro_east_coast",
+ "selection": [
+  "cauvery_rural",
+  "kolar_town",
+  "jaisalmer_desert_town",
+  "custom_25p1181_55p1333"
+ ],
+ "substituted": {
+  "godavari_delta": {
+   "by": "cauvery_rural",
+   "l1_class_mix": 0.6064,
+   "reason": "godavari_delta is in the held-out region east_coast"
+  }
+ },
+ "slice_class_mix": [
+  0.258,
+  0.265,
+  0.3676,
+  0.0875,
+  0.0219
+ ],
+ "class_names": [
+  "Forest",
+  "Agriculture",
+  "Urban",
+  "Bare Land",
+  "Water"
+ ]
+}

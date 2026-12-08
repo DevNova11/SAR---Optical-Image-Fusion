@@ -1,0 +1,40 @@
+{
+ "_note": "Stage D LORO fold: hold out region 'east_coast' (Telangana, coastal Andhra and Odisha: Godavari-Krishna basins, Eastern Ghats forest, Chilika lagoon.). Train = the other train+val AOIs of splits.json v2; the 7 test AOIs are never included. The trainers carve the P2 selection slice (loro_east_coast_select.json) out of this train list.",
+ "region": "east_coast",
+ "base_split": "v2",
+ "train": [
+  "anantapur_city",
+  "bandipur_dry_forest",
+  "bengaluru_sarjapur",
+  "cauvery_rural",
+  "chennai_oragadam",
+  "custom_11p0100_76p9505",
+  "custom_11p0104_76p6499",
+  "custom_11p0104_76p9499",
+  "custom_12p7400_77p8300",
+  "custom_25p1181_55p1333",
+  "custom_25p2900_55p3400",
+  "custom_25p3333_55p2681",
+  "dubai_islands_v2",
+  "jaisalmer_desert_town",
+  "kolar_town",
+  "ludhiana_city",
+  "madikeri_forest_town",
+  "mandya_city",
+  "nagarhole_forest",
+  "ooty_town",
+  "punjab_rural",
+  "sandur_mining",
+  "thanjavur_city",
+  "thar_dunes"
+ ],
+ "val": [
+  "chilika_lagoon",
+  "chimakurthy_quarry",
+  "custom_18p6600_81p2000",
+  "godavari_delta",
+  "guntur_city",
+  "nagarjuna_sagar",
+  "telangana_rural"
+ ]
+}

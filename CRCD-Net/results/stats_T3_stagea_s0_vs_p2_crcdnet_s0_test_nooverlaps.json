@@ -1,0 +1,181 @@
+{
+ "pair": [
+  {
+   "name": "eval_P5_stagea_s0_test vs eval_P5_p2_crcdnet_s0_test [psnr]",
+   "metric": "psnr",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.39933323860168457,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.1717197930812836,
+     0.6429100620746613
+    ],
+    "p": 0.00039996000399960006
+   },
+   "aoi": {
+    "ci": [
+     0.06757497787475586,
+     0.7926295280456543
+    ],
+    "p": 0.004399560043995601,
+    "n_aois": 5
+   },
+   "effect": {
+    "mean_diff": 0.39933323860168457,
+    "median_diff": 0.2574481964111328,
+    "sd_diff": 0.5486420454447977,
+    "d_z": 0.7278575200665404,
+    "n": 20,
+    "frac_scenes_improved": 0.8,
+    "aoi_mean_diff": {
+     "custom_12p9532_80p1416": 0.0901496410369873,
+     "hyderabad_outskirts": -0.053044795989990234,
+     "krs_reservoir": 1.1245408058166504,
+     "kutch_flats": 0.5713553428649902,
+     "parbhani_rural": 0.26366519927978516
+    },
+    "n_aois": 5,
+    "frac_aois_improved": 0.8,
+    "d_z_aoi": 0.8542186361629738
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.004399560043995601,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0044",
+    "80% of AOIs share the sign",
+    "|diff|=0.3993 vs MID 0.1",
+    "A better"
+   ]
+  },
+  {
+   "name": "eval_P5_stagea_s0_test vs eval_P5_p2_crcdnet_s0_test [ssim]",
+   "metric": "ssim",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.01764233646649661,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.012661768107231783,
+     0.02244963214035738
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.01151000037162377,
+     0.025452680822575735
+    ],
+    "p": 0.00019998000199980003,
+    "n_aois": 5
+   },
+   "effect": {
+    "mean_diff": 0.01764233646649661,
+    "median_diff": 0.018894790345558243,
+    "sd_diff": 0.011408511522475833,
+    "d_z": 1.5464187796751188,
+    "n": 20,
+    "frac_scenes_improved": 0.95,
+    "aoi_mean_diff": {
+     "custom_12p9532_80p1416": 0.03208313387317318,
+     "hyderabad_outskirts": 0.007320909926217395,
+     "krs_reservoir": 0.01779363603973333,
+     "kutch_flats": 0.018276447191426612,
+     "parbhani_rural": 0.012737555301932546
+    },
+    "n_aois": 5,
+    "frac_aois_improved": 1.0,
+    "d_z_aoi": 1.9148466976979492
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.0005999400059994001,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0006",
+    "100% of AOIs share the sign",
+    "|diff|=0.01764 vs MID 0.005",
+    "A better"
+   ]
+  },
+  {
+   "name": "eval_P5_stagea_s0_test vs eval_P5_p2_crcdnet_s0_test [ssim_composite]",
+   "metric": "ssim_composite",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.011028118555155068,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.006947512001916587,
+     0.014742228362793278
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.00644345641757198,
+     0.015105591785134542
+    ],
+    "p": 0.00019998000199980003,
+    "n_aois": 5
+   },
+   "effect": {
+    "mean_diff": 0.011028118555155068,
+    "median_diff": 0.013296674266763675,
+    "sd_diff": 0.008994385058472297,
+    "d_z": 1.2261114554760013,
+    "n": 20,
+    "frac_scenes_improved": 0.9,
+    "aoi_mean_diff": {
+     "custom_12p9532_80p1416": 0.013448669358636221,
+     "hyderabad_outskirts": 0.002846621782016237,
+     "krs_reservoir": 0.015167884893311695,
+     "kutch_flats": 0.015871759890206547,
+     "parbhani_rural": 0.007805656851604642
+    },
+    "n_aois": 5,
+    "frac_aois_improved": 1.0,
+    "d_z_aoi": 1.982478061443462
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.0005999400059994001,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0006",
+    "100% of AOIs share the sign",
+    "|diff|=0.01103 vs MID 0.005",
+    "A better"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1759 @@
+{
+ "logs/change_benchmark_c07_p2_stack2_val.json": [
+  {
+   "name": "nofill vs gaussian | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "urban_gain",
+   "a": 0.06564460509368898,
+   "b": 0.01972347489964815,
+   "mean_diff": 0.04592113019404083,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.002107737066082398,
+     0.08249391992109453
+    ],
+    "p": 0.022988505747126436,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.0027817143985934233,
+     0.07459866040471892
+    ],
+    "p": 0.0079960019990005,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.0292121419811278,
+     "mandya_city": 0.08322351460580772,
+     "nagarjuna_sagar": 0.0029839615573300053,
+     "telangana_rural": 0.008239242846920345
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.024731772198237176,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 0.1839080459770115,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.184",
+    "80% of AOIs share the sign",
+    "|diff|=0.04592 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "nofill vs gaussian | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "forest_loss",
+   "a": 0.10327632474866824,
+   "b": 0.09876482517052787,
+   "mean_diff": 0.004511499578140371,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.01954949518847579,
+     0.026934500969827444
+    ],
+    "p": 0.7386306846576711,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.012187709962229232,
+     0.02523019675228197
+    ],
+    "p": 0.5067466266866567,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.011869311052357105,
+     "madikeri_forest_town": 0.012183361165102463,
+     "mandya_city": 0.018231414850015008,
+     "nagarjuna_sagar": 0.00016705009313130927,
+     "telangana_rural": 0.011684460273121478
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.00607939506580263,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.3125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "80% of AOIs share the sign",
+    "|diff|=0.004511 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "nofill vs gaussian | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "water_change",
+   "a": 0.3260451925715854,
+   "b": 0.33520463600144873,
+   "mean_diff": -0.009159443429863356,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.05137673256119563,
+     0.03832965689256053
+    ],
+    "p": 0.8015992003998001,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.03565676519390604,
+     0.03879648616490722
+    ],
+    "p": 0.79313824419778,
+    "n_valid_boot": 1981,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "mandya_city": 0.01817667029427078,
+     "nagarjuna_sagar": -0.03565676519390604,
+     "telangana_rural": 0.03879648616490722
+    },
+    "n_aois": 3,
+    "mean_aoi_diff": 0.007105463755090653,
+    "frac_aois_improved": 0.6666666666666666
+   },
+   "sign_flip": {
+    "p": 0.75,
+    "n_aois": 3,
+    "exact": true,
+    "min_attainable_p": 0.25
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "33% of AOIs share the sign",
+    "|diff|=0.009159 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "fusion:r2_d5_w64_early__l1_ssim__refine vs gaussian | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "urban_gain",
+   "a": 0.031240668856375036,
+   "b": 0.01972347489964815,
+   "mean_diff": 0.011517193956726887,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.0017882351407476355,
+     0.020015843785314673
+    ],
+    "p": 0.015992003998001,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.0026421284333775184,
+     0.022818287718373235
+    ],
+    "p": 0.0239880059970015,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.02607919305252157,
+     "mandya_city": 0.01050878040750242,
+     "nagarjuna_sagar": -0.002659837518098571,
+     "telangana_rural": 0.01797956140387902
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.010381539469160888,
+    "frac_aois_improved": 0.6
+   },
+   "sign_flip": {
+    "p": 0.25,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 0.48275862068965514,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.483",
+    "60% of AOIs share the sign",
+    "|diff|=0.01152 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "fusion:r2_d5_w64_early__l1_ssim__refine vs gaussian | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "forest_loss",
+   "a": 0.11793720913751152,
+   "b": 0.09876482517052787,
+   "mean_diff": 0.019172383966983647,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.008209521219524766,
+     0.029290138326168877
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.004125419650646659,
+     0.027914063402972727
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.00109721935746618,
+     "madikeri_forest_town": 0.017706089791882873,
+     "mandya_city": 0.00727521484218276,
+     "nagarjuna_sagar": 0.002364581825489525,
+     "telangana_rural": 0.020783327208617308
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.009406398862141258,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 0.029985007496251874,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "negligible",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.03",
+    "80% of AOIs share the sign",
+    "|diff|=0.01917 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "fusion:r2_d5_w64_early__l1_ssim__refine vs gaussian | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "water_change",
+   "a": 0.3327910457473808,
+   "b": 0.33520463600144873,
+   "mean_diff": -0.0024135902540679544,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.03795984131957799,
+     0.027920592457928127
+    ],
+    "p": 0.9575212393803099,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.008127030794202184,
+     0.012629131609548816
+    ],
+    "p": 0.7295660948536832,
+    "n_valid_boot": 1981,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "mandya_city": -0.0043146821516004685,
+     "nagarjuna_sagar": -0.004483247696631498,
+     "telangana_rural": -0.0006772573589650995
+    },
+    "n_aois": 3,
+    "mean_aoi_diff": -0.0031583957357323553,
+    "frac_aois_improved": 0.0
+   },
+   "sign_flip": {
+    "p": 0.25,
+    "n_aois": 3,
+    "exact": true,
+    "min_attainable_p": 0.25
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "100% of AOIs share the sign",
+    "|diff|=0.002414 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "nofill vs fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "urban_gain",
+   "a": 0.06564460509368898,
+   "b": 0.031240668856375036,
+   "mean_diff": 0.03440393623731394,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.002217303670861364,
+     0.0678190409171165
+    ],
+    "p": 0.08195902048975512,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.005959497019486962,
+     0.06267693519211151
+    ],
+    "p": 0.17391304347826086,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.00313294892860623,
+     "mandya_city": 0.0727147341983053,
+     "nagarjuna_sagar": 0.005643799075428576,
+     "telangana_rural": -0.009740318556958675
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.014350232729076286,
+    "frac_aois_improved": 0.6
+   },
+   "sign_flip": {
+    "p": 0.625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "60% of AOIs share the sign",
+    "|diff|=0.0344 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "nofill vs fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "forest_loss",
+   "a": 0.10327632474866824,
+   "b": 0.11793720913751152,
+   "mean_diff": -0.014660884388843276,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.038957918512200554,
+     0.013336081908486312
+    ],
+    "p": 0.2768615692153923,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.032442483980724385,
+     0.007072681232277545
+    ],
+    "p": 0.45177411294352826,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.010772091694890925,
+     "madikeri_forest_town": -0.00552272862678041,
+     "mandya_city": 0.010956200007832248,
+     "nagarjuna_sagar": -0.0021975317323582157,
+     "telangana_rural": -0.00909886693549583
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": -0.003327003796338627,
+    "frac_aois_improved": 0.2
+   },
+   "sign_flip": {
+    "p": 0.4375,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "80% of AOIs share the sign",
+    "|diff|=0.01466 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "nofill vs fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2 | argmax",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "water_change",
+   "a": 0.3260451925715854,
+   "b": 0.3327910457473808,
+   "mean_diff": -0.006745853175795402,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.05511909833395797,
+     0.04553347452552586
+    ],
+    "p": 0.9435282358820589,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.03544089268232328,
+     0.03947374352387232
+    ],
+    "p": 0.893037336024218,
+    "n_valid_boot": 1981,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "mandya_city": 0.02249135244587125,
+     "nagarjuna_sagar": -0.03117351749727454,
+     "telangana_rural": 0.03947374352387232
+    },
+    "n_aois": 3,
+    "mean_aoi_diff": 0.01026385949082301,
+    "frac_aois_improved": 0.6666666666666666
+   },
+   "sign_flip": {
+    "p": 0.75,
+    "n_aois": 3,
+    "exact": true,
+    "min_attainable_p": 0.25
+   },
+   "block": "headline_25|t2|all",
+   "mode": "argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "33% of AOIs share the sign",
+    "|diff|=0.006746 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "nofill vs gaussian | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "urban_gain",
+   "a": 0.09470657872484356,
+   "b": 0.029256960325238664,
+   "mean_diff": 0.06544961839960489,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.013072165507358832,
+     0.11749770984937485
+    ],
+    "p": 0.004997501249375313,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.004886140751207673,
+     0.12276738985698374
+    ],
+    "p": 0.022988505747126436,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.0245626026539554,
+     "mandya_city": 0.138642958642357,
+     "nagarjuna_sagar": 0.01323438939865278,
+     "telangana_rural": 0.0029440578142896183
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.035876801701850966,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 0.48275862068965514,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.483",
+    "80% of AOIs share the sign",
+    "|diff|=0.06545 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "nofill vs gaussian | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "forest_loss",
+   "a": 0.10694173705869613,
+   "b": 0.12766267872775022,
+   "mean_diff": -0.020720941669054097,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.053313798626395126,
+     0.024283497073322346
+    ],
+    "p": 0.3818090954522739,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.05193244113954147,
+     0.04047859656647107
+    ],
+    "p": 0.6276861569215393,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.0050764301611951656,
+     "madikeri_forest_town": 0.003222135916428979,
+     "mandya_city": 0.016434541813057396,
+     "nagarjuna_sagar": -0.005040077438244777,
+     "telangana_rural": 0.006659899809731168
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.0032400139879555203,
+    "frac_aois_improved": 0.6
+   },
+   "sign_flip": {
+    "p": 0.5625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "40% of AOIs share the sign",
+    "|diff|=0.02072 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "nofill vs gaussian | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "water_change",
+   "a": 0.1738089537945894,
+   "b": 0.13812677388836328,
+   "mean_diff": 0.03568217990622613,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.0010387176606546367,
+     0.1047764293396212
+    ],
+    "p": 0.01699150424787606,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.009056497673032779,
+     0.049246827712779634
+    ],
+    "p": 0.0010090817356205853,
+    "n_valid_boot": 1981,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "mandya_city": 0.046513919684651406,
+     "nagarjuna_sagar": 0.03204556175552453,
+     "telangana_rural": 0.009056497673032779
+    },
+    "n_aois": 3,
+    "mean_aoi_diff": 0.02920532637106957,
+    "frac_aois_improved": 1.0
+   },
+   "sign_flip": {
+    "p": 0.25,
+    "n_aois": 3,
+    "exact": true,
+    "min_attainable_p": 0.25
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 0.029985007496251874,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.03",
+    "100% of AOIs share the sign",
+    "|diff|=0.03568 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "fusion:r2_d5_w64_early__l1_ssim__refine vs gaussian | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "urban_gain",
+   "a": 0.04714906923340011,
+   "b": 0.029256960325238664,
+   "mean_diff": 0.017892108908161442,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.000841469889109073,
+     0.03907261063791776
+    ],
+    "p": 0.07096451774112944,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.0013171001879774963,
+     0.03947637199935228
+    ],
+    "p": 0.03798100949525238,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.04794793474173475,
+     "mandya_city": 0.016763863977042298,
+     "nagarjuna_sagar": -0.00757569543762957,
+     "telangana_rural": 0.0250124849183562
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.016429717639900736,
+    "frac_aois_improved": 0.6
+   },
+   "sign_flip": {
+    "p": 0.25,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 0.6456771614192904,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.646",
+    "60% of AOIs share the sign",
+    "|diff|=0.01789 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "fusion:r2_d5_w64_early__l1_ssim__refine vs gaussian | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "forest_loss",
+   "a": 0.15441727091742616,
+   "b": 0.12766267872775022,
+   "mean_diff": 0.026754592189675935,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.00422485025134659,
+     0.04719833374179036
+    ],
+    "p": 0.0079960019990005,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.005025468486558259,
+     0.038008528413861875
+    ],
+    "p": 0.0029985007496251873,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.000278708627781718,
+     "madikeri_forest_town": 0.03365731439095525,
+     "mandya_city": 0.02133440317949771,
+     "nagarjuna_sagar": 0.0010186235700010062,
+     "telangana_rural": 0.027198269769292405
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.01658598045639293,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 0.07196401799100449,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.072",
+    "80% of AOIs share the sign",
+    "|diff|=0.02675 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "fusion:r2_d5_w64_early__l1_ssim__refine vs gaussian | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "water_change",
+   "a": 0.111319722163755,
+   "b": 0.13812677388836328,
+   "mean_diff": -0.026807051724608275,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.06739181295997336,
+     0.03306865298229219
+    ],
+    "p": 0.35282358820589704,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.035699931240855715,
+     0.020113858536008028
+    ],
+    "p": 0.5337331334332833,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "madikeri_forest_town": 0.0,
+     "mandya_city": -0.00424191941095764,
+     "nagarjuna_sagar": -0.023612489275977852,
+     "telangana_rural": 0.01108924115845418
+    },
+    "n_aois": 4,
+    "mean_aoi_diff": -0.004191291882120328,
+    "frac_aois_improved": 0.25
+   },
+   "sign_flip": {
+    "p": 0.75,
+    "n_aois": 4,
+    "exact": true,
+    "min_attainable_p": 0.125
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "50% of AOIs share the sign",
+    "|diff|=0.02681 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "nofill vs fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "urban_gain",
+   "a": 0.09470657872484356,
+   "b": 0.04714906923340011,
+   "mean_diff": 0.04755750949144345,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.0010878099495928231,
+     0.09353733125735207
+    ],
+    "p": 0.044977511244377814,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.022524169568756327,
+     0.10642726166544975
+    ],
+    "p": 0.3728135932033983,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": -0.023385332087779348,
+     "mandya_city": 0.12187909466531471,
+     "nagarjuna_sagar": 0.02081008483628235,
+     "telangana_rural": -0.022068427104066583
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.019447084061950226,
+    "frac_aois_improved": 0.4
+   },
+   "sign_flip": {
+    "p": 0.875,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "40% of AOIs share the sign",
+    "|diff|=0.04756 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "nofill vs fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "forest_loss",
+   "a": 0.10694173705869613,
+   "b": 0.15441727091742616,
+   "mean_diff": -0.04747553385873003,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.09278884704660927,
+     0.0040518145478061485
+    ],
+    "p": 0.07896051974012994,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.07671780972393596,
+     0.002285934091340286
+    ],
+    "p": 0.05697151424287856,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.0047977215334134475,
+     "madikeri_forest_town": -0.030435178474526273,
+     "mandya_city": -0.004899861366440314,
+     "nagarjuna_sagar": -0.006058701008245783,
+     "telangana_rural": -0.020538369959561237
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": -0.013345966468437411,
+    "frac_aois_improved": 0.0
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 0.9115442278860569,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.912",
+    "100% of AOIs share the sign",
+    "|diff|=0.04748 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "nofill vs fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2 | calibrated",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "hidden",
+   "type": "water_change",
+   "a": 0.1738089537945894,
+   "b": 0.111319722163755,
+   "mean_diff": 0.062489231630834405,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.0005671430047142515,
+     0.1534719302630373
+    ],
+    "p": 0.04097951024487756,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.010504232737473473,
+     0.08493442231741552
+    ],
+    "p": 0.2694248234106963,
+    "n_valid_boot": 1981,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "mandya_city": 0.050755839095609045,
+     "nagarjuna_sagar": 0.055658051031502384,
+     "telangana_rural": -0.002032743485421401
+    },
+    "n_aois": 3,
+    "mean_aoi_diff": 0.03479371554723001,
+    "frac_aois_improved": 0.6666666666666666
+   },
+   "sign_flip": {
+    "p": 0.5,
+    "n_aois": 3,
+    "exact": true,
+    "min_attainable_p": 0.25
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "67% of AOIs share the sign",
+    "|diff|=0.06249 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "urban_gain",
+   "a": 0.18176277616256473,
+   "b": 0.14412644640109848,
+   "mean_diff": 0.03763632976146625,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.014664300860640802,
+     0.06405150289529876
+    ],
+    "p": 0.0029985007496251873,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.020760915979687156,
+     0.05178583680129102
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.018385482021095245,
+     "mandya_city": 0.055806874843579726,
+     "nagarjuna_sagar": 0.0254723374913968,
+     "telangana_rural": 0.0365697543045056
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.027246889732115476,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 0.029985007496251874,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.03",
+    "80% of AOIs share the sign",
+    "|diff|=0.03764 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "forest_loss",
+   "a": 0.16003097522110096,
+   "b": 0.10964702935507886,
+   "mean_diff": 0.0503839458660221,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.00677496405384654,
+     0.07582979474528545
+    ],
+    "p": 0.01199400299850075,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.005271718866259795,
+     0.07181368178893227
+    ],
+    "p": 0.02498750624687656,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.00480614676854555,
+     "madikeri_forest_town": 0.0455736166921966,
+     "mandya_city": 0.05721781336937122,
+     "nagarjuna_sagar": 0.012359193850274511,
+     "telangana_rural": 0.07513414518778797
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.03709572446621695,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 0.48275862068965514,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.483",
+    "80% of AOIs share the sign",
+    "|diff|=0.05038 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | fusion:r2_d5_w64_early__l1_ssim__refine | trained:c07_p2_stack2",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "water_change",
+   "a": 0.14145264305883243,
+   "b": 0.30683929630361734,
+   "mean_diff": -0.1653866532447849,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.2340000238835527,
+     -0.01227539709528647
+    ],
+    "p": 0.03398300849575212,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.254920026904855,
+     0.03523225821519419
+    ],
+    "p": 0.39280359820089955,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "madikeri_forest_town": 0.0,
+     "mandya_city": 0.008795208933195853,
+     "nagarjuna_sagar": -0.25536111622434127,
+     "telangana_rural": 0.035381432123952984
+    },
+    "n_aois": 4,
+    "mean_aoi_diff": -0.05279611879179811,
+    "frac_aois_improved": 0.5
+   },
+   "sign_flip": {
+    "p": 1.0,
+    "n_aois": 4,
+    "exact": true,
+    "min_attainable_p": 0.125
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "25% of AOIs share the sign",
+    "|diff|=0.1654 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | gaussian | trained:c07_p2_stack2",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "urban_gain",
+   "a": 0.1796572000500438,
+   "b": 0.1365927346144349,
+   "mean_diff": 0.04306446543560888,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.022256377906818853,
+     0.06444036524996855
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.02582003023657642,
+     0.055562043423713556
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.019969139835933986,
+     "mandya_city": 0.05740539214000019,
+     "nagarjuna_sagar": 0.028762683608389628,
+     "telangana_rural": 0.04304282250417443
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.029836007617699646,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 0.029985007496251874,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.03",
+    "80% of AOIs share the sign",
+    "|diff|=0.04306 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | gaussian | trained:c07_p2_stack2",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "forest_loss",
+   "a": 0.14995859064488926,
+   "b": 0.10378858709115464,
+   "mean_diff": 0.046170003553734615,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.006172827682088223,
+     0.0697399285507861
+    ],
+    "p": 0.010994502748625687,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.0039588118789987,
+     0.06675647587822453
+    ],
+    "p": 0.030984507746126936,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.006001753123103767,
+     "madikeri_forest_town": 0.03520895074355854,
+     "mandya_city": 0.04729036059865946,
+     "nagarjuna_sagar": 0.010778225699273954,
+     "telangana_rural": 0.07046708364868542
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.03154857351341472,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 0.5577211394302849,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.558",
+    "80% of AOIs share the sign",
+    "|diff|=0.04617 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | gaussian | trained:c07_p2_stack2",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "water_change",
+   "a": 0.16880141521745434,
+   "b": 0.30782568489192,
+   "mean_diff": -0.13902426967446568,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.2116466664177086,
+     -0.0020350410129954533
+    ],
+    "p": 0.04897551224387806,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.23118544137602315,
+     0.025749895001120626
+    ],
+    "p": 0.3248375812093953,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "madikeri_forest_town": 0.0,
+     "mandya_city": 0.010045738582661501,
+     "nagarjuna_sagar": -0.23159840031877893,
+     "telangana_rural": 0.02585199688841225
+    },
+    "n_aois": 4,
+    "mean_aoi_diff": -0.048925166211926295,
+    "frac_aois_improved": 0.5
+   },
+   "sign_flip": {
+    "p": 1.0,
+    "n_aois": 4,
+    "exact": true,
+    "min_attainable_p": 0.125
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "25% of AOIs share the sign",
+    "|diff|=0.139 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | nofill | trained:c07_p2_stack2",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "urban_gain",
+   "a": 0.19043697363647952,
+   "b": 0.14569101238962284,
+   "mean_diff": 0.044745961246856675,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.017801925440049205,
+     0.07363352985304059
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.006554106859435693,
+     0.0743953880983352
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.0017971007745887502,
+     "mandya_city": 0.07907711997020575,
+     "nagarjuna_sagar": 0.03265752208957903,
+     "telangana_rural": 0.03298061768292948
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.029302472103460604,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 0.029985007496251874,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.03",
+    "80% of AOIs share the sign",
+    "|diff|=0.04475 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | nofill | trained:c07_p2_stack2",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "forest_loss",
+   "a": 0.1294108840482072,
+   "b": 0.10485854744457843,
+   "mean_diff": 0.024552336603628766,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.008199051828739985,
+     0.05101657142253217
+    ],
+    "p": 0.16691654172913542,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.0007131289453630313,
+     0.04879391636648142
+    ],
+    "p": 0.08595702148925537,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.002682794770183934,
+     "madikeri_forest_town": -0.006269905446703167,
+     "mandya_city": 0.052260467451977946,
+     "nagarjuna_sagar": 0.009054434347369748,
+     "telangana_rural": 0.04782108762542564
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.020036657841577245,
+    "frac_aois_improved": 0.6
+   },
+   "sign_flip": {
+    "p": 0.25,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "60% of AOIs share the sign",
+    "|diff|=0.02455 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | nofill | trained:c07_p2_stack2",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "water_change",
+   "a": 0.23834425218132144,
+   "b": 0.3048547068035497,
+   "mean_diff": -0.06651045462222827,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.1455956941318471,
+     0.04275729960225576
+    ],
+    "p": 0.37681159420289856,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.1458700573828501,
+     0.03436339859706655
+    ],
+    "p": 0.6466766616691654,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "madikeri_forest_town": 0.0,
+     "mandya_city": 0.0345845844489886,
+     "nagarjuna_sagar": -0.1461614949009907,
+     "telangana_rural": 0.017407664389868086
+    },
+    "n_aois": 4,
+    "mean_aoi_diff": -0.023542311515533505,
+    "frac_aois_improved": 0.5
+   },
+   "sign_flip": {
+    "p": 1.0,
+    "n_aois": 4,
+    "exact": true,
+    "min_attainable_p": 0.125
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "25% of AOIs share the sign",
+    "|diff|=0.06651 vs MID 0.02",
+    "B better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | true | trained:c07_p2_stack2",
+   "metric": "f1_urban_gain",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "urban_gain",
+   "a": 0.2574342879560612,
+   "b": 0.18290031222123104,
+   "mean_diff": 0.07453397573483017,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.04143107804534505,
+     0.09637632637285189
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.04580761521647378,
+     0.09329935104891982
+    ],
+    "p": 0.0009995002498750624,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "madikeri_forest_town": 0.04111300419151159,
+     "mandya_city": 0.08168093244410252,
+     "nagarjuna_sagar": 0.042954252596848874,
+     "telangana_rural": 0.053245748890058175
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.04379878762450423,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 0.029985007496251874,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.03",
+    "80% of AOIs share the sign",
+    "|diff|=0.07453 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | true | trained:c07_p2_stack2",
+   "metric": "f1_forest_loss",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "forest_loss",
+   "a": 0.16797536503458654,
+   "b": 0.11518655705122414,
+   "mean_diff": 0.0527888079833624,
+   "n": 20,
+   "scene": {
+    "ci": [
+     0.006599435493605212,
+     0.07956987596043304
+    ],
+    "p": 0.012993503248375811,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     0.005676678900472992,
+     0.07112175795257786
+    ],
+    "p": 0.01999000499750125,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.0046520314526928164,
+     "madikeri_forest_town": 0.046641698747064864,
+     "mandya_city": 0.0680950090604699,
+     "nagarjuna_sagar": 0.008818840404759633,
+     "telangana_rural": 0.07178600011573422
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.03813790337506716,
+    "frac_aois_improved": 0.8
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 0.43978010994502753,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.44",
+    "80% of AOIs share the sign",
+    "|diff|=0.05279 vs MID 0.02",
+    "A better"
+   ]
+  },
+  {
+   "name": "calibrated vs argmax | true | trained:c07_p2_stack2",
+   "metric": "f1_water_change",
+   "kind": "cm",
+   "lower_is_better": false,
+   "region": "whole",
+   "type": "water_change",
+   "a": 0.26366353885256644,
+   "b": 0.3095949104128798,
+   "mean_diff": -0.04593137156031335,
+   "n": 20,
+   "scene": {
+    "ci": [
+     -0.12616276795644182,
+     0.057906469440681875
+    ],
+    "p": 0.5067466266866567,
+    "n_valid_boot": 2000
+   },
+   "aoi": {
+    "ci": [
+     -0.14195006573423133,
+     0.04122398824603951
+    ],
+    "p": 0.6766616691654173,
+    "n_valid_boot": 2000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "madikeri_forest_town": 0.0,
+     "mandya_city": 0.04152102902450899,
+     "nagarjuna_sagar": -0.14231968639263473,
+     "telangana_rural": 0.037576187550359144
+    },
+    "n_aois": 4,
+    "mean_aoi_diff": -0.01580561745444165,
+    "frac_aois_improved": 0.5
+   },
+   "sign_flip": {
+    "p": 1.0,
+    "n_aois": 4,
+    "exact": true,
+    "min_attainable_p": 0.125
+   },
+   "block": "headline_25|t2|all",
+   "mode": "calibrated vs argmax",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 30,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "25% of AOIs share the sign",
+    "|diff|=0.04593 vs MID 0.02",
+    "B better"
+   ]
+  }
+ ]
+}

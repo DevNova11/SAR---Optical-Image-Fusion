@@ -1,0 +1,52 @@
+// A tiny hash router: #/explorer?aoi=telangana_rural&date=2020-02-01. Hash routes work from the Vite dev server,
+// from Flask's /app/ and from a static file server alike, with no server-side rewrite rules.
+import { useCallback, useEffect, useState } from 'react'
+
+export const PAGES = ['overview', 'explorer', 'provenance', 'change', 'results'] as const
+export type Page = (typeof PAGES)[number]
+
+export interface Route {
+  page: Page
+  params: Record<string, string>
+}
+
+export function parseHash(hash: string): Route {
+  const raw = hash.replace(/^#\/?/, '')
+  const [path, query = ''] = raw.split('?')
+  const name = path.split('/')[0]
+  const page: Page = (PAGES as readonly string[]).includes(name) ? (name as Page) : 'overview'
+  const params: Record<string, string> = {}
+  new URLSearchParams(query).forEach((v, k) => {
+    params[k] = v
+  })
+  return { page, params }
+}
+
+export function buildHash(page: Page, params: Record<string, string | undefined | null> = {}): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, v)
+  const qs = q.toString()
+  return `#/${page === 'overview' ? '' : page}${qs ? `?${qs}` : ''}`
+}
+
+export type Navigate = (page: Page, params?: Record<string, string | undefined | null>, replace?: boolean) => void
+
+export function useRoute(): [Route, Navigate] {
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
+  useEffect(() => {
+    const on = () => setRoute(parseHash(window.location.hash))
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const navigate = useCallback<Navigate>((page, params = {}, replace = false) => {
+    const h = buildHash(page, params)
+    if (h === window.location.hash) return
+    if (replace) {
+      window.history.replaceState(null, '', h)
+      setRoute(parseHash(h))
+    } else {
+      window.location.hash = h
+    }
+  }, [])
+  return [route, navigate]
+}

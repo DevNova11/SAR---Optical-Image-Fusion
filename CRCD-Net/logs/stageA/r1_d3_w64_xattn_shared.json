@@ -1,0 +1,67 @@
+{
+ "name": "r1_d3_w64_xattn_shared",
+ "config": {
+  "arch": "flex",
+  "depth": 3,
+  "base": 64,
+  "fusion": "xattn",
+  "sar_branch": "shared",
+  "head": "plain",
+  "loss": "l1_ssim",
+  "use_sar": true,
+  "use_optical": true,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "iters": 600,
+  "batch": 8,
+  "patch": 128,
+  "lr": 0.002,
+  "seed": 0,
+  "split": "v2",
+  "protocol": "P2",
+  "select_aois": [
+   "godavari_delta",
+   "kolar_town",
+   "jaisalmer_desert_town",
+   "custom_25p1181_55p1333"
+  ]
+ },
+ "params": 4846532,
+ "sec_per_it": 2.4974353313446045,
+ "sec_per_it_mean": 2.503196907440821,
+ "eval_sec": 15.75553011894226,
+ "iters_done": 600,
+ "seconds": 1549,
+ "select": {
+  "iter": 600,
+  "psnr": 20.775316304568946,
+  "ssim": 0.42230952414683715,
+  "rmse": 0.04890726619062703,
+  "sam_deg": 7.155459685743166
+ },
+ "history": [
+  {
+   "iter": 200,
+   "psnr": 20.491486870046398,
+   "ssim": 0.4140543927683712,
+   "rmse": 0.050580153043097806,
+   "sam_deg": 7.154627135804063
+  },
+  {
+   "iter": 400,
+   "psnr": 20.689047141272685,
+   "ssim": 0.41976999857679453,
+   "rmse": 0.04941592019686696,
+   "sam_deg": 7.180495115634252
+  },
+  {
+   "iter": 600,
+   "psnr": 20.775316304568946,
+   "ssim": 0.42230952414683715,
+   "rmse": 0.04890726619062703,
+   "sam_deg": 7.155459685743166
+  }
+ ],
+ "final": true,
+ "weights": null
+}

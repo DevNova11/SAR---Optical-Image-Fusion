@@ -1,0 +1,313 @@
+import { motion } from 'framer-motion'
+import { AlertTriangle, Check, ChevronRight, Info, Minus, Plus } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+import type { Split } from '../lib/api'
+import { SPLIT_COLORS } from '../lib/colors'
+import { useTheme } from '../lib/theme'
+
+export const spring = { type: 'spring', stiffness: 420, damping: 36, mass: 0.9 } as const
+export const softSpring = { type: 'spring', stiffness: 220, damping: 28 } as const
+
+export interface SegOption<T extends string> {
+  value: T
+  label: ReactNode
+  disabled?: boolean
+  title?: string
+}
+
+/** iOS segmented control; the raised thumb slides to the choice. Keyboard: arrows move, like a radio group. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  size,
+  fill,
+}: {
+  options: SegOption<T>[]
+  value: T
+  onChange: (v: T) => void
+  label: string
+  size?: 'small'
+  fill?: boolean
+}) {
+  const id = useId()
+  const enabled = options.filter((o) => !o.disabled)
+  const onKey = (e: React.KeyboardEvent) => {
+    const i = enabled.findIndex((o) => o.value === value)
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') onChange(enabled[(i + 1) % enabled.length].value)
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') onChange(enabled[(i - 1 + enabled.length) % enabled.length].value)
+    else return
+    e.preventDefault()
+  }
+  return (
+    <div className={`seg${size ? ' small' : ''}${fill ? ' fill' : ''}`} role="radiogroup" aria-label={label} onKeyDown={onKey}>
+      {options.map((o) => {
+        const on = o.value === value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={on ? 0 : -1}
+            disabled={o.disabled}
+            title={o.title}
+            onClick={() => onChange(o.value)}
+          >
+            {on && <motion.span layoutId={`${id}-thumb`} className="thumb" transition={spring} />}
+            <span>{o.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Chip({
+  pressed,
+  onClick,
+  children,
+  color,
+  disabled,
+  title,
+}: {
+  pressed: boolean
+  onClick: () => void
+  children: ReactNode
+  color?: string
+  disabled?: boolean
+  title?: string
+}) {
+  return (
+    <button type="button" className="chip" aria-pressed={pressed} onClick={onClick} disabled={disabled} title={title}>
+      <span className="check" style={pressed && color ? { background: color } : undefined}>
+        {pressed && <Check size={12} strokeWidth={3} />}
+      </span>
+      {children}
+    </button>
+  )
+}
+
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  format,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  onChange: (v: number) => void
+  format: (v: number) => string
+}) {
+  const id = useId()
+  const pct = ((value - min) / (max - min)) * 100
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        <span>{label}</span>
+        <span className="num">{format(value)}</span>
+      </label>
+      <input
+        id={id}
+        className="range"
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={format(value)}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ ['--pct' as string]: `${pct}%` }}
+      />
+    </div>
+  )
+}
+
+export function Stepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (v: number) => void
+}) {
+  return (
+    <div className="field">
+      <span className="field-label">
+        <span>{label}</span>
+      </span>
+      <div className="stepper" role="group" aria-label={label}>
+        <button type="button" aria-label={`Decrease ${label}`} onClick={() => onChange(Math.max(min, value - 1))}>
+          <Minus size={16} strokeWidth={2.2} aria-hidden />
+        </button>
+        <span className="num" aria-live="polite">
+          {value}
+        </span>
+        <button type="button" aria-label={`Increase ${label}`} onClick={() => onChange(Math.min(max, value + 1))}>
+          <Plus size={16} strokeWidth={2.2} aria-hidden />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function splitName(split: Split): string {
+  return split === 'val' ? 'Validation' : split === 'train' ? 'Training' : 'Unassigned'
+}
+
+export function SplitBadge({ split }: { split: Split }) {
+  const theme = useTheme()
+  return (
+    <span className="badge">
+      <span className="swatch" style={{ background: SPLIT_COLORS[theme][split] }} />
+      {splitName(split)}
+    </span>
+  )
+}
+
+export function Callout({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' }) {
+  return (
+    <div className={`callout ${tone === 'warn' ? 'warn' : ''}`}>
+      {tone === 'warn' ? <AlertTriangle size={17} /> : <Info size={17} />}
+      <div>{children}</div>
+    </div>
+  )
+}
+
+export function Spinner({ label }: { label?: string }) {
+  return (
+    <span className="row gap-8" role="status">
+      <span className="spinner" aria-hidden />
+      {label && <span className="small muted">{label}</span>}
+    </span>
+  )
+}
+
+export function ErrorNote({ error, onRetry }: { error: Error | null; onRetry?: () => void }) {
+  if (!error) return null
+  return (
+    <div className="notice error row gap-12 wrap" role="alert">
+      <span className="grow">{error.message}</span>
+      {onRetry && (
+        <button className="btn small" onClick={onRetry}>
+          Retry
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="empty stack gap-8" style={{ alignItems: 'flex-start' }}>
+      <div className="title-s">{title}</div>
+      {children && <div className="small muted">{children}</div>}
+    </div>
+  )
+}
+
+/** A disclosure with a spring height animation. */
+export function Disclosure({ summary, children, defaultOpen = false }: { summary: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen)
+  const id = useId()
+  return (
+    <div>
+      <button
+        type="button"
+        className="btn small"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+        style={{ background: 'transparent', paddingLeft: 0, border: 0 }}
+      >
+        <motion.span animate={{ rotate: open ? 90 : 0 }} transition={spring} style={{ display: 'inline-grid' }} aria-hidden>
+          <ChevronRight size={16} strokeWidth={2.2} />
+        </motion.span>
+        {summary}
+      </button>
+      <motion.div
+        id={id}
+        initial={false}
+        animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
+        transition={softSpring}
+        style={{ overflow: 'hidden' }}
+      >
+        <div style={{ paddingTop: 10 }}>{children}</div>
+      </motion.div>
+    </div>
+  )
+}
+
+const ID_WORD = /([A-Za-z0-9]+(?:_[A-Za-z0-9]+)+)/
+
+/** A label with its run IDs and checkpoints ("No fill − Fusion e01_crcdnet_v2") set in the system mono. */
+export function WithIds({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(ID_WORD).map((part, i) =>
+        i % 2 ? (
+          <span key={i} className="mono">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  )
+}
+
+/** "Fig. 2  Same scene, three ways": the number lets a presenter point the room at it. */
+export function FigTitle({ n, children, small, id }: { n: number | string; children: ReactNode; small?: boolean; id?: string }) {
+  const H = small ? 'h3' : 'h2'
+  return (
+    <H id={id} className={`fig-title${small ? ' small' : ''}`}>
+      <span className="fig-no">Fig. {n}</span>
+      {children}
+    </H>
+  )
+}
+
+/** The takeaway tile: one sentence a viewer should leave with, plus the numbers behind it. */
+export function Takeaway({ claim, quiet, children, label = 'Takeaway' }: { claim: ReactNode; quiet?: boolean; children?: ReactNode; label?: string }) {
+  return (
+    <section className="takeaway" aria-label={label} aria-live="polite">
+      <p className={`claim${quiet ? ' quiet' : ''}`}>{claim}</p>
+      {children}
+    </section>
+  )
+}
+
+/** The standing caveat, a grey note with an info glyph. */
+export function Caveat({ children }: { children: ReactNode }) {
+  return (
+    <aside className="caveat">
+      <Info size={17} aria-hidden />
+      <div>{children}</div>
+    </aside>
+  )
+}
+
+/** The one caveat every land-cover number carries. */
+export function DwCaveat({ scene = false }: { scene?: boolean }) {
+  return (
+    <Caveat>
+      <b>Agreement with Dynamic World, not ground truth.</b>
+      {scene
+        ? ' One scene and one synthetic cloud illustrate; the evaluated numbers are on the Evaluation page.'
+        : ' Dynamic World labels come from a pretrained model. Clouds are synthetic, so fills are checked against the real cloud‑free image.'}
+    </Caveat>
+  )
+}

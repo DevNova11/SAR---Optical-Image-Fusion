@@ -81,7 +81,16 @@ with c4:
     )
 
 st.markdown('<div class="section-title">Jump To</div><div class="section-underline"></div>', unsafe_allow_html=True)
-jc1, jc2 = st.columns(2)
+jc1, jc2, jc3 = st.columns(3)
+with jc3:
+    st.markdown(
+        '<div class="action-card"><div class="tag">Gap filling</div>'
+        '<h4>Method Comparison</h4><p>Gaussian fill vs trained SAR-optical fusion vs the '
+        'no-fill cloud-aware classifier, side by side on one scene.</p></div>',
+        unsafe_allow_html=True,
+    )
+    if st.button("Open Method Comparison", use_container_width=True, key="cc_methods"):
+        st.switch_page("pages/4_Method_Comparison.py")
 with jc1:
     st.markdown(
         '<div class="action-card"><div class="tag">Compatibility</div>'

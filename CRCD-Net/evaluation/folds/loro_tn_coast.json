@@ -1,0 +1,40 @@
+{
+ "_note": "Stage D LORO fold: hold out region 'tn_coast' (Coromandel coast of Tamil Nadu: Cauvery delta paddy (Thanjavur) and the Chennai industrial belt.). Train = the other train+val AOIs of splits.json v2; the 7 test AOIs are never included. The trainers carve the P2 selection slice (loro_tn_coast_select.json) out of this train list.",
+ "region": "tn_coast",
+ "base_split": "v2",
+ "train": [
+  "anantapur_city",
+  "bandipur_dry_forest",
+  "bengaluru_sarjapur",
+  "chilika_lagoon",
+  "chimakurthy_quarry",
+  "custom_11p0100_76p9505",
+  "custom_11p0104_76p6499",
+  "custom_11p0104_76p9499",
+  "custom_12p7400_77p8300",
+  "custom_18p6600_81p2000",
+  "custom_25p1181_55p1333",
+  "custom_25p2900_55p3400",
+  "custom_25p3333_55p2681",
+  "dubai_islands_v2",
+  "godavari_delta",
+  "guntur_city",
+  "jaisalmer_desert_town",
+  "kolar_town",
+  "ludhiana_city",
+  "madikeri_forest_town",
+  "mandya_city",
+  "nagarhole_forest",
+  "nagarjuna_sagar",
+  "ooty_town",
+  "punjab_rural",
+  "sandur_mining",
+  "telangana_rural",
+  "thar_dunes"
+ ],
+ "val": [
+  "cauvery_rural",
+  "chennai_oragadam",
+  "thanjavur_city"
+ ]
+}

@@ -1,0 +1,655 @@
+{
+ "results/eval_P5_stagea_s2_test.json": [
+  {
+   "name": "model vs gaussian_fill [psnr]",
+   "metric": "psnr",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.7918700209404042,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.5156249171191417,
+     1.0914338312332286
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.38577815975285557,
+     1.3912529924885277
+    ],
+    "p": 0.00019998000199980003,
+    "n_aois": 5
+   },
+   "effect": {
+    "mean_diff": 0.7918700209404042,
+    "median_diff": 0.6198741523593014,
+    "sd_diff": 0.6801122171614196,
+    "d_z": 1.1643225940645905,
+    "n": 20,
+    "frac_scenes_improved": 0.95,
+    "aoi_mean_diff": {
+     "custom_12p9532_80p1416": 0.20169434650631013,
+     "hyderabad_outskirts": 0.5085007019172192,
+     "krs_reservoir": 1.9249253741232621,
+     "kutch_flats": 0.6729881381556329,
+     "parbhani_rural": 0.6512415439995962
+    },
+    "n_aois": 5,
+    "frac_aois_improved": 1.0,
+    "d_z_aoi": 1.198452536923354
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.0017998200179982003,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0018",
+    "100% of AOIs share the sign",
+    "|diff|=0.7919 vs MID 0.1",
+    "A better"
+   ]
+  },
+  {
+   "name": "model vs gaussian_fill [ssim]",
+   "metric": "ssim",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.04419905242555102,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.031706599465901486,
+     0.05905305699310535
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.02624275663410782,
+     0.07535844565712627
+    ],
+    "p": 0.00019998000199980003,
+    "n_aois": 5
+   },
+   "effect": {
+    "mean_diff": 0.04419905242555102,
+    "median_diff": 0.03254634437278703,
+    "sd_diff": 0.03249852438927684,
+    "d_z": 1.3600325939763243,
+    "n": 20,
+    "frac_scenes_improved": 1.0,
+    "aoi_mean_diff": {
+     "custom_12p9532_80p1416": 0.10499131566590698,
+     "hyderabad_outskirts": 0.03238909831301717,
+     "krs_reservoir": 0.029429182974893192,
+     "kutch_flats": 0.03186615533214564,
+     "parbhani_rural": 0.022319509841792096
+    },
+    "n_aois": 5,
+    "frac_aois_improved": 1.0,
+    "d_z_aoi": 1.2916002211255093
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.0017998200179982003,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0018",
+    "100% of AOIs share the sign",
+    "|diff|=0.0442 vs MID 0.005",
+    "A better"
+   ]
+  },
+  {
+   "name": "model vs gaussian_fill [ssim_composite]",
+   "metric": "ssim_composite",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.02207180527832723,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.019253551867682357,
+     0.02456106219230663
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.01765185341409612,
+     0.02534232807019739
+    ],
+    "p": 0.00019998000199980003,
+    "n_aois": 5
+   },
+   "effect": {
+    "mean_diff": 0.02207180527832723,
+    "median_diff": 0.02307610433094434,
+    "sd_diff": 0.006282117892652216,
+    "d_z": 3.5134337902418515,
+    "n": 20,
+    "frac_scenes_improved": 1.0,
+    "aoi_mean_diff": {
+     "custom_12p9532_80p1416": 0.02325544811731378,
+     "hyderabad_outskirts": 0.022490483362699626,
+     "krs_reservoir": 0.02661662332862605,
+     "kutch_flats": 0.024492797897911617,
+     "parbhani_rural": 0.013503673685085066
+    },
+    "n_aois": 5,
+    "frac_aois_improved": 1.0,
+    "d_z_aoi": 4.381496956445995
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.0017998200179982003,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0018",
+    "100% of AOIs share the sign",
+    "|diff|=0.02207 vs MID 0.005",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [mIoU]",
+   "metric": "mIoU",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.5881258200341384,
+   "b": 0.5475182493288705,
+   "mean_diff": 0.04060757070526788,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.02388520696558526,
+     0.058504272906678284
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000,
+    "per_class": {
+     "Forest": {
+      "diff": 0.09489589176467217,
+      "ci": [
+       0.05693148730349131,
+       0.13770879936534872
+      ],
+      "p": 0.00019998000199980003
+     },
+     "Agriculture": {
+      "diff": 0.03190558584665182,
+      "ci": [
+       0.004229442936760046,
+       0.053408263003465024
+      ],
+      "p": 0.012598740125987402
+     },
+     "Urban": {
+      "diff": 0.007505114411971325,
+      "ci": [
+       -0.018468196558171793,
+       0.034480504472562665
+      ],
+      "p": 0.6107389261073892
+     },
+     "Bare Land": {
+      "diff": 0.0394606030519945,
+      "ci": [
+       0.00887027774999608,
+       0.07641578819699191
+      ],
+      "p": 0.019998000199980003
+     },
+     "Water": {
+      "diff": 0.02927065845104948,
+      "ci": [
+       0.005775186809783586,
+       0.07861347742850684
+      ],
+      "p": 0.012398760123987601
+     }
+    }
+   },
+   "aoi": {
+    "ci": [
+     0.01100138478378121,
+     0.06631164705757364
+    ],
+    "p": 0.0047995200479952005,
+    "n_valid_boot": 10000,
+    "n_aois": 5,
+    "per_class": {
+     "Forest": {
+      "diff": 0.09489589176467217,
+      "ci": [
+       0.026832504480260713,
+       0.14748093787173744
+      ],
+      "p": 0.0013998600139986002
+     },
+     "Agriculture": {
+      "diff": 0.03190558584665182,
+      "ci": [
+       -0.008358961612977334,
+       0.047828897782157515
+      ],
+      "p": 0.09759024097590241
+     },
+     "Urban": {
+      "diff": 0.007505114411971325,
+      "ci": [
+       -0.042746071051869006,
+       0.031205688856846214
+      ],
+      "p": 0.6401359864013598
+     },
+     "Bare Land": {
+      "diff": 0.0394606030519945,
+      "ci": [
+       -0.0017755089475127769,
+       0.07287401574803151
+      ],
+      "p": 0.13298249165064266
+     },
+     "Water": {
+      "diff": 0.02927065845104948,
+      "ci": [
+       0.0018719580681392737,
+       0.10410330306299097
+      ],
+      "p": 0.020410205102551277
+     }
+    }
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_12p9532_80p1416": -0.019552096199109803,
+     "hyderabad_outskirts": 0.0694526930347279,
+     "krs_reservoir": 0.04320266108821108,
+     "kutch_flats": 0.00615570721676495,
+     "parbhani_rural": 0.018762973488236273
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.02360438772576608,
+    "frac_aois_improved": 0.8,
+    "d_z_aoi": 0.6903360220318506,
+    "aois_with_class": {
+     "Forest": 4,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 3,
+     "Water": 3
+    }
+   },
+   "sign_flip": {
+    "p": 0.25,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.023997600239976002,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.024",
+    "80% of AOIs share the sign",
+    "|diff|=0.04061 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Forest]",
+   "metric": "Forest",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.3954111375839842,
+   "b": 0.30051524581931205,
+   "mean_diff": 0.09489589176467217,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.05693148730349131,
+     0.13770879936534872
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     0.026832504480260713,
+     0.14748093787173744
+    ],
+    "p": 0.0013998600139986002,
+    "n_valid_boot": 10000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_12p9532_80p1416": 0.0,
+     "hyderabad_outskirts": 0.12761966824060123,
+     "krs_reservoir": 0.18982038235830148,
+     "kutch_flats": 0.004685629460997038,
+     "parbhani_rural": 0.041126241752356546
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.07265038436245126,
+    "frac_aois_improved": 0.8,
+    "d_z_aoi": 0.8739512331106751,
+    "aois_with_class": {
+     "Forest": 4,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 3,
+     "Water": 3
+    }
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.008399160083991601,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0084",
+    "80% of AOIs share the sign",
+    "|diff|=0.0949 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Agriculture]",
+   "metric": "Agriculture",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.3607787509453822,
+   "b": 0.3288731650987304,
+   "mean_diff": 0.03190558584665182,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.004229442936760046,
+     0.053408263003465024
+    ],
+    "p": 0.012598740125987402,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.008358961612977334,
+     0.047828897782157515
+    ],
+    "p": 0.09759024097590241,
+    "n_valid_boot": 10000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_12p9532_80p1416": 0.0,
+     "hyderabad_outskirts": 0.013947892614613627,
+     "krs_reservoir": 0.013304173753607207,
+     "kutch_flats": -0.014637970230229724,
+     "parbhani_rural": 0.01952804167312394
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.00642842756222301,
+    "frac_aois_improved": 0.6,
+    "d_z_aoi": 0.46620280569342165,
+    "aois_with_class": {
+     "Forest": 4,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 3,
+     "Water": 3
+    }
+   },
+   "sign_flip": {
+    "p": 0.5,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.2927707229277072,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.293",
+    "60% of AOIs share the sign",
+    "|diff|=0.03191 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Urban]",
+   "metric": "Urban",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.5752588566108358,
+   "b": 0.5677537421988644,
+   "mean_diff": 0.007505114411971325,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.018468196558171793,
+     0.034480504472562665
+    ],
+    "p": 0.6107389261073892,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.042746071051869006,
+     0.031205688856846214
+    ],
+    "p": 0.6401359864013598,
+    "n_valid_boot": 10000,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_12p9532_80p1416": -0.019552096199109803,
+     "hyderabad_outskirts": 0.028493922343763245,
+     "krs_reservoir": 0.0015293913579678062,
+     "kutch_flats": 0.004934808855240336,
+     "parbhani_rural": 0.012396810207336517
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.00556056731303962,
+    "frac_aois_improved": 0.8,
+    "d_z_aoi": 0.3184022719480083,
+    "aois_with_class": {
+     "Forest": 4,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 3,
+     "Water": 3
+    }
+   },
+   "sign_flip": {
+    "p": 0.5625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.6401359864013598,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.64",
+    "80% of AOIs share the sign",
+    "|diff|=0.007505 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Bare Land]",
+   "metric": "Bare Land",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.7599272222534842,
+   "b": 0.7204666192014897,
+   "mean_diff": 0.0394606030519945,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.00887027774999608,
+     0.07641578819699191
+    ],
+    "p": 0.019998000199980003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.0017755089475127769,
+     0.07287401574803151
+    ],
+    "p": 0.13298249165064266,
+    "n_valid_boot": 9880,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_12p9532_80p1416": null,
+     "hyderabad_outskirts": 0.07287401574803151,
+     "krs_reservoir": -0.0017755089475127769,
+     "kutch_flats": 0.029640360781052144,
+     "parbhani_rural": null
+    },
+    "n_aois": 3,
+    "mean_aoi_diff": 0.033579622527190295,
+    "frac_aois_improved": 0.6666666666666666,
+    "d_z_aoi": 0.8959261981542294,
+    "aois_with_class": {
+     "Forest": 4,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 3,
+     "Water": 3
+    }
+   },
+   "sign_flip": {
+    "p": 0.5,
+    "n_aois": 3,
+    "exact": true,
+    "min_attainable_p": 0.25
+   },
+   "p_aoi_adj": 0.2927707229277072,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.293",
+    "67% of AOIs share the sign",
+    "|diff|=0.03946 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Water]",
+   "metric": "Water",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.8492531327770056,
+   "b": 0.8199824743259562,
+   "mean_diff": 0.02927065845104948,
+   "n": 20,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.005775186809783586,
+     0.07861347742850684
+    ],
+    "p": 0.012398760123987601,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     0.0018719580681392737,
+     0.10410330306299097
+    ],
+    "p": 0.020410205102551277,
+    "n_valid_boot": 9994,
+    "n_aois": 5
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_12p9532_80p1416": null,
+     "hyderabad_outskirts": 0.10432796622663004,
+     "krs_reservoir": 0.013134866918691701,
+     "kutch_flats": 0.0,
+     "parbhani_rural": 0.0020008003201280513
+    },
+    "n_aois": 4,
+    "mean_aoi_diff": 0.029865908366362447,
+    "frac_aois_improved": 0.75,
+    "d_z_aoi": 0.5975986049724348,
+    "aois_with_class": {
+     "Forest": 4,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 3,
+     "Water": 3
+    }
+   },
+   "sign_flip": {
+    "p": 0.25,
+    "n_aois": 4,
+    "exact": true,
+    "min_attainable_p": 0.125
+   },
+   "p_aoi_adj": 0.08164082041020511,
+   "p_adjust_method": "holm",
+   "family_size": 9,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0816",
+    "75% of AOIs share the sign",
+    "|diff|=0.02927 vs MID 0.01",
+    "A better"
+   ]
+  }
+ ]
+}

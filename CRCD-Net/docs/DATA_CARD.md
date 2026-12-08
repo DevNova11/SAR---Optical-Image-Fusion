@@ -1,0 +1,91 @@
+# Data card: CRCD-Net Sentinel-1/2 + Dynamic World AOI set (split v2)
+
+> Companion to `docs/MODEL_CARD.md`. This card holds no model results: those are in `docs/MODEL_CARD.md` and `docs/claims.md`.
+> Train and val counts come from file names, GeoTIFF headers and the Dynamic World label files. Test-AOI headers and labels were read only after Phase 5, on 2026-12-05, at the user's request (`tools/phase5_aoi_meta.py`, `results/test_meta.json`).
+
+## 1. Summary
+| field | value |
+|---|---|
+| what | Co-registered Sentinel-1 (VV, VH) and Sentinel-2 (B2, B3, B4, B8) composites, plus Dynamic World class probabilities, for 38 areas of interest (AOIs) in India and the UAE, at 2–7 dates each |
+| files | `data/{aoi}_{date}_{S1,S2,DW}.tif`: 142 scenes (426 GeoTIFFs) |
+| grid | per-AOI UTM zone (auto-detected), 10 m pixels. S1, S2 and DW share one exact grid (CRS, transform, shape). |
+| AOI size | most AOIs ~4.4 km square (±0.02°). `custom_*` AOIs ~2 km (~203 × 203 px). `dubai_islands_v2` ~7 × 8 km (716 × 785 px). |
+| split | `evaluation/splits.json` **v2**, by whole AOI (never by patch): **25 train / 6 val / 7 test**. Every split contains all 5 classes. |
+| selection slice (P2) | `evaluation/fusion_selection.json`: 4 train AOIs (14 scenes) used only for checkpoint and config selection |
+| contract | `DATA_CONTRACT.md`. Band order `[VV, VH, B2, B3, B4, B8]`, float32, nodata −9999. S2 is reflectance 0–1, S1 is dB. |
+| licence / terms | Copernicus Sentinel data (free, full and open). Dynamic World (CC-BY 4.0, Google / WRI). Accessed through Google Earth Engine. Check terms before redistributing. |
+
+| split | AOIs | scenes | complete S1+S2+DW |
+|---|---|---|---|
+| train | 25 (21 for P2 training + 4 selection) | 92 | 92 |
+| val | 6 | 24 | 24 |
+| test (frozen) | 7 | 26 (counted by name) | 26 |
+
+## 2. How it was made (`gee_data_collection.py`, `pull_training_aois.py`, `semantics/dw_labels.py`)
+- **Sentinel-2:** `COPERNICUS/S2_SR_HARMONIZED`, ±45 days around the requested date, scenes with `CLOUDY_PIXEL_PERCENTAGE` < 40.
+  - Each scene is masked with s2cloudless (`COPERNICUS/S2_CLOUD_PROBABILITY`) and the SCL shadow/cirrus classes, then a median composite is taken.
+  - Bands are B2, B3, B4 and B8.
+- **Sentinel-1:** `COPERNICUS/S1_GRD` IW, VV + VH, from the same window.
+  - One orbit pass is used (whichever has more scenes), to avoid mixing geometries.
+  - 7×7 focal-mean speckle filter in linear units, then a median composite in dB.
+- **Dynamic World:** `GOOGLE/DYNAMICWORLD/V1`.
+  - The nearest scene to the date that has at least half the AOI valid.
+  - The 9 class probabilities are stored as uint8 (prob × 200, nodata 255) and nearest-resampled onto the exact S2 grid.
+- **Merged classes:** Forest = trees + shrub_and_scrub; Agriculture = grass + crops + flooded_vegetation; Urban = built; Bare Land = bare + snow_and_ice; Water = water.
+  - Merged probabilities are **summed**.
+  - A pixel is ignored when its merged top probability is < 0.5.
+- **Dates:** mostly dry season (Jan–Mar), about 2 years apart (2016–2025). Some AOIs have monsoon or other-season dates, e.g. 2018-06, 2020-10, 2021-08.
+- **AOI choice:**
+  - The 15 original AOIs were demo and known-story sites.
+  - 8 rural AOIs were screened against ESA WorldCover (≥ 40 % of the intended class) before pulling.
+  - `custom_*` AOIs were pulled through the dashboard's custom-AOI option (`dashboard/Home.py`), which names them by centre latitude/longitude.
+  - City coordinates used as "farmland" came out 50–95 % built and were renamed `*_city` / `*_town`.
+
+## 3. Labels are weak
+Dynamic World is a **pretrained model**, not human ground truth. Every land-cover or change number in this project measures **agreement with DW**. DW itself errs, especially on:
+- bare vs built in desert cities;
+- seasonal agriculture vs grass;
+- shallow or turbid water.
+
+## 4. Known issues (stated honestly)
+1. **Spatial overlap between splits (found 2026-11-24; test checked from its headers on 2026-12-05).** Train/val overlaps were verified from the GeoTIFF header bounds. Test footprints were read from their S2 headers only after Phase 5, at the user's request (`tools/phase5_aoi_meta.py`, `results/test_meta.json`).
+
+   | AOI (split) | overlaps | share of the first AOI's footprint |
+   |---|---|---|
+   | `custom_25p2900_55p3400` (train) | `dubai_islands_v2` (val) | **91 %** (= 7 % of Dubai) |
+   | `custom_25p3333_55p2681` (train) | `dubai_islands_v2` (val) | 6 % |
+   | `custom_25p2986_55p3123` (**test**) | `dubai_islands_v2` (val) | **100 %**: the same centre (25.2985–25.2986 N, 55.3123 E), a ~2 km crop of the 7 × 8 km val AOI |
+   | `bailadila_mining_test` (**test**) | `custom_18p6600_81p2000` (val) | **14 %**: the same centre; the ~2 km val AOI lies wholly inside the ~5.4 km test AOI, and 2 of their 4 dates are identical (2018-02-01, 2023-02-01). Found 2026-12-05, after Phase 5 |
+   | `custom_11p0100_76p9505` (train) | `custom_11p0104_76p9499` (train) | 94 % (the same Coimbatore scene twice; not a cross-split leak) |
+
+   - The test crop's dates (2017-02, 2022-02) differ from val's (2016-02, 2018-06, 2020-10, 2023-02). So it is the same ground, not the same pixels.
+   - Train `custom_25p2900_55p3400` shares the 2017-02-01 date with the test crop, but their footprints do not overlap (about 3 km apart).
+   - Consequences:
+     - the Dubai val numbers are not independent of training;
+     - the Dubai test AOI is not independent of val;
+     - part of the Bailadila test AOI is val ground, on 2 of its 4 dates the same dates, so it is not independent of val either;
+     - Bare Land on val is ~99 % Dubai.
+   - Recommendation: report val and test with and without the Gulf AOIs. Stage D's LORO keeps all four Gulf AOIs in one `gulf` fold.
+   - **All seven test footprints (header check, 2026-12-05):** apart from the two test rows above, no test AOI overlaps a train or val AOI or lies within 10 km of one (LORO's buffer). The Dubai crop is also within 10 km of two train AOIs (`custom_25p2900_55p3400` 3 km, `custom_25p3333_55p2681` 6 km, centre to centre).
+   - Centre distance to the nearest train AOI: Dubai crop 3 km, `custom_12p9532_80p1416` 26 km (`chennai_oragadam`), `krs_reservoir` 62 km, `bailadila_mining_test` 241 km, `hyderabad_outskirts` 245 km, `kutch_flats` 353 km, `parbhani_rural` 489 km. Val by the same method: Dubai 3 km, the other five 61–259 km. So test is not closer to training than val.
+   - Phase 5's pre-registered sensitivity analysis dropped only the Dubai crop. Results without Bailadila, and without both, are post hoc (`docs/claims.md`, section P.1).
+2. **High-nodata scene:** `custom_11p0104_76p6499`, 2021-08-20 (train). Its S1/S2 pair is 89 % nodata, which fails `validate_export.py`'s 60 % gate. It was used as exported. `run_all.py` reports it as a warning.
+3. **Class imbalance:** Bare Land is rare in train (7 % of labelled pixels) and concentrated in one val AOI. Val is much wetter and barer than train: Water 25 % vs 8 %, Bare Land 14 % vs 7 % (table in section 6). Test (counted 2026-12-05, after Phase 5) is the most forested split: Forest 52 %, 59 % of it in Bailadila. Its Bare Land (7 %) is 74 % `kutch_flats` and 22 % the Dubai crop, and its Water (14 %) is 93 % `krs_reservoir`. In `kutch_flats` 55 % of pixels are ignored (DW top probability < 0.5).
+4. **Re-export is not bit-stable:** GEE collections are reprocessed over time. The exported `data/` is the frozen input of record.
+5. **Synthetic clouds:** evaluation hides pixels of cloud-free composites. The data set has no real cloud or shadow labels.
+
+## 5. AOI list
+- **Train (25):** anantapur_city, bandipur_dry_forest, bengaluru_sarjapur, cauvery_rural, chennai_oragadam, chilika_lagoon, chimakurthy_quarry, custom_11p0100_76p9505, custom_11p0104_76p6499, custom_11p0104_76p9499, custom_12p7400_77p8300, custom_25p1181_55p1333 *(selection)*, custom_25p2900_55p3400, custom_25p3333_55p2681, godavari_delta *(selection)*, guntur_city, jaisalmer_desert_town *(selection)*, kolar_town *(selection)*, ludhiana_city, nagarhole_forest, ooty_town, punjab_rural, sandur_mining, thanjavur_city, thar_dunes.
+- **Val (6):** custom_18p6600_81p2000, dubai_islands_v2, madikeri_forest_town, mandya_city, nagarjuna_sagar, telangana_rural.
+- **Test (7, used once in Phase 5 on 2026-12-02):** bailadila_mining_test, custom_12p9532_80p1416, custom_25p2986_55p3123, hyderabad_outskirts, krs_reservoir, kutch_flats, parbhani_rural.
+- **LORO regions (Stage D, train + val only):** deccan_south, east_coast, gulf, northwest, tn_coast, western_ghats (`evaluation/folds/`).
+
+## 6. Statistics
+From `evaluation/folds/aoi_meta.json` (Stage D; train + val only, all dates, DW merged top probability ≥ 0.5). The test column is from `results/test_meta.json` (same rules; computed once on 2026-12-05, after Phase 5, at the user's request).
+
+| quantity | train (25 AOIs) | of which P2 training (21 AOIs, selection slice removed) | val (6 AOIs) | test (7 AOIs) |
+|---|---|---|---|---|
+| scenes (AOI × date, by file name) | 92 | 78 (`experiments.md` records 77 loaded for P2 training) | 24 | 26 |
+| labelled pixels (DW top p ≥ 0.5) | 11.05 M | 9.73 M | 3.76 M | 3.30 M |
+| class fractions F / A / U / B / W | 0.30 / 0.17 / 0.37 / 0.07 / 0.08 | 0.30 / 0.17 / 0.37 / 0.07 / 0.09 | 0.27 / 0.09 / 0.25 / 0.14 / 0.25 | 0.52 / 0.15 / 0.12 / 0.07 / 0.14 |
+| ignored-pixel fraction | not stored (`aoi_meta.json` keeps labelled counts only) | | | 0.26 (by AOI 0.03 to 0.55; `kutch_flats` highest) |

@@ -1,0 +1,46 @@
+"""Paths and limits for the web API. Read once per request from ``current_app.config["CRCD_WEB"]`` when set (tests
+point everything at a temp dir), else from the environment.
+
+    CRCD_DASHBOARD_DATA_DIR   scene GeoTIFFs (default <root>/data; same variable as the Streamlit dashboard)
+    CRCD_WEB_CACHE            rendered PNGs and comparison / change results (default <root>/web_cache)
+    CRCD_WEB_THREADS          torch threads for on-demand inference (default 2: the CPU is busy training)
+    CRCD_FUSION_CKPT / CRCD_CLASSIFIER_CKPT   default checkpoints (handled by dashboard/methods.py)
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, replace
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+@dataclass(frozen=True)
+class WebConfig:
+    root: str
+    data_dir: str
+    cache_dir: str
+    logs_dir: str
+    splits_path: str
+    threads: int = 2
+
+    def with_(self, **kw) -> "WebConfig":
+        return replace(self, **kw)
+
+
+def _int(v, default: int) -> int:
+    try:
+        return max(1, int(v))
+    except (TypeError, ValueError):
+        return default
+
+
+def from_env(root: str = PROJECT_ROOT, env=None) -> WebConfig:
+    env = os.environ if env is None else env
+    return WebConfig(
+        root=root,
+        data_dir=env.get("CRCD_DASHBOARD_DATA_DIR") or os.path.join(root, "data"),
+        cache_dir=env.get("CRCD_WEB_CACHE") or os.path.join(root, "web_cache"),
+        logs_dir=os.path.join(root, "logs"),
+        splits_path=os.path.join(root, "evaluation", "splits.json"),
+        threads=_int(env.get("CRCD_WEB_THREADS"), 2),
+    )

@@ -1,0 +1,523 @@
+"""Web API tests (backend/api/web_routes.py + backend/web/*) with Flask's test client on synthetic GeoTIFFs in a temp
+dir, fake model backends and synthetic logs. No data/ scene, no model, no test-split file is touched.
+
+    python -I -m pytest -q tests/test_web_api.py
+"""
+import io
+import json
+import os
+import sys
+
+import numpy as np
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+rasterio = pytest.importorskip("rasterio")
+flask = pytest.importorskip("flask")
+
+from backend.api.web_routes import web_api, web_ui  # noqa: E402
+from backend.web.config import WebConfig  # noqa: E402
+from dashboard import methods as MT  # noqa: E402
+
+try:
+    import torch
+
+    torch.set_num_threads(2)
+except Exception:  # torch is optional for these tests
+    pass
+
+H = W = 48
+TRAIN, VAL, TEST = "synth_train", "synth_val", "secret_test"
+DATES = ["2020-01-01", "2022-01-01"]
+
+
+# ================================================================ fixtures
+def _write_scene(d, aoi, date, seed=0, change=False):
+    from rasterio.transform import from_origin
+
+    rng = np.random.default_rng(seed)
+    s1 = np.stack([rng.uniform(-20, -5, (H, W)), rng.uniform(-27, -12, (H, W))], -1).astype(np.float32)
+    s2 = rng.uniform(0.02, 0.3, (H, W, 4)).astype(np.float32)
+    s2[:2, :3] = -9999.0  # a few nodata pixels
+    labels = np.zeros((H, W), np.int64)
+    labels[:, W // 2:] = 1
+    labels[H // 2:, :] = 4
+    if change:
+        labels[:10, :10] = 2  # forest -> urban: urban gain + forest loss
+    tr = from_origin(780000, 1430000, 10, 10)
+    kw = dict(driver="GTiff", width=W, height=H, crs="EPSG:32643", transform=tr)
+    for kind, arr in (("S1", s1), ("S2", s2)):
+        with rasterio.open(os.path.join(d, f"{aoi}_{date}_{kind}.tif"), "w", count=arr.shape[-1], dtype="float32",
+                           nodata=-9999.0, **kw) as dst:
+            dst.write(np.moveaxis(arr, -1, 0))
+    dw = np.zeros((9, H, W), np.uint8)
+    for c, b in {0: 1, 1: 2, 2: 6, 3: 7, 4: 0}.items():  # CRCD class -> one DW band
+        dw[b][labels == c] = 200
+    with rasterio.open(os.path.join(d, f"{aoi}_{date}_DW.tif"), "w", count=9, dtype="uint8", nodata=255, **kw) as dst:
+        dst.write(dw)
+
+
+def _fake_backends(calls):
+    def gfill(s2, vis):
+        calls.append("gaussian")
+        return np.full_like(s2, 0.1)
+
+    def load_fusion(path):
+        calls.append(("load_fusion", os.path.basename(path)))
+        return "FUSION"
+
+    def ffill(h, s1, s2, valid, hide):
+        calls.append("fusion")
+        return np.full_like(s2, 0.15)
+
+    def load_clf(path):
+        calls.append(("load_clf", os.path.basename(path)))
+        return "CLF"
+
+    def classify(h, s1, s2, valid, vis_opt):
+        calls.append(("classify", vis_opt is not None))
+        p = np.zeros(s2.shape[:2] + (5,), np.float32)
+        p[..., 0] = 0.6
+        p[:, W // 2:, 1] = 1.0
+        p[H // 2:, :, 4] = 2.0
+        return p
+
+    def rule(s1, s2, valid):
+        return np.full(s2.shape[:2], 2, np.int32)
+
+    return MT.Backends(gfill, load_fusion, ffill, load_clf, classify, rule)
+
+
+def _mask_fn(shape, fraction, seed):
+    m = np.zeros(shape, bool)
+    k = max(1, int(round(shape[0] * fraction)))
+    m[seed % 5: seed % 5 + k, 5: 5 + k] = True
+    return m
+
+
+def _logs(d):
+    os.makedirs(d)
+    lvl = {
+        "overall": {"model": {"psnr": 21.4, "ssim": 0.49, "rmse": 0.05, "sam_deg": 8.2},
+                    "gaussian_fill": {"psnr": 20.9, "ssim": 0.48, "rmse": 0.052, "sam_deg": 8.4}},
+        "by_class": {"model": {"Forest": {"psnr": 23.4}}},
+        "by_aoi": {VAL: {"model": {"psnr": 12.5}}, TEST: {"model": {"psnr": 99.0}}},
+        "bootstrap_model_vs_gaussian": {"psnr": {"mean_gain": 0.41, "n_scenes": 24, "n_aois": 6,
+                                                 "scene_ci95": [0.21, 0.64], "aoi_p_gain_le_0": 0.0016}},
+        "downstream": {"model": {"mIoU": 0.43, "iou": [0.5] * 5}, "gaussian_fill": {"mIoU": 0.46, "iou": [0.5] * 5}},
+        "downstream_bootstrap_model_vs_gaussian": {"gain": -0.027, "scene_ci95": [-0.05, 0.0], "p_gain_le_0": 0.96},
+    }
+    json.dump({"ckpt": "fusion\\weights\\exp\\e01_crcdnet_v2.pt", "split": "val", "n_scenes": 24,
+               "config": {"arch": "dual_unet", "depth": 4}, "levels": {"headline_25": lvl}},
+              open(os.path.join(d, "eval_e01_crcdnet_v2_val.json"), "w"))
+    json.dump({"raw": {"split": "val", "fusion": ["fusion\\weights\\exp\\e01_crcdnet_v2.pt"], "scenes": [{}]},
+               "aggregate": {"headline_25": {
+                   "rows": {"nofill | trained:classifier_dw": {"hidden": {"mIoU_mean": 0.44, "n": 1}, "whole": {"mIoU_mean": 0.62}},
+                            "gaussian | trained:classifier_dw": {"hidden": {"mIoU_mean": 0.46}, "whole": {"mIoU_mean": 0.63}}},
+                   "contrasts": {"nofill vs gaussian | trained:classifier_dw": {"diff": -0.018, "ci95": [-0.07, 0.03],
+                                                                                "p_le_0": 0.81}}}}},
+              open(os.path.join(d, "landcover_benchmark_dev_p1_val.json"), "w"))
+    json.dump({"name": "p2_unet_full_s0", "config": {"arch": "dual_unet", "protocol": "P2"}, "params": 3103180,
+               "select": {"trained_crcdnet": {"psnr": 20.7}, "gaussian_fill_no_sar": {"psnr": 20.4}}},
+              open(os.path.join(d, "p2_unet_full_s0.json"), "w"))
+    json.dump({"ckpt": "semantics\\weights\\classifier_dw.pt",
+               "stories": {VAL: {"class": "Urban", "clf_delta": 0.1, "dw_delta": 0.2, "pass": True, "dates": []},
+                           TEST: {"class": "Water", "clf_delta": 0.3, "dw_delta": 0.3, "pass": True, "dates": []}}},
+              open(os.path.join(d, "story_shipped_classifier.json"), "w"))
+    json.dump({"secret": 1}, open(os.path.join(d, "eval_leak_test.json"), "w"))  # *_test.json: never read
+    open(os.path.join(d, "eval_broken_val.json"), "w").write("{not json")
+
+
+@pytest.fixture
+def env(tmp_path):
+    root = tmp_path / "root"
+    data = root / "data"
+    data.mkdir(parents=True)
+    for i, d in enumerate(DATES):
+        _write_scene(str(data), TRAIN, d, seed=i, change=(i == 1))
+        _write_scene(str(data), VAL, d, seed=10 + i)
+        _write_scene(str(data), TEST, d, seed=20 + i)
+    (root / "evaluation").mkdir()
+    (root / "evaluation" / "splits.json").write_text(json.dumps({"train": [TRAIN], "val": [VAL], "test": [TEST]}))
+    for p in ("fusion/weights/exp/p2_fake_s0.pt", "semantics/weights/classifier_dw.pt"):
+        os.makedirs(os.path.dirname(root / p), exist_ok=True)
+        (root / p).write_bytes(b"x")
+    _logs(str(root / "logs"))
+    cfg = WebConfig(root=str(root), data_dir=str(data), cache_dir=str(root / "web_cache"), logs_dir=str(root / "logs"),
+                    splits_path=str(root / "evaluation" / "splits.json"), threads=2)
+    calls = []
+    app = flask.Flask(__name__)
+    app.config.update(CRCD_WEB=cfg, CRCD_WEB_BACKENDS=_fake_backends(calls), CRCD_WEB_MASK_FN=_mask_fn,
+                      CRCD_WEB_DIST=str(tmp_path / "dist"), TESTING=True)
+    app.register_blueprint(web_api)
+    app.register_blueprint(web_ui)
+    return {"client": app.test_client(), "cfg": cfg, "calls": calls, "root": root, "tmp": tmp_path}
+
+
+def _png_size(data):
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(data))
+    return im.size, im.mode
+
+
+# ================================================================ catalogue + guard
+def test_aois_list_train_and_val_only(env):
+    r = env["client"].get("/api/web/aois")
+    assert r.status_code == 200
+    body = r.get_json()
+    names = {a["aoi"] for a in body["aois"]}
+    assert names == {TRAIN, VAL}
+    assert TEST not in r.get_data(as_text=True)
+    a = next(x for x in body["aois"] if x["aoi"] == VAL)
+    assert a["split"] == "val" and a["dates"] == DATES and a["dw_dates"] == DATES
+    s, w, n, e = a["bounds"]
+    assert -90 < s < n < 90 and -180 < w < e < 180 and a["center"][0] == pytest.approx((s + n) / 2, abs=1e-4)
+    assert body["counts"] == {"train": 1, "val": 1, "test_withheld": 1, "scenes": 4}
+
+
+@pytest.mark.parametrize("name", [TEST, TEST.upper(), "Secret_Test"])
+def test_test_split_aoi_refused_everywhere(env, name):
+    c = env["client"]
+    d = DATES[0]
+    for resp in (c.get(f"/api/web/aois/{name}"),
+                 c.get(f"/api/web/layer/{name}/{d}/s2_rgb.png"),
+                 c.post("/api/web/compare", json={"aoi": name, "date": d, "cloud": 0.25, "methods": ["baseline"]}),
+                 c.get(f"/api/web/change?aoi={name}&d1={DATES[0]}&d2={DATES[1]}")):
+        assert resp.status_code == 403, resp.get_data(as_text=True)
+        assert "test split" in resp.get_json()["error"]
+    assert not os.path.exists(os.path.join(env["cfg"].cache_dir, "layers", name))
+    assert env["calls"] == []  # nothing was run
+
+
+def test_bad_names_dates_and_unknown_aoi(env):
+    c = env["client"]
+    assert c.get("/api/web/aois/nope").status_code == 404
+    assert c.get(f"/api/web/layer/{VAL}/2020-13-1x/s2_rgb.png").status_code == 400
+    assert c.get(f"/api/web/layer/{VAL}/1999-01-01/s2_rgb.png").status_code == 404
+    assert c.get(f"/api/web/layer/{VAL}/{DATES[0]}/nope.png").status_code == 404
+    assert c.get("/api/web/layer/..%2Fevil/2020-01-01/s2_rgb.png").status_code in (400, 404)
+
+
+def test_unreadable_splits_fails_closed(env):
+    os.remove(env["cfg"].splits_path)
+    c = env["client"]
+    assert c.get("/api/web/aois").status_code == 503
+    assert c.get(f"/api/web/layer/{VAL}/{DATES[0]}/s2_rgb.png").status_code == 503
+    assert c.get("/api/web/results").status_code == 503
+
+
+# ================================================================ layers
+@pytest.mark.parametrize("layer", ["s2_rgb", "s2_nir", "s1_false", "dw_labels"])
+def test_layers_render_and_cache(env, layer):
+    c = env["client"]
+    r = c.get(f"/api/web/layer/{VAL}/{DATES[0]}/{layer}.png")
+    assert r.status_code == 200 and r.mimetype == "image/png"
+    assert _png_size(r.data) == ((W, H), "RGBA")
+    path = os.path.join(env["cfg"].cache_dir, "layers", VAL, DATES[0], f"{layer}.png")
+    assert os.path.isfile(path)
+    assert open(os.path.join(env["cfg"].cache_dir, ".gitignore")).read().strip().endswith("*")
+    mtime = os.path.getmtime(path)
+    assert c.get(f"/api/web/layer/{VAL}/{DATES[0]}/{layer}.png").status_code == 200
+    assert os.path.getmtime(path) == mtime  # served from the disk cache
+
+
+def test_nodata_pixels_are_transparent(env):
+    from PIL import Image
+
+    r = env["client"].get(f"/api/web/layer/{VAL}/{DATES[0]}/s2_rgb.png")
+    im = np.asarray(Image.open(io.BytesIO(r.data)))
+    assert im[0, 0, 3] == 0 and im[10, 10, 3] == 255
+
+
+# ================================================================ compare
+def test_compare_runs_three_methods_and_caches(env):
+    c = env["client"]
+    body = {"aoi": VAL, "date": DATES[0], "cloud": 0.25, "seed": 1}
+    r = c.post("/api/web/compare", json=body)
+    assert r.status_code == 200, r.get_data(as_text=True)
+    m = r.get_json()
+    assert m["cached"] is False and m["settings"]["split"] == "val"
+    assert [x["method"] for x in m["methods"]] == list(MT.METHODS)
+    assert all(x["status"] == "ok" for x in m["methods"])
+    assert m["settings"]["fusion_ckpt"] == "fusion/weights/exp/p2_fake_s0.pt"
+    assert m["settings"]["classifier_ckpt"] == "semantics/weights/classifier_dw.pt"
+    base, fus, ca = (next(x for x in m["methods"] if x["method"] == k) for k in ("baseline", "fusion", "cloud_aware"))
+    assert set(base["images"]) == {"filled", "landcover", "agreement"} and "filled" not in ca["images"]
+    assert base["scores"]["psnr_hidden"] is not None and ca["scores"]["psnr_hidden"] is None
+    assert 0 <= base["scores"]["miou_hidden"] <= 1 and len(base["scores"]["iou_hidden"]) == 5
+    assert 0 < m["scene"]["hidden_fraction"] < 1 and m["label_fractions_hidden"] is not None
+    assert "not ground truth" in m["disclaimer"]
+    for url in [*m["reference"].values(), *base["images"].values(), *fus["images"].values()]:
+        img = c.get(url)
+        assert img.status_code == 200 and img.mimetype == "image/png", url
+    n_calls = len(env["calls"])
+    r2 = c.post("/api/web/compare", json=body).get_json()
+    assert r2["cached"] is True and r2["key"] == m["key"] and len(env["calls"]) == n_calls
+    r3 = c.post("/api/web/compare", json={**body, "seed": 2}).get_json()
+    assert r3["key"] != m["key"]
+
+
+def test_compare_validation(env):
+    c = env["client"]
+    ok = {"aoi": VAL, "date": DATES[0]}
+    assert c.post("/api/web/compare", json={**ok, "cloud": 0.9}).status_code == 400
+    assert c.post("/api/web/compare", json={**ok, "seed": -1}).status_code == 400
+    assert c.post("/api/web/compare", json={**ok, "seed": 1.5}).status_code == 400
+    assert c.post("/api/web/compare", json={**ok, "methods": ["magic"]}).status_code == 400
+    assert c.post("/api/web/compare", data="nope", content_type="text/plain").status_code == 400
+    # a client can never name an arbitrary file to unpickle
+    r = c.post("/api/web/compare", json={**ok, "fusion_ckpt": "../../evil.pt", "methods": ["fusion"]})
+    assert r.status_code == 400 and "unknown fusion checkpoint" in r.get_json()["error"]
+    assert env["calls"] == []
+
+
+def test_compare_missing_classifier_degrades(env):
+    os.remove(env["root"] / "semantics" / "weights" / "classifier_dw.pt")
+    r = env["client"].post("/api/web/compare", json={"aoi": TRAIN, "date": DATES[0], "cloud": 0.3})
+    m = r.get_json()
+    st = {x["method"]: x for x in m["methods"]}
+    assert st["cloud_aware"]["status"] == "unavailable" and st["baseline"]["classifier"] == "rule"
+    assert "rule-based" in st["baseline"]["message"]
+
+
+def test_cached_png_routes_reject_bad_keys(env):
+    c = env["client"]
+    assert c.get("/api/web/compare/zzz/true_optical.png").status_code == 404
+    assert c.get("/api/web/compare/0123456789abcdef0123/..%2Fmanifest.json").status_code == 404
+    assert c.get("/api/web/change/0123456789abcdef0123/t1.png").status_code == 404
+
+
+# ================================================================ change
+def test_change_dw_source(env):
+    c = env["client"]
+    r = c.get(f"/api/web/change?aoi={TRAIN}&d1={DATES[1]}&d2={DATES[0]}&source=dw")  # reversed: ordered server-side
+    assert r.status_code == 200, r.get_data(as_text=True)
+    m = r.get_json()
+    assert (m["settings"]["d1"], m["settings"]["d2"]) == tuple(DATES)
+    assert m["by_type"]["urban_gain"] > 0 and m["by_type"]["forest_loss"] > 0
+    assert m["top_changes"][0] == {"from": "Forest", "to": "Urban", "fraction": pytest.approx(m["by_type"]["urban_gain"])}
+    assert len(m["transitions"]) == 5 and sum(map(sum, m["transitions"])) == pytest.approx(1.0)
+    assert m["agreement"] is None
+    for url in m["images"].values():
+        assert c.get(url).status_code == 200
+    assert c.get(f"/api/web/change?aoi={TRAIN}&d1={DATES[0]}&d2={DATES[1]}&source=dw").get_json()["cached"] is True
+
+
+def test_change_classifier_source_scores_against_dw(env):
+    r = env["client"].get(f"/api/web/change?aoi={VAL}&d1={DATES[0]}&d2={DATES[1]}&source=classifier")
+    assert r.status_code == 200, r.get_data(as_text=True)
+    m = r.get_json()
+    assert m["maps"].startswith("trained classifier") and set(m["agreement"]) == {"urban_gain", "forest_loss", "water_change"}
+    assert ("classify", False) in env["calls"]
+
+
+def test_change_validation(env):
+    c = env["client"]
+    assert c.get(f"/api/web/change?aoi={VAL}&d1={DATES[0]}&d2={DATES[0]}").status_code == 400
+    assert c.get(f"/api/web/change?aoi={VAL}&d1={DATES[0]}").status_code == 400
+    assert c.get(f"/api/web/change?aoi={VAL}&d1={DATES[0]}&d2={DATES[1]}&source=x").status_code == 400
+
+
+# ================================================================ meta + results
+def test_meta(env):
+    m = env["client"].get("/api/web/meta").get_json()
+    assert [x["id"] for x in m["methods"]] == list(MT.METHODS)
+    assert [x["name"] for x in m["classes"]] == ["Forest", "Agriculture", "Urban", "Bare Land", "Water"]
+    assert m["counts"]["test_withheld"] == 1 and m["checkpoints"]["fusion"]["default"].endswith("p2_fake_s0.pt")
+    assert TEST not in json.dumps(m)
+
+
+def test_results_normalised_scrubbed_and_degrading(env):
+    r = env["client"].get("/api/web/results")
+    assert r.status_code == 200
+    body = r.get_json()
+    text = json.dumps(body)
+    assert TEST not in text and "secret" not in text  # test AOI scrubbed, *_test.json never read
+    fe = body["fusion_eval"][0]
+    assert fe["run"] == "e01_crcdnet_v2" and fe["ckpt"] == "e01_crcdnet_v2"
+    g = fe["levels"]["headline_25"]["gain"]["psnr"]
+    assert g["mean"] == pytest.approx(0.41) and g["ci95"] == [0.21, 0.64]
+    assert fe["levels"]["headline_25"]["downstream"]["gaussian_fill"] == pytest.approx(0.46)
+    lc = body["landcover"][0]["levels"]["headline_25"]
+    assert {x["pipeline"] for x in lc["rows"]} == {"nofill", "gaussian"}
+    assert lc["contrasts"][0]["diff"] == pytest.approx(-0.018) and lc["contrasts"][0]["p_le_0"] == pytest.approx(0.81)
+    assert lc["contrasts"][0]["p"] is None  # a one-sided P(diff <= 0) is never reported as a two-sided p
+    assert body["training_runs"][0]["protocol"] == "P2"
+    assert [s["aoi"] for s in body["stories"][0]["stories"]] == [VAL]
+    assert any(e["file"].endswith("eval_broken_val.json") for e in body["errors"])
+    assert any("stageA" in m for m in body["missing"]) and any("classifier_benchmark" in m for m in body["missing"])
+    assert body["stage_a"] is None
+    assert body["superseded"] == []
+
+
+def test_results_rescored_eval_replaces_its_original(env):
+    logs = env["cfg"].logs_dir
+    orig = json.load(open(os.path.join(logs, "eval_e01_crcdnet_v2_val.json")))
+    rescored = json.loads(json.dumps(orig))
+    rescored["levels"]["headline_25"]["bootstrap_model_vs_gaussian"]["ssim_composite"] = {"mean_gain": 0.009}
+    json.dump(rescored, open(os.path.join(logs, "eval_E_e01_crcdnet_v2_val.json"), "w"))
+    other = json.loads(json.dumps(orig))
+    other["ckpt"] = "fusion\\weights\\exp\\something_else.pt"  # same name pattern, different checkpoint: not a rescore
+    json.dump(orig, open(os.path.join(logs, "eval_p2_unet_full_s0_val.json"), "w"))
+    json.dump(other, open(os.path.join(logs, "eval_E_p2_unet_full_s0_val.json"), "w"))
+    json.dump(orig, open(os.path.join(logs, "eval_E_orphan_val.json"), "w"))  # no original to replace
+
+    body = env["client"].get("/api/web/results").get_json()
+    runs = [e["run"] for e in body["fusion_eval"]]
+    assert "e01_crcdnet_v2" not in runs and runs.count("E_e01_crcdnet_v2") == 1
+    fe = next(e for e in body["fusion_eval"] if e["run"] == "E_e01_crcdnet_v2")
+    assert fe["supersedes"] == "eval_e01_crcdnet_v2_val.json" and "ssim_composite" in fe["levels"]["headline_25"]["gain"]
+    assert {"p2_unet_full_s0", "E_p2_unet_full_s0", "E_orphan"} <= set(runs)
+    assert body["superseded"] == [{"file": "eval_e01_crcdnet_v2_val.json", "by": "eval_E_e01_crcdnet_v2_val.json"}]
+
+
+def test_supersede_rescored_keeps_order_and_needs_same_split():
+    from backend.web.results import supersede_rescored
+
+    evals = [{"run": "a", "file": "eval_a_val.json", "ckpt": "a", "split": "val"},
+             {"run": "b", "file": "eval_b_val.json", "ckpt": "b", "split": "val"},
+             {"run": "E_b", "file": "eval_E_b_val.json", "ckpt": "b", "split": "val"},
+             {"run": "E_a", "file": "eval_E_a_val.json", "ckpt": "a", "split": "train"}]
+    kept, replaced = supersede_rescored(evals)
+    assert [e["run"] for e in kept] == ["a", "E_b", "E_a"]
+    assert replaced == [{"file": "eval_b_val.json", "by": "eval_E_b_val.json"}]
+    assert supersede_rescored([]) == ([], [])
+
+
+def test_results_stage_a_appears_when_written(env):
+    sa = os.path.join(env["cfg"].logs_dir, "stageA")
+    os.makedirs(sa)
+    json.dump({"name": "r0_d4_w32_early", "config": {"arch": "flex", "depth": 4}, "select": {"trained_crcdnet": {"psnr": 21.0}}},
+              open(os.path.join(sa, "r0_d4_w32_early.json"), "w"))
+    json.dump({"n_rung0": 63, "promoted": ["r0_d4_w32_early"]}, open(os.path.join(sa, "promote1.json"), "w"))
+    body = env["client"].get("/api/web/results").get_json()
+    assert body["stage_a"]["runs"][0]["name"] == "r0_d4_w32_early" and "promote1" in body["stage_a"]["deciders"]
+
+
+def test_results_without_logs(env):
+    import shutil
+
+    shutil.rmtree(env["cfg"].logs_dir)
+    body = env["client"].get("/api/web/results").get_json()
+    assert body["fusion_eval"] == [] and body["missing"]
+
+
+# ================================================================ app wiring + built app
+def test_spa_route_and_app_registration(env):
+    c = env["client"]
+    r = c.get("/app/")
+    assert r.status_code == 404 and "npm run build" in r.get_json()["error"]
+    dist = env["tmp"] / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>CRCD-Net</title>")
+    (dist / "assets" / "a.js").write_text("console.log(1)")
+    assert b"CRCD-Net" in c.get("/app/").data and b"CRCD-Net" in c.get("/app/explorer").data
+    assert c.get("/app/assets/a.js").data == b"console.log(1)"
+    (dist / "assets" / "w.mjs").write_text("self.onmessage = () => {}")
+    r = c.get("/app/assets/w.mjs")
+    assert r.status_code == 200 and r.mimetype == "text/javascript"  # module workers need a JS MIME type
+
+
+def test_main_app_registers_web_blueprints():
+    import app as main_app
+
+    rules = {r.rule for r in main_app.app.url_map.iter_rules()}
+    assert {"/api/web/meta", "/api/web/compare", "/api/web/results", "/api/web/provenance", "/app/"} <= rules
+    assert "/api/health" in rules  # the existing API is untouched
+
+
+# ================================================================ provenance (rule-based screening)
+def test_provenance_runs_the_real_engine_on_real_dates_and_caches(env):
+    c = env["client"]
+    p = c.get(f"/api/web/provenance?aoi={VAL}&peek=1")  # nothing cached yet: peek never starts the engine
+    assert p.status_code == 404 and "not run yet" in p.get_json()["error"]
+    assert not any(n == "manifest.json" for _, _, fs in os.walk(env["cfg"].cache_dir) for n in fs)
+    r = c.get(f"/api/web/provenance?aoi={VAL}")
+    assert r.status_code == 200, r.get_data(as_text=True)
+    b = r.get_json()
+    assert b["settings"] == {"aoi": VAL, "split": "val", "dates": DATES} and b["cached"] is False
+    assert b["shape"] == [H, W] and len(b["frames"]) == 2
+    assert b["engine"]["evaluated"] is False and b["disclaimer"].startswith("Rule-based screening")
+    assert b["metrics"]["interpolated_observation_dates"] == []
+    for f in b["frames"]:
+        assert set(f["images"]) == {"optical", "sar", "fused", "w_sar", "landcover"}
+        assert 0.0 <= f["w_sar_mean"] <= 1.0 and abs(sum(f["class_fractions"]) - 1.0) < 1e-6
+    assert set(b["maps"]) == {"transition", "persistence", "evidence", "confidence", "priority"}
+    assert set(b["legends"]) == {"transition", "persistence", "evidence", "confidence", "priority"}
+    assert all(e["color"].startswith("#") and e["label"] for lg in b["legends"].values() for e in lg)
+    assert set(b["map_shares"]) == set(b["maps"])
+    for name, rows in b["map_shares"].items():  # one row per legend entry, counted over the drawn pixels only
+        assert [r["id"] for r in rows] == [e["id"] for e in b["legends"][name]]
+        assert all(r["pixels"] >= 0 and 0.0 <= r["fraction"] <= 1.0 for r in rows)
+    for name in ("evidence", "confidence", "priority"):  # drawn over the changed pixels, so they sum to that share
+        assert abs(sum(r["fraction"] for r in b["map_shares"][name]) - b["changed_fraction"]) < 1e-9
+    assert abs(sum(r["fraction"] for r in b["map_shares"]["persistence"]) - b["moved_fraction"]) < 1e-9
+    assert b["changed_fraction"] <= b["moved_fraction"] <= 1.0
+    for url in [*b["maps"].values(), *b["frames"][0]["images"].values()]:
+        img = c.get(url)
+        assert img.status_code == 200 and img.mimetype == "image/png"
+        assert _png_size(img.data) == ((W, H), "RGBA")
+    assert b["hotspots_total"] == len(b["hotspots"]) or len(b["hotspots"]) == 400
+    for h in b["hotspots"]:
+        assert h["first_detected"] in DATES and h["first_detected_interpolated"] is False
+    again = c.get(f"/api/web/provenance?aoi={VAL}&dates={DATES[1]},{DATES[0]}").get_json()
+    assert again["cached"] is True and again["key"] == b["key"]
+    peeked = c.get(f"/api/web/provenance?aoi={VAL}&peek=1").get_json()
+    assert peeked["cached"] is True and peeked["key"] == b["key"] and peeked["maps"] == b["maps"]
+    assert TEST not in r.get_data(as_text=True)
+
+
+def test_provenance_guard_and_validation(env):
+    c = env["client"]
+    for name in (TEST, TEST.upper()):
+        for q in ("", "&peek=1"):
+            r = c.get(f"/api/web/provenance?aoi={name}{q}")
+            assert r.status_code == 403 and "test split" in r.get_json()["error"]
+    assert not os.path.exists(os.path.join(env["cfg"].cache_dir, "provenance"))
+    assert c.get("/api/web/provenance").status_code == 400
+    assert c.get(f"/api/web/provenance?aoi={VAL}&dates={DATES[0]}").status_code == 400  # one date
+    assert c.get(f"/api/web/provenance?aoi={VAL}&dates={DATES[0]},1999-01-01").status_code == 400
+    assert c.get(f"/api/web/provenance?aoi={VAL}&dates=2020-13-1x,{DATES[0]}").status_code == 400
+    assert c.get("/api/web/provenance/0123456789abcdef0123/x.png").status_code == 404
+    assert c.get("/api/web/provenance/nope/priority.png").status_code == 404
+
+
+def test_provenance_refuses_an_engine_run_with_interpolated_dates(env):
+    from types import SimpleNamespace
+
+    def fake(aoi, dates, data_dir):
+        return SimpleNamespace(metrics={"interpolated_observation_dates": [dates[0]]})
+
+    env["client"].application.config["CRCD_WEB_PROVENANCE_FN"] = fake
+    r = env["client"].get(f"/api/web/provenance?aoi={TRAIN}")
+    assert r.status_code == 503 and "interpolation" in r.get_json()["error"]
+    assert not any(n.endswith(".png") for _, _, fs in os.walk(env["cfg"].cache_dir) for n in fs if "provenance" in _)
+
+
+def test_transition_groups_and_date_parsing():
+    from backend.web import provenance as PRV
+
+    traj = np.zeros((3, 2, 3), np.int64)  # Forest everywhere at T1
+    traj[1:, 0, 0] = 2  # -> Urban: urban expansion
+    traj[1:, 0, 1] = 3  # -> Bare Land: vegetation loss
+    traj[1, 0, 2] = 4  # Water at T2 only, Forest again at T3: changed, then changed back
+    traj[2, 1, 0] = 4  # -> Water at T3 (Forest -> Water: inundation)
+    g = PRV.transition_groups(traj)
+    ids = [x[0] for x in PRV.TRANSITION_GROUPS]
+    assert ids[g[0, 0]] == "urban" and ids[g[0, 1]] == "veg_loss" and ids[g[0, 2]] == "seasonal"
+    assert ids[g[1, 0]] == "water" and g[1, 1] == -1 and g[1, 2] == -1
+    assert PRV.parse_dates(None, ["a", "b", "c"]) == ["a", "b", "c"]
+    assert PRV.parse_dates(None, [f"d{i}" for i in range(10)]) == [f"d{i}" for i in range(2, 10)]
+    assert PRV.parse_dates("c, a,a", ["a", "b", "c"]) == ["a", "c"]
+    for bad in ("a", "a,z"):
+        with pytest.raises(Exception):
+            PRV.parse_dates(bad, ["a", "b", "c"])
+    lg = PRV.legends()
+    assert [e["label"] for e in lg["priority"]] == ["Low", "Medium", "High", "Critical"]
+    lm = np.array([[0, 0, 1], [2, 0, 3]])  # level 0 everywhere a pixel did not change, as the engine leaves it
+    mask = np.array([[False, True, True], [True, False, True]])
+    sh = PRV.map_shares(lm, PRV.PRIORITY, mask, n_valid=6)
+    assert [r["pixels"] for r in sh] == [1, 1, 1, 1] and abs(sum(r["fraction"] for r in sh) - 4 / 6) < 1e-12

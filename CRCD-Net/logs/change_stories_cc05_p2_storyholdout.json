@@ -1,0 +1,3362 @@
+{
+ "thresholds": "logs/change_thresholds_cc05_p2_storyholdout.json",
+ "models": [
+  "head:cc05_p2_storyholdout_s0",
+  "head:cc05_p2_storyholdout_s1",
+  "head:cc05_p2_storyholdout_s2"
+ ],
+ "fills": [
+  "gaussian",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s2"
+ ],
+ "levels": [
+  "headline_25"
+ ],
+ "scenarios": [
+  "t2",
+  "both"
+ ],
+ "stories": {
+  "bengaluru_sarjapur": {
+   "class": "Urban",
+   "expected_sign": 1,
+   "type": "urban_gain",
+   "t1": "2019-02-01",
+   "t2": "2024-02-01",
+   "n_dates": 4,
+   "split": "train",
+   "train_footprints_inside": [],
+   "train_footprint_px_frac": 0.0,
+   "dw_coverage": {
+    "2019-02-01": {
+     "labelled": 0.7387669330254875,
+     "no_data": 0.0
+    },
+    "2020-10-02": {
+     "labelled": 0.7771951749619648,
+     "no_data": 0.0
+    },
+    "2022-06-02": {
+     "labelled": 0.7414037335450633,
+     "no_data": 0.003834597998790974
+    },
+    "2024-02-01": {
+     "labelled": 0.8111635205945219,
+     "no_data": 0.0
+    }
+   },
+   "t2_only_labelled": {
+    "px_frac": 0.14917431027174255,
+    "dw_t2": {
+     "Forest": 0.11148730350665055,
+     "Agriculture": 0.03422007255139057,
+     "Urban": 0.8542926239419589,
+     "Bare Land": 0.0,
+     "Water": 0.0
+    }
+   },
+   "rows": [
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s0",
+     "level": null,
+     "scenario": "none",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.053978937042739004,
+        "gross_ratio": 1.996975806451613
+       },
+       "calibrated": {
+        "gross": 0.016594231529039907,
+        "gross_ratio": 0.6139112903225807,
+        "bin": 76
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s1",
+     "level": null,
+     "scenario": "none",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.11347566043134102,
+        "gross_ratio": 4.198084677419355
+       },
+       "calibrated": {
+        "gross": 0.014700472758484448,
+        "gross_ratio": 0.5438508064516129,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s2",
+     "level": null,
+     "scenario": "none",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.09842095941361599,
+        "gross_ratio": 3.6411290322580645
+       },
+       "calibrated": {
+        "gross": 0.02190765541764874,
+        "gross_ratio": 0.8104838709677419,
+        "bin": 87
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.04074987397648469,
+        "gross_ratio": 1.5075604838709677
+       },
+       "calibrated": {
+        "gross": 0.01491845937955558,
+        "gross_ratio": 0.5519153225806451,
+        "bin": 72
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.07352961212005613,
+        "gross_ratio": 2.7202620967741935
+       },
+       "calibrated": {
+        "gross": 0.030163898690717856,
+        "gross_ratio": 1.1159274193548387,
+        "bin": 72
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.09299854221447158,
+        "gross_ratio": 3.440524193548387
+       },
+       "calibrated": {
+        "gross": 0.009318928050790883,
+        "gross_ratio": 0.344758064516129,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.13412989277783077,
+        "gross_ratio": 4.962197580645162
+       },
+       "calibrated": {
+        "gross": 0.011566915080586928,
+        "gross_ratio": 0.4279233870967742,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.08588672870202592,
+        "gross_ratio": 3.17741935483871
+       },
+       "calibrated": {
+        "gross": 0.024101145792177005,
+        "gross_ratio": 0.891633064516129,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.11844848022452623,
+        "gross_ratio": 4.382056451612904
+       },
+       "calibrated": {
+        "gross": 0.019795910026022153,
+        "gross_ratio": 0.732358870967742,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.06731699341952888,
+        "gross_ratio": 2.490423387096774
+       },
+       "calibrated": {
+        "gross": 0.02385591084347198,
+        "gross_ratio": 0.8825604838709677,
+        "bin": 66
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.1532990912682734,
+        "gross_ratio": 5.671370967741935
+       },
+       "calibrated": {
+        "gross": 0.0880257224212864,
+        "gross_ratio": 3.256552419354839,
+        "bin": 66
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.08035531819234594,
+        "gross_ratio": 2.972782258064516
+       },
+       "calibrated": {
+        "gross": 0.009087317265902806,
+        "gross_ratio": 0.3361895161290323,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.18973010531478632,
+        "gross_ratio": 7.019153225806452
+       },
+       "calibrated": {
+        "gross": 0.05919699178462922,
+        "gross_ratio": 2.1900201612903225,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.06510987888118366,
+        "gross_ratio": 2.4087701612903225
+       },
+       "calibrated": {
+        "gross": 0.01831087616997507,
+        "gross_ratio": 0.6774193548387097,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.14427989482145534,
+        "gross_ratio": 5.337701612903226
+       },
+       "calibrated": {
+        "gross": 0.05030041281216365,
+        "gross_ratio": 1.8608870967741935,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.06423793239689914,
+        "gross_ratio": 2.3765120967741935
+       },
+       "calibrated": {
+        "gross": 0.021389937192604805,
+        "gross_ratio": 0.7913306451612904,
+        "bin": 65
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.151895802395128,
+        "gross_ratio": 5.619455645161291
+       },
+       "calibrated": {
+        "gross": 0.10561451790896334,
+        "gross_ratio": 3.907258064516129,
+        "bin": 65
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.07820270030926851,
+        "gross_ratio": 2.8931451612903225
+       },
+       "calibrated": {
+        "gross": 0.015368056785514788,
+        "gross_ratio": 0.5685483870967741,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.19441681766781563,
+        "gross_ratio": 7.192540322580645
+       },
+       "calibrated": {
+        "gross": 0.09737189879971117,
+        "gross_ratio": 3.602318548387097,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.06414256325018051,
+        "gross_ratio": 2.3729838709677415
+       },
+       "calibrated": {
+        "gross": 0.018474366135778415,
+        "gross_ratio": 0.6834677419354839,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.1635717107862505,
+        "gross_ratio": 6.051411290322581
+       },
+       "calibrated": {
+        "gross": 0.06579108707203095,
+        "gross_ratio": 2.433971774193548,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.06772571833403725,
+        "gross_ratio": 2.5055443548387095
+       },
+       "calibrated": {
+        "gross": 0.022384501151241843,
+        "gross_ratio": 0.828125,
+        "bin": 65
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.14970231202059975,
+        "gross_ratio": 5.538306451612904
+       },
+       "calibrated": {
+        "gross": 0.10166351040204907,
+        "gross_ratio": 3.7610887096774195,
+        "bin": 65
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.08065504979631875,
+        "gross_ratio": 2.9838709677419355
+       },
+       "calibrated": {
+        "gross": 0.010926579381190479,
+        "gross_ratio": 0.40423387096774194,
+        "bin": 81
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.19554762326462213,
+        "gross_ratio": 7.234375
+       },
+       "calibrated": {
+        "gross": 0.08328451341298927,
+        "gross_ratio": 3.081149193548387,
+        "bin": 81
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.06429242905216692,
+        "gross_ratio": 2.3785282258064515
+       },
+       "calibrated": {
+        "gross": 0.01862423193776482,
+        "gross_ratio": 0.6890120967741935,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.15753620621534353,
+        "gross_ratio": 5.828125
+       },
+       "calibrated": {
+        "gross": 0.05756209212659573,
+        "gross_ratio": 2.1295362903225805,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.072807531437758,
+        "gross_ratio": 2.693548387096774
+       },
+       "calibrated": {
+        "gross": 0.020068393302361067,
+        "gross_ratio": 0.7424395161290323,
+        "bin": 68
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.15680050136922846,
+        "gross_ratio": 5.800907258064516
+       },
+       "calibrated": {
+        "gross": 0.1006280739519612,
+        "gross_ratio": 3.7227822580645165,
+        "bin": 68
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.08215370781618278,
+        "gross_ratio": 3.039314516129032
+       },
+       "calibrated": {
+        "gross": 0.011035572691726045,
+        "gross_ratio": 0.40826612903225806,
+        "bin": 81
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.1983950735023638,
+        "gross_ratio": 7.339717741935484
+       },
+       "calibrated": {
+        "gross": 0.08816196405945585,
+        "gross_ratio": 3.261592741935484,
+        "bin": 81
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.06506900638973283,
+        "gross_ratio": 2.407258064516129
+       },
+       "calibrated": {
+        "gross": 0.019605171732584914,
+        "gross_ratio": 0.7253024193548387,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 73399,
+       "dw": {
+        "net": 0.02450987070668542,
+        "gross": 0.027030341012820338
+       },
+       "argmax": {
+        "gross": 0.16346271747571492,
+        "gross_ratio": 6.047379032258064
+       },
+       "calibrated": {
+        "gross": 0.06685377184975272,
+        "gross_ratio": 2.4732862903225805,
+        "bin": 82
+       }
+      }
+     }
+    }
+   ]
+  },
+  "chimakurthy_quarry": {
+   "class": "Forest",
+   "expected_sign": -1,
+   "type": "forest_loss",
+   "t1": "2018-02-03",
+   "t2": "2023-01-28",
+   "n_dates": 4,
+   "split": "train",
+   "train_footprints_inside": [],
+   "train_footprint_px_frac": 0.0,
+   "dw_coverage": {
+    "2018-02-03": {
+     "labelled": 0.6651373096615466,
+     "no_data": 0.0
+    },
+    "2019-10-03": {
+     "labelled": 0.6311420088637096,
+     "no_data": 0.0
+    },
+    "2021-05-31": {
+     "labelled": 0.4812519532678587,
+     "no_data": 0.2799872331088045
+    },
+    "2023-01-28": {
+     "labelled": 0.7077911283405036,
+     "no_data": 0.0
+    }
+   },
+   "t2_only_labelled": {
+    "px_frac": 0.20319305268337445,
+    "dw_t2": {
+     "Forest": 0.3140912363374566,
+     "Agriculture": 0.5725832842463512,
+     "Urban": 0.07930820079848158,
+     "Bare Land": 0.006414032331958898,
+     "Water": 0.027603246285751684
+    }
+   },
+   "rows": [
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s0",
+     "level": null,
+     "scenario": "none",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.2817449858999025,
+        "gross_ratio": 1.2037553134588859
+       },
+       "calibrated": {
+        "gross": 0.1018962654508078,
+        "gross_ratio": 0.43535174394054554,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s1",
+     "level": null,
+     "scenario": "none",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5854439554067944,
+        "gross_ratio": 2.5013090110632548
+       },
+       "calibrated": {
+        "gross": 0.09947157578472973,
+        "gross_ratio": 0.4249922585367227,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s2",
+     "level": null,
+     "scenario": "none",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.3564491474053185,
+        "gross_ratio": 1.5229288066886244
+       },
+       "calibrated": {
+        "gross": 0.03797143083045621,
+        "gross_ratio": 0.1622329195169327,
+        "bin": 79
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.29223440423793584,
+        "gross_ratio": 1.2485713481406413
+       },
+       "calibrated": {
+        "gross": 0.10342487415333526,
+        "gross_ratio": 0.44188272386904254,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.2564175210183697,
+        "gross_ratio": 1.095543732229823
+       },
+       "calibrated": {
+        "gross": 0.08230767203436734,
+        "gross_ratio": 0.3516594882189004,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.6179532456579606,
+        "gross_ratio": 2.640204937646032
+       },
+       "calibrated": {
+        "gross": 0.17074954537068762,
+        "gross_ratio": 0.7295273484784506,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.547024484094563,
+        "gross_ratio": 2.3371618388086595
+       },
+       "calibrated": {
+        "gross": 0.1331800332077063,
+        "gross_ratio": 0.5690116262703038,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.3207376854755818,
+        "gross_ratio": 1.3703516031866678
+       },
+       "calibrated": {
+        "gross": 0.028384682286587776,
+        "gross_ratio": 0.12127354108605691,
+        "bin": 79
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.3005231531507788,
+        "gross_ratio": 1.2839850237874053
+       },
+       "calibrated": {
+        "gross": 0.024121708879108136,
+        "gross_ratio": 0.10305998930270528,
+        "bin": 79
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.29636560103312865,
+        "gross_ratio": 1.2662218844129156
+       },
+       "calibrated": {
+        "gross": 0.09818675381493293,
+        "gross_ratio": 0.4195028573037187,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.30941807448014125,
+        "gross_ratio": 1.321988570785125
+       },
+       "calibrated": {
+        "gross": 0.09960335239701658,
+        "gross_ratio": 0.4255552740478,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5991289565927839,
+        "gross_ratio": 2.5597781718886354
+       },
+       "calibrated": {
+        "gross": 0.06849089423609098,
+        "gross_ratio": 0.29262731188244234,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5945167751627441,
+        "gross_ratio": 2.540072629000929
+       },
+       "calibrated": {
+        "gross": 0.06183617531560499,
+        "gross_ratio": 0.26419502857303717,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.351092428115858,
+        "gross_ratio": 1.5000422261633308
+       },
+       "calibrated": {
+        "gross": 0.03414990907413752,
+        "gross_ratio": 0.1459054696956901,
+        "bin": 79
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.2902577550536331,
+        "gross_ratio": 1.2401261154744814
+       },
+       "calibrated": {
+        "gross": 0.023561658276889018,
+        "gross_ratio": 0.10066717338062664,
+        "bin": 79
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.2676778325382811,
+        "gross_ratio": 1.1436534076513807
+       },
+       "calibrated": {
+        "gross": 0.09352186173997838,
+        "gross_ratio": 0.3995721082115812,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.27800911894157027,
+        "gross_ratio": 1.1877938237198435
+       },
+       "calibrated": {
+        "gross": 0.09455630814643017,
+        "gross_ratio": 0.40399177997353825,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5395329836860554,
+        "gross_ratio": 2.3051544070039127
+       },
+       "calibrated": {
+        "gross": 0.09007590332867722,
+        "gross_ratio": 0.384849252596909,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5262235458450835,
+        "gross_ratio": 2.2482898403851026
+       },
+       "calibrated": {
+        "gross": 0.08642569116833144,
+        "gross_ratio": 0.369253722940067,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.3252905674300925,
+        "gross_ratio": 1.3898037890943895
+       },
+       "calibrated": {
+        "gross": 0.03538202039901958,
+        "gross_ratio": 0.15116966472426316,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.24587539203542155,
+        "gross_ratio": 1.0505024913436365
+       },
+       "calibrated": {
+        "gross": 0.021499354294599794,
+        "gross_ratio": 0.09185598063226641,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.2789447328888069,
+        "gross_ratio": 1.1917912338484924
+       },
+       "calibrated": {
+        "gross": 0.10223229581213926,
+        "gross_ratio": 0.43678743349379273,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.28768811111403947,
+        "gross_ratio": 1.2291473130084734
+       },
+       "calibrated": {
+        "gross": 0.10174472234667792,
+        "gross_ratio": 0.43470427610280665,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5457857839390665,
+        "gross_ratio": 2.3318694930045325
+       },
+       "calibrated": {
+        "gross": 0.08260416941201276,
+        "gross_ratio": 0.35292627311882446,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5349801017315446,
+        "gross_ratio": 2.285702221096191
+       },
+       "calibrated": {
+        "gross": 0.07662810004480405,
+        "gross_ratio": 0.3273935196914675,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.3368078433439633,
+        "gross_ratio": 1.439011344762548
+       },
+       "calibrated": {
+        "gross": 0.0313298895711989,
+        "gross_ratio": 0.13385693775863522,
+        "bin": 79
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.2522929130537912,
+        "gross_ratio": 1.0779213467331024
+       },
+       "calibrated": {
+        "gross": 0.017625121893366364,
+        "gross_ratio": 0.0753033246065929,
+        "bin": 79
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.27710644914740534,
+        "gross_ratio": 1.1839371674689638
+       },
+       "calibrated": {
+        "gross": 0.10484147273541891,
+        "gross_ratio": 0.44793514061312384,
+        "bin": 69
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.287352080752708,
+        "gross_ratio": 1.227711623455226
+       },
+       "calibrated": {
+        "gross": 0.104900772210948,
+        "gross_ratio": 0.4481884975931087,
+        "bin": 69
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5453179769654481,
+        "gross_ratio": 2.3298707879402074
+       },
+       "calibrated": {
+        "gross": 0.09062277626966767,
+        "gross_ratio": 0.38718576696788,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.5425770234298817,
+        "gross_ratio": 2.318160065309799
+       },
+       "calibrated": {
+        "gross": 0.08214954009962312,
+        "gross_ratio": 0.3509838696056076,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.3313918245789737,
+        "gross_ratio": 1.4158714072572698
+       },
+       "calibrated": {
+        "gross": 0.03573781725219408,
+        "gross_ratio": 0.15268980660417195,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "in this checkpoint's excluded_aois",
+     "fusion_trained_on_aoi": true,
+     "regions": {
+      "all": {
+       "n_px": 151772,
+       "dw": {
+        "net": -0.15048230240096988,
+        "gross": 0.234055029913291
+       },
+       "argmax": {
+        "gross": 0.2489589647629339,
+        "gross_ratio": 1.063677054302846
+       },
+       "calibrated": {
+        "gross": 0.02133463352924123,
+        "gross_ratio": 0.09115221124341975,
+        "bin": 78
+       }
+      }
+     }
+    }
+   ]
+  },
+  "dubai_islands_v2": {
+   "class": "Urban",
+   "expected_sign": 1,
+   "type": "urban_gain",
+   "t1": "2016-02-01",
+   "t2": "2023-02-01",
+   "n_dates": 4,
+   "split": "val",
+   "train_footprints_inside": [
+    "custom_25p2900_55p3400",
+    "custom_25p3333_55p2681"
+   ],
+   "train_footprint_px_frac": 0.01123493195301501,
+   "dw_coverage": {
+    "2016-02-01": {
+     "labelled": 0.531612016493226,
+     "no_data": 0.4299555539689056
+    },
+    "2018-06-02": {
+     "labelled": 0.4584308136355895,
+     "no_data": 0.40301001245955126
+    },
+    "2020-10-02": {
+     "labelled": 0.45354448398576513,
+     "no_data": 0.40257829181494664
+    },
+    "2023-02-01": {
+     "labelled": 0.8590461344743145,
+     "no_data": 0.0
+    }
+   },
+   "t2_only_labelled": {
+    "px_frac": 0.34834276677805526,
+    "dw_t2": {
+     "Forest": 0.0,
+     "Agriculture": 0.0,
+     "Urban": 0.5677956091924509,
+     "Bare Land": 0.19443831043779689,
+     "Water": 0.23776608036975222
+    }
+   },
+   "rows": [
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s0",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.004486268027372889,
+        "gross_ratio": 2.3504587155963304
+       },
+       "calibrated": {
+        "gross": 0.001229258452465171,
+        "gross_ratio": 0.6440366972477064,
+        "bin": 76
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.004537243651046648,
+        "gross_ratio": 2.3504587155963304
+       },
+       "calibrated": {
+        "gross": 0.0012432260121134843,
+        "gross_ratio": 0.6440366972477064,
+        "bin": 76
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s1",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.3590765502314928,
+        "gross_ratio": 188.12844036697246
+       },
+       "calibrated": {
+        "gross": 0.15812956594218633,
+        "gross_ratio": 82.84770642201835,
+        "bin": 84
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.36307866680834483,
+        "gross_ratio": 188.0880733944954
+       },
+       "calibrated": {
+        "gross": 0.1599263273474303,
+        "gross_ratio": 82.84770642201835,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "true",
+     "raw_key": "true|head:cc05_p2_storyholdout_s2",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.008128515293936359,
+        "gross_ratio": 4.258715596330275
+       },
+       "calibrated": {
+        "gross": 0.002500542834929151,
+        "gross_ratio": 1.3100917431192658,
+        "bin": 87
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.008220876279531044,
+        "gross_ratio": 4.2587155963302745
+       },
+       "calibrated": {
+        "gross": 0.0025289554776325575,
+        "gross_ratio": 1.310091743119266,
+        "bin": 87
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.004318164307377652,
+        "gross_ratio": 2.2623853211009175
+       },
+       "calibrated": {
+        "gross": 0.0016425134307867955,
+        "gross_ratio": 0.8605504587155963,
+        "bin": 72
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.004367229837424291,
+        "gross_ratio": 2.2623853211009175
+       },
+       "calibrated": {
+        "gross": 0.0016611766372684447,
+        "gross_ratio": 0.8605504587155963,
+        "bin": 72
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.015997870686213393,
+        "gross_ratio": 8.381651376146788
+       },
+       "calibrated": {
+        "gross": 0.007620701973117414,
+        "gross_ratio": 3.9926605504587154,
+        "bin": 72
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.01565543867105869,
+        "gross_ratio": 8.110091743119265
+       },
+       "calibrated": {
+        "gross": 0.007310593985761343,
+        "gross_ratio": 3.787155963302752,
+        "bin": 72
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.2245340375011382,
+        "gross_ratio": 117.63853211009175
+       },
+       "calibrated": {
+        "gross": 0.10734122953862534,
+        "gross_ratio": 56.23853211009174,
+        "bin": 82
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.22700740268480146,
+        "gross_ratio": 117.59816513761467
+       },
+       "calibrated": {
+        "gross": 0.10856090390677575,
+        "gross_ratio": 56.23853211009174,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.1797939328565725,
+        "gross_ratio": 94.19816513761467
+       },
+       "calibrated": {
+        "gross": 0.06621885703479047,
+        "gross_ratio": 34.69357798165137,
+        "bin": 82
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.18180852194240782,
+        "gross_ratio": 94.18348623853211
+       },
+       "calibrated": {
+        "gross": 0.06697127474940673,
+        "gross_ratio": 34.69357798165138,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.005603457333174569,
+        "gross_ratio": 2.935779816513761
+       },
+       "calibrated": {
+        "gross": 0.001495422675790963,
+        "gross_ratio": 0.7834862385321101,
+        "bin": 83
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.005667127120745227,
+        "gross_ratio": 2.935779816513761
+       },
+       "calibrated": {
+        "gross": 0.0015124145503488825,
+        "gross_ratio": 0.7834862385321101,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.08158633877102173,
+        "gross_ratio": 42.74495412844037
+       },
+       "calibrated": {
+        "gross": 0.04666279094201122,
+        "gross_ratio": 24.44770642201835,
+        "bin": 83
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.08251337087805051,
+        "gross_ratio": 42.74495412844037
+       },
+       "calibrated": {
+        "gross": 0.04719300109800588,
+        "gross_ratio": 24.44770642201835,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.004216601643213863,
+        "gross_ratio": 2.2091743119266054
+       },
+       "calibrated": {
+        "gross": 0.002255391576602764,
+        "gross_ratio": 1.181651376146789,
+        "bin": 66
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.004264513158360784,
+        "gross_ratio": 2.2091743119266054
+       },
+       "calibrated": {
+        "gross": 0.002281018666099954,
+        "gross_ratio": 1.181651376146789,
+        "bin": 66
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.016351588930370038,
+        "gross_ratio": 8.566972477064219
+       },
+       "calibrated": {
+        "gross": 0.0065665515623139475,
+        "gross_ratio": 3.440366972477064,
+        "bin": 66
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.016246945064286474,
+        "gross_ratio": 8.41651376146789
+       },
+       "calibrated": {
+        "gross": 0.0064321892820458325,
+        "gross_ratio": 3.332110091743119,
+        "bin": 66
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.278551366192941,
+        "gross_ratio": 145.93944954128438
+       },
+       "calibrated": {
+        "gross": 0.1347456380586822,
+        "gross_ratio": 70.59633027522935,
+        "bin": 82
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.28163850812878544,
+        "gross_ratio": 145.89908256880733
+       },
+       "calibrated": {
+        "gross": 0.13627669748167037,
+        "gross_ratio": 70.59633027522935,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.27620842059550743,
+        "gross_ratio": 144.71192660550457
+       },
+       "calibrated": {
+        "gross": 0.11485686668674572,
+        "gross_ratio": 60.17614678899082,
+        "bin": 82
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.2785074203945737,
+        "gross_ratio": 144.27706422018346
+       },
+       "calibrated": {
+        "gross": 0.11582899443913151,
+        "gross_ratio": 60.00366972477064,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.00806897855977138,
+        "gross_ratio": 4.227522935779817
+       },
+       "calibrated": {
+        "gross": 0.0028367502749196256,
+        "gross_ratio": 1.4862385321100917,
+        "bin": 83
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.008160663053873127,
+        "gross_ratio": 4.227522935779816
+       },
+       "calibrated": {
+        "gross": 0.0028689831048772712,
+        "gross_ratio": 1.4862385321100917,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.06881045605138371,
+        "gross_ratio": 36.05137614678899
+       },
+       "calibrated": {
+        "gross": 0.03460835335401943,
+        "gross_ratio": 18.13211009174312,
+        "bin": 83
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.06959232104275138,
+        "gross_ratio": 36.05137614678899
+       },
+       "calibrated": {
+        "gross": 0.03500159387950271,
+        "gross_ratio": 18.13211009174312,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.0047314192856992765,
+        "gross_ratio": 2.478899082568807
+       },
+       "calibrated": {
+        "gross": 0.0023429455974336164,
+        "gross_ratio": 1.2275229357798163,
+        "bin": 65
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.004785180462579251,
+        "gross_ratio": 2.478899082568807
+       },
+       "calibrated": {
+        "gross": 0.0023695675273615983,
+        "gross_ratio": 1.2275229357798165,
+        "bin": 65
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.054265982110962466,
+        "gross_ratio": 28.431192660550458
+       },
+       "calibrated": {
+        "gross": 0.02800678018337314,
+        "gross_ratio": 14.673394495412843,
+        "bin": 65
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.05405376686855807,
+        "gross_ratio": 28.00183486238532
+       },
+       "calibrated": {
+        "gross": 0.027783090709453475,
+        "gross_ratio": 14.392660550458714,
+        "bin": 65
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.27475152168888206,
+        "gross_ratio": 143.94862385321102
+       },
+       "calibrated": {
+        "gross": 0.16021685379879386,
+        "gross_ratio": 83.94128440366973,
+        "bin": 78
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.2777954875500301,
+        "gross_ratio": 143.90825688073392
+       },
+       "calibrated": {
+        "gross": 0.1620373321999079,
+        "gross_ratio": 83.94128440366971,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.27124936085564794,
+        "gross_ratio": 142.1137614678899
+       },
+       "calibrated": {
+        "gross": 0.15092211894739055,
+        "gross_ratio": 79.07155963302752,
+        "bin": 78
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.2728686289094322,
+        "gross_ratio": 141.3559633027523
+       },
+       "calibrated": {
+        "gross": 0.15199943328728793,
+        "gross_ratio": 78.74128440366972,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.006016712311496193,
+        "gross_ratio": 3.152293577981651
+       },
+       "calibrated": {
+        "gross": 0.0017370717732841164,
+        "gross_ratio": 0.9100917431192661,
+        "bin": 83
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.0060850777459001875,
+        "gross_ratio": 3.152293577981651
+       },
+       "calibrated": {
+        "gross": 0.0017568094074310204,
+        "gross_ratio": 0.910091743119266,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.08641231639921831,
+        "gross_ratio": 45.27339449541284
+       },
+       "calibrated": {
+        "gross": 0.05089340122855802,
+        "gross_ratio": 26.664220183486236,
+        "bin": 83
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.08721708638826904,
+        "gross_ratio": 45.18165137614678
+       },
+       "calibrated": {
+        "gross": 0.05147168207416852,
+        "gross_ratio": 26.664220183486236,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.005043111599857112,
+        "gross_ratio": 2.6422018348623855
+       },
+       "calibrated": {
+        "gross": 0.0023359412757671485,
+        "gross_ratio": 1.2238532110091744,
+        "bin": 65
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.005100414408670704,
+        "gross_ratio": 2.642201834862385
+       },
+       "calibrated": {
+        "gross": 0.0023624836184606667,
+        "gross_ratio": 1.2238532110091742,
+        "bin": 65
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.032349459616583434,
+        "gross_ratio": 16.94862385321101
+       },
+       "calibrated": {
+        "gross": 0.019300408351953156,
+        "gross_ratio": 10.111926605504587,
+        "bin": 65
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.032568271172032724,
+        "gross_ratio": 16.87155963302752
+       },
+       "calibrated": {
+        "gross": 0.019416994297453336,
+        "gross_ratio": 10.058715596330275,
+        "bin": 65
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.27469898927638353,
+        "gross_ratio": 143.92110091743118
+       },
+       "calibrated": {
+        "gross": 0.11967583999327586,
+        "gross_ratio": 62.70091743119266,
+        "bin": 81
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.27774235823327315,
+        "gross_ratio": 143.88073394495413
+       },
+       "calibrated": {
+        "gross": 0.1210356674813162,
+        "gross_ratio": 62.700917431192664,
+        "bin": 81
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.2650330253766574,
+        "gross_ratio": 138.85688073394496
+       },
+       "calibrated": {
+        "gross": 0.11320034461262599,
+        "gross_ratio": 59.30825688073394,
+        "bin": 81
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.2676761236850494,
+        "gross_ratio": 138.66605504587156
+       },
+       "calibrated": {
+        "gross": 0.11437325115999009,
+        "gross_ratio": 59.24954128440367,
+        "bin": 81
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.005943166933998277,
+        "gross_ratio": 3.113761467889908
+       },
+       "calibrated": {
+        "gross": 0.0016460155916200295,
+        "gross_ratio": 0.8623853211009174,
+        "bin": 83
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.0060106967024404065,
+        "gross_ratio": 3.113761467889908
+       },
+       "calibrated": {
+        "gross": 0.0016647185917189106,
+        "gross_ratio": 0.8623853211009175,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.07921537588692223,
+        "gross_ratio": 41.502752293577984
+       },
+       "calibrated": {
+        "gross": 0.04274737513045549,
+        "gross_ratio": 22.396330275229356,
+        "bin": 83
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.08011546771508518,
+        "gross_ratio": 41.50275229357798
+       },
+       "calibrated": {
+        "gross": 0.043233096022385155,
+        "gross_ratio": 22.39633027522936,
+        "bin": 83
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.004878510040695109,
+        "gross_ratio": 2.555963302752293
+       },
+       "calibrated": {
+        "gross": 0.0020697770524413565,
+        "gross_ratio": 1.0844036697247708,
+        "bin": 68
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.004933942549498814,
+        "gross_ratio": 2.5559633027522937
+       },
+       "calibrated": {
+        "gross": 0.0020932950802252685,
+        "gross_ratio": 1.0844036697247708,
+        "bin": 68
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.038373176249746094,
+        "gross_ratio": 20.1045871559633
+       },
+       "calibrated": {
+        "gross": 0.01919534352695613,
+        "gross_ratio": 10.056880733944954,
+        "bin": 68
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.038610845464527324,
+        "gross_ratio": 20.00183486238532
+       },
+       "calibrated": {
+        "gross": 0.01940636843410194,
+        "gross_ratio": 10.053211009174312,
+        "bin": 68
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.2735853021314151,
+        "gross_ratio": 143.33761467889906
+       },
+       "calibrated": {
+        "gross": 0.12282428258235331,
+        "gross_ratio": 64.35045871559633,
+        "bin": 81
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.276616016718025,
+        "gross_ratio": 143.297247706422
+       },
+       "calibrated": {
+        "gross": 0.12421988453228491,
+        "gross_ratio": 64.35045871559633,
+        "bin": 81
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.2615343667042565,
+        "gross_ratio": 137.02385321100917
+       },
+       "calibrated": {
+        "gross": 0.12598323165393047,
+        "gross_ratio": 66.00550458715595,
+        "bin": 81
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.26411291750788085,
+        "gross_ratio": 136.82018348623853
+       },
+       "calibrated": {
+        "gross": 0.12741472744660504,
+        "gross_ratio": 66.00550458715595,
+        "bin": 81
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.005943166933998277,
+        "gross_ratio": 3.113761467889908
+       },
+       "calibrated": {
+        "gross": 0.001789604185782628,
+        "gross_ratio": 0.9376146788990826,
+        "bin": 82
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.0060106967024404065,
+        "gross_ratio": 3.113761467889908
+       },
+       "calibrated": {
+        "gross": 0.001809938724188007,
+        "gross_ratio": 0.9376146788990826,
+        "bin": 82
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc05_p2_storyholdout_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc05_p2_storyholdout_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.08865019717165491,
+        "gross_ratio": 46.44587155963303
+       },
+       "calibrated": {
+        "gross": 0.06281125454405369,
+        "gross_ratio": 32.908256880733944,
+        "bin": 82
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.08965749300463996,
+        "gross_ratio": 46.44587155963303
+       },
+       "calibrated": {
+        "gross": 0.06352495306910354,
+        "gross_ratio": 32.908256880733944,
+        "bin": 82
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "skipped": [],
+ "clf": [],
+ "head": [
+  "semantics/weights/exp/cc05_p2_storyholdout_s0.pt",
+  "semantics/weights/exp/cc05_p2_storyholdout_s1.pt",
+  "semantics/weights/exp/cc05_p2_storyholdout_s2.pt"
+ ],
+ "fusion": [
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt",
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s1.pt",
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s2.pt"
+ ]
+}

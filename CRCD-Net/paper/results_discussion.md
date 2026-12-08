@@ -1,0 +1,173 @@
+# Results and discussion (draft)
+
+> Written 2026-12-05, after the one Phase 5 test run. Every number is copied from `docs/claims.md`: sections A–D (val
+> and LORO), P (test, pre-registered), P.1 (test, post hoc), Q (LORO vs val, post hoc), Q.1 (exploratory) and Q.2 (LORO seed, post hoc). Verdict words (real, suggestive, noise, negligible) follow
+> the rule in `docs/claims.md`. Land-cover and change scores are agreement with Dynamic World (DW), not accuracy.
+> Reconstruction is scored on synthetic clouds over cloud-free scenes. Setting unless stated: 25 % cloud, hidden pixels.
+
+## Abstract (draft)
+We study whether SAR–optical fusion can fill cloud gaps in Sentinel-2 well enough to help land-cover mapping and
+change detection, using 38 AOIs in India and the UAE and CPU-sized models. A fusion network chosen by a
+63-architecture search on training AOIs beats a Gaussian gap fill by +0.67 to +0.72 dB PSNR on validation and, in a
+single pre-registered test run, by +0.68 to +0.78 dB, real for all three seeds. Out of region (leave-one-region-out)
+the gain shrinks to +0.19 dB and is only suggestive. A post-hoc check on identical pixels traces this to training
+coverage: a model trained without the AOI's region gains about 0.3 dB less, while the evaluation masks make no
+difference. A better fill transfers only partly to land cover: about +0.05 mIoU on validation and test, but noise out
+of region. Change-detection F1 rises by 0.01 to 0.03, not significantly on all AOIs of either split. SAR is what keeps
+cloudy land cover usable (removing it costs a classifier 0.25 to 0.28 mIoU), and losing the current SAR image is the
+worst failure we found. Nine of eleven pre-registered predictions held on test. The two that failed predicted that the
+fill gain would vanish without SAR and that the land-cover gain would be real for at most one seed.
+
+## 1. Results
+
+### 1.1 Reconstruction: the fusion fill beats a Gaussian fill on every split, by less out of region
+- **Validation (6 AOIs).** The Stage A winner (depth 5, width 64, early fusion, L1 + SSIM loss, refinement head) gains
+  +0.67 / +0.72 / +0.68 dB PSNR over the Gaussian fill (seeds 0 / 1 / 2), real for all three, and +0.017 to +0.020
+  composite SSIM, real ×3 (A1, A2). It beats the P2 CRCDNet baseline by +0.36 dB, real (A3). Without Dubai the gains
+  rise to +0.74 to +0.80 dB. Figures: `figures/fusion_gain_psnr.png`, `figures/stageA_leaderboard.png`.
+- **Out of region (LORO, 6 regions).** +0.19 dB, suggestive (region CI [−0.24, +0.42]); composite SSIM +0.013, real.
+  On the same 6 val AOIs LORO still gives +0.41 dB, so roughly half the drop comes from the AOIs themselves and half from
+  the different AOI mix. Post hoc, on identical pixels (section Q):
+  - On the 10 AOIs neither model trained on, the full model beats the LORO fold models by +0.27 to +0.34 dB, real for all
+    3 seeds; on the 6 val AOIs alone the margin is +0.29 to +0.37.
+  - Against a second LORO seed, trained later for the 5 folds that hold these AOIs, the margin is +0.23 to +0.30 dB
+    (real for all 3 full seeds, positive on 9 of 10 AOIs), so the size holds (section Q.2).
+  - The cloud masks change the full model's val gain by only −0.11 to −0.02 dB (noise).
+  - So the same-AOI part of the drop is a model effect.
+  Figures: `figures/loro_fus_regions.png`, `figures/loro_gap_fullA_s0.png`.
+- **Test (7 AOIs, one run).** +0.78 / +0.68 / +0.72 dB, real ×3 (s0 CI [+0.33, +1.40]); composite SSIM +0.017 to
+  +0.022, real ×3; +0.38 dB over P2 CRCDNet, real (T1–T3). The gain is val-sized, not LORO-sized. Per AOI the median
+  gain is about +0.55 dB; KRS reservoir gains +1.9 to +2.4 dB, as the reservoir Nagarjuna Sagar does on val (+1.86).
+  Figure: `figures/test/fusion_gain_psnr.png`.
+- **Search findings (train selection slice).** Early fusion led at every rung. The mask-aware loss was the one loss
+  factor that mattered (−0.3 dB without it, 9 of 9 pairs). The four finalists tied within the 0.10 dB MID, and the
+  refinement head added nothing measurable.
+
+### 1.2 What SAR contributes
+- A U-Net with SAR gains +0.38 dB on val and +0.48 dB on test. Without SAR it gains +0.08 (noise) on val but +0.20 dB,
+  real, on test (7/7 AOIs up), so the pre-registered claim that the gain vanishes without SAR **failed** (T4). What holds on
+  both splits is that SAR adds about 0.3 dB (an unpaired difference, not tested). SAR alone cannot fill (−3.29 dB, A7).
+- For classification SAR is essential: an optical-only classifier with no fill loses −0.253 mIoU on val and −0.281 on
+  test, both real (B7, T7).
+
+### 1.3 Land cover under cloud: a better fill helps a little, and not everywhere
+- **Untuned classifier (c01).** The fusion fill beats the Gaussian fill by +0.052 / +0.064 / +0.061 mIoU on val (1 of 3
+  real) and +0.048 / +0.046 / +0.049 on test (2 of 3 real), but by −0.007 (noise) in LORO (B1, T5). The pre-registered
+  prediction "real for at most 1 of 3" therefore **failed in the fill's favour**.
+- **Fine-tuned classifiers.** Once a classifier is fine-tuned on fills, the fill type matters less (+0.011 on val,
+  suggestive; +0.025 to +0.027 on test), but the classifier then depends on getting a fill: without one, c09 loses
+  −0.139 (val) and −0.165 (test), both real (B5, B6, T9).
+- **No fill.** A cloud-aware classifier with no fill could not be told apart from a fill on val (+0.020, noise), and on
+  test it trails both fills (−0.050 vs the P2 CRCDNet fill, −0.059 vs the Stage A fill, suggestive; T6). The earlier
+  reading "no fill is best" does not survive.
+- **Multi-date input** is the largest classifier lever on val (+0.199, real, c07 vs c01 with no fill) but shrinks to
+  +0.052 (suggestive) on test (B8, T8). The val estimate assumes the other dates are clear.
+
+### 1.4 Change detection: cloud removes most of the signal; a better fill recovers little
+- On hidden pixels cloud drops urban-gain F1 from 0.09–0.19 to 0.004–0.07 and water-change F1 from 0.2–0.75 to
+  0.015–0.18 (C5). Forest loss keeps most of its F1.
+- The Stage A fill beats the Gaussian fill by +0.01 to +0.03 F1: positive in 54 of 60 val claims, none real (C1); on
+  test positive in 11 of 12, none real (T10). Calibrated thresholds help slightly but do not stop cloudy pipelines
+  over-predicting change area (×1.1 to ×12; C4, C6).
+
+### 1.5 Robustness
+- **Missing current-date SAR is the worst failure tested.** The no-fill classifier loses −0.326 mIoU (val) and −0.356
+  (test); the fusion fill loses −0.82 dB (val) and −0.89 dB (test), ending below the Gaussian fill. All are real (D1, D2,
+  T11). Under the outage the Gaussian fill is the best pipeline on test (mIoU 0.319 vs 0.230 with the fusion fill).
+  Caveat: "missing" sets SAR to the train mean, an input unlike anything in training, so this likely overstates what
+  SAR is worth. Figure: `figures/test/stress_P5_stagea_c01_test_landcover.png`.
+- SAR noise up to σ = 3 dB has no meaningful effect (D5). SAR from about 2 years away costs −0.12 dB (real, just over
+  the MID); 3–5 years away is noise on all AOIs for PSNR and for mIoU (D6–D8), though 5 years costs −0.021 mIoU (real)
+  without Dubai.
+- Seed ensembles do not improve the fill or cloudy land cover (A11, B13). Seed spread does flag the worst errors
+  (AUROC 0.82–0.91, above distance-to-visible at 0.73–0.76; D9), as a descriptive result.
+
+### 1.6 The test run as a check on the validation story
+- **9 of 11 pre-registered predictions held** (T1–T3, T6–T11). T4 (no-SAR gain ~0) and T5 (land-cover gain not real)
+  failed; T8 held on sign only. Nothing was retrained, re-selected or re-thresholded after seeing test.
+- **Overlap with val.** One test AOI (`custom_25p2986_55p3123`) is a crop of val Dubai; this was known and pre-registered
+  for exclusion, and dropping it changes no verdict. A second overlap was found only after the run: `bailadila_mining_test`
+  contains the val AOI `custom_18p6600_81p2000`, and 2 of their 4 dates are identical. Post hoc, without Bailadila the
+  result is still 9 of 11; without both overlapping AOIs it is 8 of 11, because T9 (−0.111) is suggestive with 5 AOIs
+  (its CI still excludes 0). Dropping the overlaps raises every reconstruction gain (T1 up to +0.92 dB), so the overlaps
+  did not inflate the headline result.
+
+## 2. Discussion
+
+**What the evidence supports.** A small SAR–optical fusion network gives a consistent reconstruction gain over a
+Gaussian fill (+0.7 dB) on validation and on a held-out test split, for every seed. It survives dropping the AOIs that
+overlap other splits. The gain is driven by SAR and by the mask-aware loss more than by architecture: early fusion led
+the search, and the four finalists tied within the 0.10 dB MID.
+
+**What it does not support.**
+- *"Better reconstruction means better land cover."* The +0.7 dB buys +0.05 mIoU with an untuned classifier on val and
+  test, and nothing in held-out regions. Once a classifier is fine-tuned on fills, the fill type matters less than
+  whether there is a fill at all. Reconstruction quality is not the main bottleneck for cloudy land cover; SAR input
+  and multi-date context move mIoU far more (−0.25 without SAR, +0.20 with stacked dates on val).
+- *"Fusion makes change detection under cloud work."* It recovers +0.01 to +0.03 F1 of a signal that cloud largely
+  destroys. No change claim is real on all val AOIs or on test (10 of 60 are real on val without Dubai).
+- *"SAR is what makes the fill work."* SAR adds about 0.3 dB, but on test a no-SAR U-Net still beats the Gaussian fill.
+
+**Why test agrees with val and not with LORO.** It is not nearness to training data: the test AOIs are as far from the
+training AOIs as the val AOIs are, or farther (centre to centre: 3 km for the Dubai crop, 26–489 km for the rest; val 3
+and 61–259 km). The two test AOIs nearest training have the smallest gains (exploratory, 7 AOIs).
+
+A post-hoc check on train and val pixels (`docs/claims.md` section Q) separates the two other differences between the
+protocols, the cloud masks and the model:
+- *The masks do not matter.* The full model's gain on the 6 val AOIs changes by −0.11 to −0.02 dB between val and LORO
+  masks (noise).
+- *The model does.* On identical pixels of the 10 AOIs that neither model trained on, the full model beats the LORO fold
+  models by +0.27 to +0.34 dB (real for all 3 seeds; +0.18 to +0.24 without Nagarjuna Sagar). The full model fits 21
+  training AOIs from all six regions (4 more are held out to choose checkpoints); each LORO model fits 20–24 AOIs from
+  the other five regions. Against a second LORO seed for the same folds the margin is +0.23 to +0.30 dB, still real
+  for all 3 full seeds (section Q.2).
+- *Distance does not explain it.* The per-AOI effect does not grow with the extra distance to training (Spearman −0.14
+  to +0.37, 10 AOIs).
+- *Landscape similarity may (exploratory; section Q.1).* The effect tends to be larger where only the full model
+  trained on a closer landscape: Spearman +0.55 by class mix and +0.64 by band medians (mean of seeds, 10 AOIs; Holm p
+  0.09 and 0.10 over the two measures, the second chosen after the first). With the LORO side averaged over two seeds
+  both weaken (+0.35 and +0.52; section Q.2). The largest single effect, Nagarjuna Sagar, is explained by neither, and
+  much of it was the seed-0 LORO model.
+
+Val and test are both scored by the full model, so they measure transfer to new AOIs in regions the training set
+covers; LORO measures transfer to a new region. This is the most likely reason test agrees with val, but it cannot be
+checked on test. Reservoir AOIs (Nagarjuna Sagar on val, KRS on test) carry a large share of the gain on both splits, so
+the AOI mix matters too.
+
+**Fill or no fill, compared with prior work.** [Gu2022] found a small F1 gain from adding explicit cloud removal over a
+classifier that learns to ignore clouds by itself (real clouds, patch-level labels, no confidence intervals; see
+the Related work section). Our cloud-aware classifier is also given the cloud mask, and it leans the same way on test
+only:
+- on val, no fill vs the fusion fill is +0.020 mIoU (noise; +0.054, suggestive, without Dubai; B4);
+- on test, no fill trails both fills (−0.050 vs the P2 CRCDNet fill, −0.059 vs the Stage A fill, both suggestive) and
+  the Gaussian fill (−0.023, noise; T6);
+- in LORO, no fill vs the Gaussian fill is −0.047 (noise; B4).
+
+None of these differences is real under our AOI-level rule, and the sign changes between val and test. With 6–7 AOIs
+per split, a few hundredths of mIoU is below what we can resolve. So our results neither confirm nor contradict
+[Gu2022]. Both point to the choice between filling and not filling being a small effect next to SAR input (−0.253 on
+val and −0.281 on test without it, real; B7, T7). One practical difference is real: a classifier fine-tuned on fills
+comes to depend on them (−0.139 on val and −0.165 on test without a fill; B6, T9), so a no-fill fallback needs a
+classifier trained for it.
+
+**Practical reading.** For mapping under cloud with these models:
+- use a fusion fill rather than a Gaussian fill when the current SAR image is available;
+- prefer SAR-aware classifiers and multi-date context, which move land cover more than the choice of fill;
+- fall back to a Gaussian fill when the current SAR image is missing.
+
+**Threats to validity** are listed in the Limitations section:
+- weak DW labels (especially bare vs built in desert cities, and `kutch_flats`, where 55 % of test pixels fall below DW's
+  confidence threshold);
+- synthetic clouds;
+- 6–7 AOIs per split, so AOI-level CIs are wide;
+- the split overlaps above;
+- CPU-sized models.
+
+## 3. Conclusion
+On 38 AOIs, a CPU-sized SAR–optical fusion model fills cloud gaps measurably better than a Gaussian fill (+0.7 dB
+PSNR, confirmed on a pre-registered test split), but most of that gain does not reach land-cover maps or change
+detection. SAR availability, not reconstruction quality, decides how usable cloudy scenes are. The out-of-region gap
+(+0.19 dB in LORO vs +0.7 dB on val and test) is a training-coverage effect: on identical pixels, a model that saw no
+AOI from the target region gains about 0.3 dB less (post hoc; checked against two LORO seeds). Which regions or
+landscape types close that gap is the main question for follow-up work; a first exploratory check leans towards
+landscape similarity but cannot settle it with 10 AOIs, and it weakens with a second LORO seed.

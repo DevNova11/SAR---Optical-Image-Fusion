@@ -1,0 +1,1242 @@
+# Experiment log
+
+Every run: config, split version, seed, metrics. Newest at the bottom. Do not edit past entries; append corrections.
+
+**Protocol (all fusion runs)**
+- Split: `evaluation/splits.json` **v2**, train + val only. Test AOIs are not loaded before Phase 5.
+- Task: mask-and-reconstruct on whole val scenes (24 scenes, 6 AOIs). 25% of each scene hidden by random rectangles (fixed seed per scene), metrics measured on the hidden pixels only, `data_range = 0.5` reflectance.
+- Reference methods in every table: `gaussian_fill_no_sar` (strong spatial baseline, no SAR), `mean_fill`.
+- Hardware: CPU only (no CUDA), so models are kept small.
+- Caveat: val masks are synthetic rectangles on cloud-free scenes; this measures reconstruction, not behaviour on real clouds.
+
+| id | date | what | split | seed | status |
+|----|------|------|-------|------|--------|
+| e01 | 2026-11-23 | CRCDNet retrain, existing recipe (2000 it, batch 8, patch 96, lr 1e-3) | v2 | 0 | done |
+| e02 | 2026-11-23 | DualEncoderUNet depth 4, SAR, mixed clouds, aug, L1+grad+SSIM | v2 | 0 | done |
+| e03 | 2026-11-23 | as e02, **no SAR encoder** (trained without SAR) | v2 | 0 | done |
+| e04 | 2026-11-23 | as e02, depth 3 | v2 | 0 | done |
+| e05 | 2026-11-23 | as e02, depth 2 | v2 | 0 | done |
+| e06 | 2026-11-23 | as e02, no SSIM, no aug, rectangle clouds only | v2 | 0 | done (wall time includes a 22 min laptop sleep) |
+| p2_unet_full_s0 | 2026-11-23 | **P2** U-Net d4, SAR+opt, mixed clouds, aug, mask-aware L1+grad+SSIM | v2/P2 | 0 | done. Best select-slice PSNR 20.71 @ it 1000. Wall time (53 min) is inflated: a stale duplicate queue ran the identical job concurrently, with bit-identical output |
+| p2_unet_nosar_s0 | 2026-11-23 | P2, SAR off (no SAR encoder, trained without SAR) | v2/P2 | 0 | queued |
+| p2_unet_saronly_s0 | 2026-11-23 | P2, SAR only (all optical input zeroed) | v2/P2 | 0 | queued |
+| p2_unet_d2_s0 | 2026-11-23 | P2, half-depth encoder (depth 2) | v2/P2 | 0 | queued |
+| p2_unet_nomask_s0 | 2026-11-23 | P2, cloud-mask-aware loss off (uniform over valid pixels) | v2/P2 | 0 | queued |
+| p2_unet_nossim_s0 | 2026-11-23 | P2, SSIM term off | v2/P2 | 0 | queued |
+| p2_unet_<best>_s1..s3 | 2026-11-23 | P2, 3 more seeds of the SAR+optical config with the best **selection-slice** PSNR | v2/P2 | 1-3 | **dropped**: superseded by Stage A "top 3 × 3 seeds" (see program_status.md) |
+| p2_crcdnet_s0..s3 | 2026-11-23 | P2, CRCDNet with the exact e01 recipe | v2/P2 | 0-3 | queued |
+| c01_p2_saropt_s0 | 2026-11-23 | classifier, original recipe, P2 | v2/P2 | 0 | queued (Phase 2) |
+| c02_p2_optonly_s0 | 2026-11-23 | classifier, optical-only trained from scratch (`--no-sar`) | v2/P2 | 0 | queued (Phase 2) |
+| c03_p2_focal_s0 | 2026-11-23 | classifier, class-weighted focal loss (gamma 2) | v2/P2 | 0 | queued (Phase 2) |
+| c04_p2_temporal_s0 | 2026-11-23 | classifier + 4 temporal channels (NDVI mean/std, VV/VH std over the AOI's other dates) | v2/P2 | 0 | queued (Phase 2) |
+| c05_p2_storyholdout_s0 | 2026-11-23 | classifier trained without bengaluru_sarjapur and chimakurthy_quarry | v2/P2 | 0 | queued (Phase 2) |
+
+## Protocol P2 (from 2026-11-23)
+Why: P1 picks the checkpoint on val and then reports val, so val is optimistic.
+- Selection slice `evaluation/fusion_selection.json`: godavari_delta, kolar_town, jaisalmer_desert_town, custom_25p1181_55p1333 (14 scenes, all 5 classes present). Carved from v2 **train**; `splits.json` is unchanged.
+- P2 runs train on the other 21 train AOIs (77 scenes), pick checkpoints on the slice, and do not evaluate val during training at all.
+- Val is scored once per checkpoint, post hoc, by `fusion/eval_fusion.py` (fusion) or at the end of `semantics/train_classifier.py` (classifier).
+- The U-Net config that gets extra seeds is chosen on the slice (`fusion/pick_p2_config.py`), not on val. Only SAR+optical configs are candidates.
+- Remaining val leakage, stated honestly: the exploratory P1 runs e01–e06 were looked at on val before P2 was designed. The P2 ablation set and budget were fixed before any P2 result existed.
+- Same seed and budget for all ablations: U-Net 1500 it, CRCDNet 2000 it, classifier 3000 it (patience as in each trainer).
+- Perceptual loss: not tried. It would need ImageNet VGG weights (a 528 MB download) and only covers RGB, not NIR. The user chose SSIM only.
+
+Queue commands (run sequentially, CPU): `fusion/train_unet.py --name <id> --iters 1500 --select-file evaluation/fusion_selection.json [flags]`, `fusion/train_fusion.py --iters 2000 --seed <k> --select-file ... --out fusion/weights/exp/p2_crcdnet_s<k>.pt`, then `fusion/eval_fusion.py --ckpt ... --name <id>` per checkpoint; classifier `semantics/train_classifier.py --name <id> --select-file ... [flags]`. Aggregation: `fusion/summarize_fusion.py`.
+
+## Known-story check, shipped classifier (`semantics/story_check.py`, `logs/story_shipped_classifier.json`)
+Shipped `classifier_dw.pt` (P1, trained on all 25 train AOIs):
+
+| AOI | class | held out? | first→last | classifier Δ | DW Δ | sign |
+|---|---|---|---|---|---|---|
+| bengaluru_sarjapur | Urban | no (train) | 2019-02 → 2024-02 | +0.144 | +0.072 | pass |
+| chimakurthy_quarry | Forest | no (train) | 2018-02 → 2023-01 | −0.213 | −0.162 | pass |
+| dubai_islands_v2 | Urban | **yes** (val) | 2016-02 → 2023-02 | +0.021 | +0.205 | pass, but 10x too small |
+
+The two "known stories" in the guide are training AOIs, so they say little. On the one truly held-out story the sign is right but the magnitude is a tenth of DW's. c05 retests Bengaluru and Chimakurthy with both held out.
+
+## Reference baselines on v2 val (no training involved)
+Measured by the same `train_fusion.evaluate()` protocol (from the trainer smoke test; these two methods do not depend on any model):
+
+| method | PSNR | SSIM | RMSE | SAM (deg) |
+|---|---|---|---|---|
+| gaussian_fill_no_sar | 20.95 | 0.476 | 0.0522 | 8.43 |
+| mean_fill | 20.08 | 0.454 | 0.0585 | 10.87 |
+
+**Target for Phase 1:** beat 20.95 PSNR and 0.476 SSIM on v2 val.
+Note: v1 val gave 19.70 for the Gaussian fill. v1 and v2 numbers are not comparable.
+
+## e01: CRCDNet baseline on v2
+Config: `fusion/train_fusion.py` unchanged, `--iters 2000 --seed 0`, out `fusion/weights/exp/e01_crcdnet_v2.pt`, log `logs/e01_crcdnet_v2.log`.
+Why: the shipped checkpoint (val PSNR 19.33) was trained on split v1, so it may have seen v2 val AOIs. This is the fair starting point.
+Runtime 1769 s (CPU). Best checkpoint at it 1500 (val PSNR is the selection metric).
+
+Val (v2) per evaluation, model row:
+
+| it | PSNR | SSIM | RMSE | SAM |
+|---|---|---|---|---|
+| 250 | 21.08 | 0.472 | 0.0513 | 9.04 |
+| 500 | 21.09 | 0.479 | 0.0513 | 8.61 |
+| 750 | 21.03 | 0.482 | 0.0511 | 8.41 |
+| 1000 | 21.26 | 0.483 | 0.0503 | 8.30 |
+| 1250 | 21.33 | 0.488 | 0.0502 | 8.29 |
+| **1500** | **21.36** | **0.487** | **0.0499** | **8.20** |
+| 1750 | 21.18 | 0.487 | 0.0509 | 8.31 |
+| 2000 | 21.30 | 0.485 | 0.0503 | 8.26 |
+
+Best checkpoint vs references (v2 val):
+
+| method | PSNR | SSIM | RMSE | SAM |
+|---|---|---|---|---|
+| CRCDNet e01 (best) | 21.36 | 0.487 | 0.0499 | 8.20 |
+| same model, SAR zeroed at test (unfair, distribution shift) | 20.97 | 0.473 | 0.0520 | 9.80 |
+| gaussian_fill_no_sar | 20.95 | 0.476 | 0.0522 | 8.43 |
+| mean_fill | 20.08 | 0.454 | 0.0585 | 10.87 |
+
+Finding: **on split v2, the existing CRCDNet recipe beats the no-SAR Gaussian fill** (+0.41 dB PSNR, +0.011 SSIM, lower RMSE and SAM). This reverses the v1 result (19.33 vs 19.70). It is one seed, the margin is small, and the checkpoint was selected on val, so treat it as provisional until multiple seeds are run. Every evaluation from it 250 onwards was above the Gaussian fill on PSNR, which makes a pure selection artefact unlikely.
+
+### e01 post-hoc evaluation (`fusion/eval_fusion.py`, `logs/eval_e01_crcdnet_v2_val.json`)
+Same masks as training-time eval for the 25% headline; 10/30/60% strata use fixed seeds. Downstream = trained
+land-cover classifier (`semantics/weights/classifier_dw.pt`) run on the gap-filled optical, mIoU vs DW on hidden pixels.
+
+Reconstruction gain vs Gaussian fill (paired bootstrap, 10k resamples):
+
+| hidden | PSNR gain | scene 95% CI | AOI-cluster 95% CI | SSIM gain | AOI-cluster 95% CI | scenes improved (PSNR) |
+|---|---|---|---|---|---|---|
+| 10% | +0.40 | [+0.11, +0.84] | [+0.02, +1.00] | +0.015 | [+0.005, +0.026] | 17/24 |
+| 25% (headline) | +0.41 | [+0.21, +0.64] | [+0.08, +0.87] | +0.012 | [+0.006, +0.017] | 20/24 |
+| 30% | +0.36 | [+0.17, +0.57] | [+0.05, +0.78] | +0.010 | [+0.004, +0.016] | 19/24 |
+| 60% | +0.50 | [+0.27, +0.75] | [+0.13, +0.97] | +0.013 | [+0.010, +0.015] | 20/24 |
+
+By DW class of the hidden pixel (25%): Water +2.25 dB, Forest +0.60, Urban +0.44, Agriculture +0.34, **Bare Land −1.11 dB**.
+By AOI (25%): nagarjuna_sagar (reservoir) +1.48 dB, mandya_city +0.51, telangana_rural +0.33, madikeri +0.09, dubai_islands +0.14, custom_18p66 −0.09.
+
+Downstream land-cover mIoU on hidden pixels (vs DW):
+
+| hidden | true optical (upper bound) | CRCDNet fill | Gaussian fill | mean fill | classifier's own cloud handling (SAR fallback) | CRCDNet − Gaussian (scene 95% CI) |
+|---|---|---|---|---|---|---|
+| 10% | 0.773 | 0.412 | 0.437 | 0.333 | 0.448 | −0.025 [−0.041, −0.004] |
+| 25% | 0.710 | 0.431 | 0.457 | 0.398 | 0.439 | −0.027 [−0.065, +0.003] |
+| 30% | 0.750 | 0.427 | 0.461 | 0.420 | 0.447 | −0.034 [−0.076, −0.003] |
+| 60% | 0.742 | 0.381 | 0.400 | 0.362 | 0.402 | −0.019 [−0.053, +0.018] |
+
+Findings (e01, one seed, P1-selected, so provisional):
+1. The PSNR/SSIM gain over Gaussian fill is real at the scene level and survives AOI-cluster resampling at every cloud level. It is largest for Water and Forest and **negative for Bare Land**.
+2. **Better reconstruction did not give better land cover.** The CRCDNet fill gives lower downstream mIoU than the Gaussian fill (−0.02 to −0.03). The whole gap comes from Bare Land IoU (0.34 vs 0.47 at 25%); the other classes are equal. This is a negative result and must be reported as such.
+3. All fills lose most of the semantic content: about 0.43 mIoU vs 0.71 with the true optical.
+4. The classifier's own cloud handling (optical marked missing, SAR fallback) is as good as the best fill overall and much better on Urban and Agriculture (0.59 / 0.31 vs 0.32 / 0.21), but worse on Water and Forest. Caveat: the classifier was trained with cloud masks, so that path is in-distribution, while smooth filled pixels are a domain shift for it.
+
+## e02–e06: DualEncoderUNet (fusion/unet_model.py, fusion/train_unet.py)
+Shared config: 1500 it max, batch 8, patch 128, AdamW lr 2e-3 one-cycle, wd 1e-4, grad clip 1.0, base width 24, val every 250 it, early stop after 3 evals without val-PSNR gain; best-val-PSNR checkpoint kept.
+Model: separate SAR and optical encoders, per-level concat + 1x1 merge used as skips, dilated (2, 4) bottleneck, residual output on top of the Gaussian context prior (zero-initialised head, so iteration 0 equals the Gaussian fill exactly; verified in the smoke test).
+Caveat: checkpoint selection uses val PSNR, so val numbers are slightly optimistic. Test is untouched.
+
+Results (v2 val, 25% hidden, best-val checkpoint, seed 0; from `logs/<id>.json`):
+
+| id | change vs e02 | params | best it | PSNR | SSIM | RMSE | SAM | PSNR vs Gaussian (20.95) |
+|---|---|---|---|---|---|---|---|---|
+| e02 | (reference: d4, SAR, SSIM, aug, mixed clouds) | 3.10 M | 1500 | 21.42 | 0.495 | 0.0497 | 8.06 | +0.47 |
+| e03 | no SAR encoder | 2.39 M | 1250 | 21.10 | 0.492 | 0.0516 | 8.50 | +0.15 |
+| e04 | depth 3 | 0.77 M | 1500 | **21.49** | **0.499** | 0.0494 | 8.14 | +0.54 |
+| e05 | depth 2 | 0.18 M | 1250 | 21.43 | 0.495 | 0.0494 | 8.23 | +0.48 |
+| e06 | no SSIM, no aug, rectangle clouds | 3.10 M | 1500 | 21.38 | 0.490 | 0.0496 | 8.31 | +0.43 |
+| e01 (CRCDNet, for reference) | - | - | 1500 | 21.36 | 0.487 | 0.0499 | 8.20 | +0.41 |
+
+Findings (P1: one seed each, val-selected, so all provisional; the P2 ablations retest these with selection on the train slice):
+1. Every U-Net variant beats the Gaussian fill (+0.15 to +0.54 dB) and matches or slightly beats CRCDNet e01.
+2. **SAR is the one factor with a clear effect:** removing it costs 0.32 dB PSNR and 0.44° SAM (e03 vs e02). This is the largest gap in the table, but still one seed.
+3. **Depth barely matters:** d2 (0.18 M params) is within 0.06 dB of d3 and d4 (17x more params). That spread is smaller than typical seed-to-seed noise, so there is no claim that d3 is best.
+4. The "plain" recipe (no SSIM, no augmentation, rectangles only) is 0.04 dB below e02, which is negligible.
+
+## Phase 1 summary (provisional; P2 numbers are filled in when the overnight queue finishes)
+V2 val, 25% hidden, mean over 24 scenes. "Gain" = model minus Gaussian fill, paired; CI = AOI-cluster bootstrap.
+
+| model | protocol | seeds | PSNR | SSIM | PSNR gain [95% CI] | downstream mIoU (fill) |
+|---|---|---|---|---|---|---|
+| Gaussian fill, no SAR | - | - | 20.95 | 0.476 | 0 | 0.457 |
+| mean fill | - | - | 20.08 | 0.454 | -0.87 | 0.398 |
+| CRCDNet e01 | P1 (val-selected) | 1 | 21.36 | 0.487 | +0.41 [+0.08, +0.87] | 0.431 |
+| CRCDNet | P2 | 4 | pending | pending | pending | pending |
+| U-Net (best P2 config) | P2 | 4 | pending | pending | pending | pending |
+
+Status of the Phase 1 target ("beat the no-SAR baseline on val PSNR and SSIM"): **met by e01 on reconstruction metrics, provisionally** (one seed, val-selected). **Not met on the downstream land-cover test**: the fusion fill is about 0.03 mIoU worse than the Gaussian fill, all of it on Bare Land.
+
+## Bare-land diagnosis (`evaluation/diagnose_bare_land.py`, `logs/bare_land_p1_val.md`), 2026-11-23
+Question: why does Bare Land get worse under the fusion fill? Hidden pixels at the 25% masks that DW labels Bare Land, e01 (CRCDNet) and e02 (U-Net d4), shipped classifier.
+
+- **99.2% of these pixels are one AOI: dubai_islands_v2** (188,762 of 190,212; the rest are nagarjuna_sagar 1,447 and 3 px elsewhere). Every Bare Land number on val is effectively a Dubai number (n = 1 AOI). Treat it as a case study, not a class-level result.
+- **Every fill is too dark.** Mean brightness: true 0.303, Gaussian 0.222, U-Net 0.207, CRCDNet 0.198. The bias grows with true brightness (regression to the mean): brightest quartile −0.130 (Gaussian), −0.152 (U-Net), −0.162 (CRCDNet).
+- **The drift goes towards Water and Urban, not cropland.** Nearest train-set centroid (LDA): true spectra are 60% Bare / 40% Urban. Gaussian fill gives 34% Bare / 61% Urban / 6% Water. CRCDNet gives 40% Bare / 26% Urban / **34% Water**. Agriculture stays at ≤1% for every fill.
+- **Classifier view (where the pixels go):**
+
+| input | Bare kept | → Water | → Urban | → Agriculture | → Forest |
+|---|---|---|---|---|---|
+| true optical | 0.63 | 0.00 | 0.37 | 0.00 | 0.00 |
+| Gaussian fill | 0.56 | 0.18 | 0.25 | 0.00 | 0.00 |
+| U-Net fill (e02) | 0.45 | 0.23 | 0.27 | 0.05 | 0.01 |
+| CRCDNet fill (e01) | 0.36 | **0.36** | 0.26 | 0.02 | 0.00 |
+| no fill (cloud-aware, SAR fallback) | 0.44 | 0.13 | 0.21 | 0.07 | 0.14 |
+
+- **Mechanism (most likely; consistent with every number above, but not proven):**
+  - The Gaussian prior is already pulled dark by the surrounding sea.
+  - Smooth sand has low, water-like SAR backscatter (val Bare VV/VH −11.6/−20.2 dB vs Water −18.5/−26.2 and Agriculture −11.3/−18.4).
+  - CRCDNet, with its ~13 px receptive field, maps that low backscatter towards darker, water-like spectra.
+  - The U-Net, with a larger context and the SSIM loss, does it less.
+- Answer to "cropland or built-up?": **mostly towards built-up (spectrally) and water (as classified); not cropland.**
+- Follow-ups (Stage A/B):
+  - a brightness- or spectral-angle-aware loss (the `l1_ssim_sam` preset is in the Stage A loss sweep);
+  - check whether the refinement head reduces the dark bias;
+  - more bright-bare training AOIs (train Bare Land is 98% Thar dunes).
+
+## Land-cover benchmark, dev run (`evaluation/landcover_benchmark.py`, `logs/landcover_benchmark_dev_p1_val.md`), 2026-11-23
+Third pipeline added: **no fill, cloud-aware classifier** = the trained classifier given cloudy optical + SAR + cloud-mask channel.
+- No separate training was needed. The classifier recipe already hides 20–70% of the optical on half of its training patches and has a validity channel, so retraining it "with the same recipe and seed" would reproduce the same model.
+- Every "trained" row below therefore uses one checkpoint. The rows differ only in whether a reconstruction step runs first.
+- `nofill | rule` is N/A: the rule classifier needs complete optical.
+- Dev inputs: P1 checkpoints e01 and e02, and the shipped P1 classifier. Final numbers will use the P2 checkpoints and the c01 classifier.
+
+mIoU vs DW on hidden pixels (whole-scene mIoU in brackets), one checkpoint each:
+
+| pipeline | 10% | 25% | 30% | 60% |
+|---|---|---|---|---|
+| true optical, trained (upper bound) | 0.773 | 0.710 (0.722) | 0.750 | 0.742 (0.722) |
+| Gaussian fill, rule | - | 0.388 (0.509) | - | 0.388 (0.446) |
+| Gaussian fill, trained | 0.437 | 0.457 (0.629) | 0.461 | 0.400 (0.489) |
+| CRCDNet fill, rule | - | 0.435 (0.525) | - | 0.445 (0.481) |
+| CRCDNet fill, trained | 0.412 | 0.431 (0.618) | 0.427 | 0.381 (0.475) |
+| U-Net fill, rule | - | 0.396 (0.511) | - | 0.406 (0.456) |
+| U-Net fill, trained | - | 0.455 (0.628) | - | 0.385 (0.478) |
+| **no fill, cloud-aware trained** | 0.448 | 0.439 (0.622) | 0.447 | 0.402 (**0.498**) |
+
+Paired scene bootstrap, hidden-pixel mIoU:
+- no-fill vs Gaussian fill: −0.018 [−0.075, +0.026] at 25%, +0.011 [−0.075, +0.089] at 60%.
+- no-fill vs CRCDNet fill: +0.008 [−0.056, +0.072] at 25%, +0.036 [−0.056, +0.106] at 60%.
+- Every no-fill contrast includes 0 at every level.
+- Rule classifier: CRCDNet fill vs Gaussian fill +0.048 [+0.021, +0.072] at 25%, the only clearly non-zero contrast. It comes from Water (0.61 vs 0.42).
+
+Reading:
+- With a trained classifier the three pipelines are not distinguishable on this val set. They trade classes instead: no-fill is best on Urban (0.59 vs 0.32) and Agriculture (0.31 vs 0.21) and worst on Water (0.51 vs 0.73) and Bare Land (0.28 vs 0.47).
+- Only the hand-made rule classifier, which cannot handle missing optical itself, benefits clearly from a SAR-informed fill.
+- At 60% cover the no-fill pipeline has the best whole-scene mIoU (0.498).
+- One checkpoint per row, and scene-level CIs (AOI-level CIs come in Stage E).
+
+
+## Stage B design (queued 2026-11-24, `program/stage_b.py`)
+Classifier program, protocol P2, seeds 0–2 per arm. Seed 0 of c01–c05 comes from `plan_initial.py`.
+
+| family | what | flags |
+|---|---|---|
+| c01_p2_saropt | SAR+optical, original recipe; also the **no-fill cloud-aware** pipeline (same checkpoint + cloud mask) | - |
+| c02_p2_optonly | optical only, from scratch | `--no-sar` |
+| c03_p2_focal | Agriculture fix: class-weighted focal loss (gamma 2) | `--loss focal` |
+| c04_p2_temporal | Agriculture fix: multi-date context features | `--temporal` |
+| c05_p2_storyholdout | without bengaluru_sarjapur + chimakurthy_quarry (story checks only, not benchmarked) | `--exclude-aois` |
+| c06_p2_balanced | Agriculture fix: class-balanced patch sampling, class weights off (one balancing mechanism) | `--sampling balanced --class-weight none` |
+| c07_p2_stack2 | temporal model: stacked-date input, 2 nearest other dates (7 ch each); in training each other date has random regions hidden with p=0.3 | `--stack-dates 2` |
+| c08_p2_ftgauss | pipeline 6: c01 seed k fine-tuned on Gaussian-filled optical | `--init c01_s<k> --fill gaussian` |
+| c09_p2_ftfusion | pipeline 6: c01 seed k fine-tuned on fills from fusion p2_crcdnet seed k | `--init c01_s<k> --fill p2_crcdnet_s<k>` |
+
+Fine-tuning recipe: 1000 it, lr 5e-4, 80% of patches filled, checkpoint picked on **filled** mIoU on the selection slice.
+- Fills are computed on a crop with a 48 px margin, and the filled pixels are fed as observed. That is exactly how the benchmark feeds fills.
+
+Pipelines 4 and 5 (classifier on Gaussian or fusion fill) need no training: they are the c01 checkpoints scored on fills.
+
+Benchmark (`evaluation/classifier_benchmark.py`, job `bench_stageB`):
+- **Coverage:** 8 families × 3 seeds × {true, no-fill, Gaussian, fusion p2_crcdnet s0–s3} × 4 cloud levels, on val.
+- **Per-class IoU:** with scene- and AOI-cluster bootstrap CIs.
+- **Contrasts:** paired, each family vs c01 on the same pipeline, and pipelines against each other within a family.
+  - Holm-corrected, separately for the mIoU family and the per-class family.
+  - Verdicts follow the rule in `evaluation/stats.py`. With fewer than 3 AOIs every verdict is "insufficient".
+- **Calibration:**
+  - one temperature per checkpoint, fitted on the selection slice (train AOIs) at the headline level;
+  - ECE (15 bins) and NLL before/after on val, plus reliability bins for `make_figures.py`.
+- **Smoke-tested (not results):**
+  - one real scene end to end;
+  - 3-iteration real-data runs of the stacked-date + balanced trainer and of the fusion-fill fine-tuning.
+  - The fine-tuned model loads at the shipped quality (clean mIoU 0.71).
+
+Caveats, fixed before results:
+- Stacked-date and temporal models see the other dates' true optical. In deployment those dates may be cloudy too.
+- Training hides random regions of the other dates to soften this; Stage D's stress tests measure it.
+
+## Split v2 spatial-overlap leak (found 2026-11-24 by the Stage D session; splits.json NOT changed, it is frozen)
+AOI centres decoded from their names put three AOIs on top of val `dubai_islands_v2`:
+- train `custom_25p2900_55p3400` (25.29 N, 55.34 E) and train `custom_25p3333_55p2681` (25.33 N, 55.27 E) overlap val `dubai_islands_v2`;
+- test `custom_25p2986_55p3123` lies inside it.
+
+Consequences:
+1. The Dubai "held-out known story" is not truly held out: the classifiers trained on overlapping Dubai pixels.
+2. Val Bare Land (99% Dubai) is optimistic.
+3. In Phase 5, the Dubai test AOI is not independent of val.
+
+LORO (Stage D) keeps all Gulf AOIs in one fold, so it gives a clean estimate for the region. Fixing the split is the user's decision.
+
+## Correction to the Dubai known-story entry (2026-11-24, Stage C session; `docs/stageC_notes.md` items 6–7)
+The earlier "classifier +0.021 vs DW +0.205, sign right but 10x too small" is **not a valid measurement of under-detection**. `story_check.py` compares fractions over different pixel sets per date: DW labels 53% of the AOI in 2016 (43% has no data), but 86% in 2023.
+
+| pixels | DW urban Δ | classifier urban Δ |
+|---|---|---|
+| labelled by DW at **both** dates (51% of the AOI) | +0.001 | −0.001 |
+
+The +0.205 comes from coverage gaps at the scene edges. On the 35% labelled only in 2023, the shipped classifier already calls 59% Urban in 2016, while DW calls those pixels Bare in 2018. So the classifier labels reclaimed land Urban too early (Bare↔Urban confusion, as in the bare-land diagnosis); it is not missing the change.
+
+What follows:
+- `story_check` must score both dates on one shared pixel mask. `evaluation/change_stories.py` does that, and it will replace the story numbers.
+- A threshold fix cannot help here.
+- Re-exporting DW for Dubai 2016/2018/2020 would be needed for a real check.
+
+## Phase 1 summary, final (P2 protocol; written 2026-11-25 at P2_barrier). Replaces the provisional table above.
+Val, 25% hidden pixels, mean over 24 scenes. "Gain" = PSNR minus the Gaussian fill, paired; CI = AOI-cluster bootstrap (6 AOIs).
+- The downstream column comes from `bench_p2`: the P2 classifier c01 run on the filled optical.
+- The downstream numbers inside `eval_*_val.json` use the shipped P1 classifier (val-selected), so they are **not** used (review finding 2).
+
+| model | protocol | seeds | PSNR | SSIM* | PSNR gain [AOI 95% CI] | downstream mIoU, hidden px (c01) |
+|---|---|---|---|---|---|---|
+| Gaussian fill, no SAR | - | - | 20.95 | 0.476 | 0 | 0.358 |
+| CRCDNet (e01 recipe) | P2 | 4 | 21.19 ± 0.10 | 0.486 ± 0.002 | +0.24 ± 0.10. Per seed: [+0.08,+0.57], [−0.12,+0.34], [0.00,+0.41], [−0.07,+0.78] | 0.407 ± 0.013 |
+| U-Net d4 (p2_unet_full) | P2 | 1 | 21.33 | 0.496 | +0.38 [+0.15, +0.74] | 0.391 |
+| no fill, cloud-aware classifier (c01) | P2 | 1 | - | - | - | **0.441** |
+
+\*SSIM caution (review finding 1): hidden-pixel SSIM also depends on predictions *outside* the hidden region (identical fills can differ by +0.018). That biases SSIM toward the models, so SSIM gains are not claimed until Stage E recomputes them on composites (truth outside, prediction inside).
+
+**Downstream contrasts** (c01 classifier, 25%; `evaluation/stats.py`, Holm over 5 claims):
+
+| contrast | Δ mIoU | AOI 95% CI | verdict |
+|---|---|---|---|
+| CRCDNet fill vs Gaussian fill | +0.049 | [+0.011, +0.062] | real |
+| no fill vs Gaussian fill | +0.084 | [−0.028, +0.164] | suggestive |
+| no fill vs CRCDNet fill | +0.035 | [−0.060, +0.142] | noise |
+
+- The "real" verdict for CRCDNet vs Gaussian has a caveat: the exact sign-flip p is 0.125, which is the floor with 6 AOIs, and 4 of 6 AOIs improved.
+- This **reverses the P1 dev result** (fusion fill −0.03 vs Gaussian). That result used the shipped val-selected classifier, whose cloud handling differs.
+- At 60% hidden the picture is the same: no fill 0.415, CRCDNet vs Gaussian +0.045.
+
+**One-factor U-Net ablations** (P2, seed 0 each; gain vs Gaussian at 25% and at 60%; selection-slice PSNR):
+
+| ablation | gain 25% [AOI CI] | gain 60% | slice PSNR |
+|---|---|---|---|
+| full (d4, SAR, mask-aware, SSIM) | +0.38 [+0.15, +0.74] | +0.34 | 20.71 |
+| SAR off | +0.08 [−0.17, +0.28] | −0.08 | 20.64 |
+| SAR only (no optical) | −3.29 [−6.37, −0.61] | −2.05 | 18.34 |
+| half depth (d2) | +0.44 [+0.22, +0.77] | +0.47 | 20.89 |
+| mask-aware loss off | +0.34 [+0.17, +0.58] | +0.36 | 20.75 |
+| SSIM term off | +0.47 [+0.24, +0.81] | +0.45 | 20.90 |
+
+Reading (one seed per arm, so differences under ~0.15 dB are within seed noise; CRCDNet's seed std is 0.10):
+- **SAR is the only factor with a clear effect.** Without SAR, the gain over Gaussian vanishes (CI includes 0) and turns negative at 60%. SAR alone is far worse than any fill.
+- Depth, the mask-aware loss and the SSIM term do not matter measurably.
+
+**Classifiers** (val scored once, post hoc; seed 0; "cloudy" = mIoU on hidden pixels with no fill):
+
+| run | clean | cloudy | no optical | Agriculture IoU (clean) | ECE |
+|---|---|---|---|---|---|
+| c01 SAR+optical | 0.600 | 0.401 | 0.368 | 0.44 | 0.080 |
+| c02 optical only | 0.521 | 0.152 | 0.054 | 0.39 | 0.124 |
+| c03 focal loss | 0.631 | 0.413 | 0.384 | 0.39 | 0.093 |
+| c04 temporal context | 0.646 | **0.640** | **0.626** | 0.46 | 0.067 |
+| c05 story holdout | 0.644 | 0.401 | 0.286 | 0.42 | 0.055 |
+
+Reading (seed 0 only; Stage B adds seeds 1–2):
+1. **SAR is what keeps the classifier working under cloud:** 0.401 vs 0.152 for optical-only.
+2. **Multi-date context nearly removes the cloud penalty:** c04 cloudy 0.640 vs c01 0.401. Caveat: here the other dates' optical is cloud-free, which is optimistic. Stage B's stacked-date model and Stage D's stress tests measure this.
+3. Focal loss did not help Agriculture (0.39 vs 0.44).
+4. c01 (0.600) is well below the shipped P1 classifier (0.722 on val). That gap is the honest cost of no longer selecting on val, plus 4 fewer training AOIs.
+
+**Known stories** (`story_check.py`, Δ class fraction first→last date):
+- With Bengaluru and Chimakurthy truly held out (c05), both signs are right:
+  - Urban: +0.164 vs DW +0.072;
+  - Forest: −0.036 vs DW −0.162 (under-estimated).
+- Dubai's story numbers are invalid (label-coverage artefact; see the correction above).
+
+**Phase 1 verdict:**
+- The reconstruction gain over the Gaussian fill is confirmed under P2 across 4 CRCDNet seeds (+0.24 ± 0.10 dB), though individual seeds' AOI CIs often include 0.
+- SAR is the active ingredient.
+- Downstream, the fusion fill now beats the Gaussian fill. But the no-fill cloud-aware classifier is at least as good as any fill, and multi-date context helps far more than any reconstruction.
+
+## Stage A rung 0 (P2, split v2, seed 0; 2026-11-25 04:33–08:19; `logs/stageA/r0_*.json`, `promote1.json`)
+Config: 63 FlexFusionNet architectures (depth 3/4/5 × width 32/48/64 × fusion early/mid/late/xattn × SAR branch
+shared/separate; early fusion has no branch choice). 150 iterations, batch 8, patch 96, lr 2e-3, loss l1_ssim, one
+selection-slice eval at the end. Ranked by selection-slice PSNR, then SSIM. Took 210 min in total (0.43–3.12 s/it).
+
+| | PSNR on the selection slice |
+|---|---|
+| best (`r0_d3_w48_early`) | 20.623 |
+| 16th, the promotion cut | 20.543 |
+| median | 20.514 |
+| worst (`r0_d5_w32_mid_shared`) | 20.455 |
+
+Mean PSNR per factor:
+- **fusion:** early 20.566 (n=9), xattn 20.523, mid 20.519, late 20.491;
+- **depth:** 3 → 20.524, 4 → 20.515, 5 → 20.517;
+- **width:** 32 → 20.506, 48 → 20.523, 64 → 20.527;
+- **SAR branch:** separate 20.525, shared 20.510.
+
+Promoted to rung 1 (top 25%, 16 configs): see `promote1.json`. 7 of the 9 early-fusion configs made the cut.
+
+**Honest reading:**
+- The whole grid spans 0.17 dB, and the promotion cut is 0.08 dB below the best.
+- One seed at 150 iterations cannot resolve differences that small: across seeds the full CRCDNet run varies by about 0.10 dB.
+- The only pattern that looks systematic is that early fusion is slightly better. Depth, width and the SAR branch are within noise.
+- Rung 1 (600 iterations, patch 128) is where the ranking starts to mean something.
+
+**Failure and recovery:**
+- `r0_d3_w48_mid_separate` finished training, then crashed writing its summary. The error was `PermissionError: [WinError 5]` on `os.replace`: OneDrive had the result file locked.
+- Its final summary was intact in `r0_d3_w48_mid_separate.json.tmp` (final=True, PSNR 20.517, 150/150 iterations). I copied it into place and logged the job as `ok:recovered`.
+- It ranks 30th of 63, so the promotion list is unchanged.
+- Fix: `utils/atomic_io.replace_with_retry`, which retries with backoff for about 1 min and is used by `train_flex.py`; tests are in `tests/test_atomic_io.py`.
+
+## Review fixes before the remaining compute (2026-11-25; tests in `tests/test_eval_fixes.py`, `test_stage_a.py`, `test_stats.py`, `test_atomic_io.py`)
+- **Composite SSIM (review finding 1):**
+  - The plain `ssim` key averages an SSIM map computed on the whole predicted image, so windows at the cloud edge also score what a method outputs on visible pixels.
+  - `fusion/eval_fusion.py` and `evaluation/stage_d_common.fusion_metrics` now also report `ssim_composite`, with the visible region set to the truth before SSIM. It goes into the per-scene results, the per-AOI results and the bootstrap.
+  - Existing keys are unchanged.
+- **Size of the bias:** smoke test of `p2_crcdnet_s0` on the selection slice (14 scenes, headline_25; not val):
+
+  | metric | model | Gaussian fill | gain |
+  |---|---|---|---|
+  | plain SSIM | 0.413 | 0.392 | +0.021 |
+  | composite SSIM | 0.424 | 0.414 | **+0.010** |
+
+  - About half the reported SSIM gain over the Gaussian fill is the visible-pixel artefact. The rest is still above the SSIM MID (0.005).
+  - PSNR is unaffected (+0.34 dB).
+- **P2 downstream classifier (review finding 2):**
+  - `eval_fusion.py --clf <ckpt>` sets the downstream classifier, and every output now records `downstream_clf`.
+  - Stage A rung-2 evals will use `c01_p2_saropt_s0`. Before this, every fusion eval used the shipped P1 classifier, which was selected on val.
+  - Same smoke test, downstream mIoU with c01: model fill 0.319, Gaussian fill 0.305, no fill (cloud-aware) 0.347, true optical 0.588.
+- **Stage E rescoring queued** (`program/stage_e.py`, 10 jobs, ~50 min):
+  - covers p2_crcdnet s0–s3 and the six p2_unet ablations;
+  - output goes to `logs/eval_E_<name>_val.json`, and the original eval files are not touched.
+- **Runner and decider robustness:**
+  - review finding 5: the last status now wins over a done file;
+  - review finding 9: deciders queue the next step before marking themselves done;
+  - results are written atomically (eval_fusion, train_flex) and retried when OneDrive locks a file;
+  - `stats.main()` routes classifier, change, LORO, stress and uncertainty files to their own analyzers.
+
+## Stage B results (2026-11-25, B_barrier 14:22; `logs/classifier_benchmark_stageB_val.{json,md}`, `logs/story_*`)
+- Setup:
+  - P2, split v2, seeds 0/1/2 for 8 families (24 checkpoints); scored once on val (6 AOIs, 24 scenes); fills from `p2_crcdnet` s0–s3.
+  - The CIs are AOI-cluster bootstraps. Verdicts use Holm correction over the 52 mIoU contrasts per level and the MID of 0.01.
+  - All 30 jobs succeeded. The benchmark took 87 min.
+- Hidden-pixel mIoU at the headline cloud level (25%), mean ± std over 3 seeds; other levels in the md file:
+
+| family | true optical | no fill (cloud-aware) | Gaussian fill | fusion fill |
+|---|---|---|---|---|
+| c01 SAR+optical (reference) | 0.647 ± 0.047 | 0.439 ± 0.003 | 0.397 ± 0.034 | 0.420 ± 0.013 |
+| c02 optical only | 0.600 ± 0.078 | 0.185 ± 0.026 | 0.318 ± 0.035 | 0.348 ± 0.016 |
+| c03 focal loss | 0.591 ± 0.038 | 0.396 ± 0.056 | 0.398 ± 0.037 | 0.420 ± 0.038 |
+| c04 temporal features | 0.661 ± 0.025 | 0.633 ± 0.017 | 0.582 ± 0.021 | 0.593 ± 0.019 |
+| c06 class-balanced sampling | **0.730 ± 0.012** | 0.472 ± 0.016 | 0.389 ± 0.008 | 0.384 ± 0.011 |
+| c07 stacked dates (2 nearest) | 0.682 ± 0.007 | **0.640 ± 0.025** | **0.641 ± 0.026** | **0.643 ± 0.022** |
+| c08 fine-tuned on Gaussian fills | 0.623 ± 0.032 | 0.383 ± 0.053 | 0.508 ± 0.021 | 0.513 ± 0.013 |
+| c09 fine-tuned on fusion fills | 0.619 ± 0.033 | 0.373 ± 0.066 | 0.501 ± 0.027 | 0.514 ± 0.016 |
+
+Verdicts at the headline level: 13 real, 24 suggestive, 15 noise.
+
+**Real:**
+- **Multi-date input is the biggest lever:**
+  - c07 vs c01: +0.20 with no fill, +0.24 with the Gaussian fill, +0.22 with the fusion fill;
+  - c04 vs c01: +0.18 with the Gaussian fill, +0.17 with the fusion fill. With no fill, +0.19 is "suggestive" (Holm p 0.25).
+  - c07 does not care about the fill: no fill vs fusion fill is −0.003, noise.
+  - **Caveat (optimistic):** the other dates are cloud-free here, and only the current date gets synthetic cloud. Stage C (cloudy partner) and Stage D stress tests measure the realistic case.
+- **SAR is essential:** c02 vs c01 is −0.25 with no fill, −0.08 with the Gaussian fill and −0.07 with the fusion fill.
+- **Fine-tuning on fills makes a classifier depend on them:**
+  - inside c08 and c09, no fill vs any fill is −0.13;
+  - c09 loses 0.027 on clear sky vs c01 (real).
+
+**Suggestive (AOI CI excludes 0, but it does not survive Holm):**
+- Fine-tuning helps the fill pipelines: c08 +0.11 with the Gaussian fill, c09 +0.09 with the fusion fill, both vs c01.
+- After fine-tuning, the fusion fill vs the Gaussian fill is +0.011 for c09 and +0.004 for c08 (noise). **Once the classifier is adapted, reconstruction quality hardly matters.**
+- Class-balanced sampling (c06) gives the best clear-sky model: +0.083 vs c01 (AOI CI [−0.002, +0.098]); whole-scene mIoU 0.749. With no fill it gains +0.031, but it is the worst with fills (0.38–0.39).
+- With c01, the fusion fill vs the Gaussian fill is +0.023 (P2 showed +0.049, "real", with one seed).
+
+**Noise:** with c01, no fill vs fusion fill is +0.020.
+
+**Agriculture** (IoU on hidden pixels, headline level):
+- c01 gets 0.43 with true optical and 0.29 with no fill;
+- multi-date context is the only fix that clearly helps with no fill: c04 0.36, c07 0.38;
+- balanced sampling 0.34; focal loss 0.29, no help, as in P2;
+- the fine-tuned models get 0.34 with fills.
+
+**Calibration (negative finding, fixed in Stage E):**
+- One temperature per checkpoint, pooled over all pipelines on the selection slice, is dominated by the filled pipelines. It fixes their ECE (c01 with fusion fill: 0.185 → 0.059), but it **worsens** clear-sky and no-fill ECE:
+  - c01 true optical: 0.068 → 0.148;
+  - c06 true optical: 0.036 → 0.317.
+- c07 is well calibrated before any scaling (ECE about 0.05 in every pipeline).
+- `classifier_benchmark.py --temp-per-pipeline` now fits one temperature per (checkpoint, pipeline group). `bench_stageB_pp` (Stage E, headline level, ~30 min) rescores calibration; mIoU does not change.
+
+**Known stories**, Δ class fraction first→last date vs DW:
+- With the story AOIs held out, c05 gets both signs right in all 3 seeds (6/6):
+  - Bengaluru Urban: +0.146 to +0.164 vs DW +0.072, about 2× over-estimated;
+  - Chimakurthy Forest: −0.006 to −0.164 vs DW −0.162. The sign is stable, the magnitude is not.
+- c01 and c02 (stories seen in training) pass all 12 checks.
+
+**Practical reading:**
+- If other dates of the AOI are available, use the stacked-date classifier (c07). It is about 0.64 at 25% cloud, needs no fill, and is the best calibrated.
+- With one date only, fine-tune the classifier on a fill (c08/c09, about 0.51), or use balanced sampling with no fill (c06, 0.47). Either beats the reference with no fill (c01, 0.44). Which fill to fine-tune on hardly matters.
+- c09's fine-tuning fills are in-sample (review finding 8), so c09 is if anything optimistic. That c08 matches it supports the conclusion.
+
+## Stage A rung 1 (P2, split v2, seed 0; 2026-11-25 14:22–20:11; `logs/stageA/r1_*.json`, `promote_loss.json`)
+- Setup:
+  - the 16 rung-0 survivors (top 25%);
+  - 600 iterations, patch 128, loss l1_ssim, plain head, seed 0;
+  - scored on the selection slice (4 train AOIs) every 200 iterations, ranked by final PSNR, then SSIM.
+  - Val and test untouched. All 16 succeeded (5.8 h).
+
+| # | config | PSNR | SSIM | RMSE | SAM° | rung-0 PSNR | params | min |
+|---|---|---|---|---|---|---|---|---|
+| 1 | d5_w64_early | **20.914** | 0.4260 | 0.0481 | 7.27 | 20.563 | 66.7 M | 34 |
+| 2 | d3_w48_early | 20.896 | 0.4257 | 0.0481 | 7.16 | 20.623 | 2.3 M | 13 |
+| 3 | d4_w48_early | 20.882 | 0.4262 | 0.0482 | 7.21 | 20.620 | 9.4 M | 14 |
+| 4 | d5_w48_early | 20.845 | 0.4238 | 0.0485 | 7.30 | 20.566 | 37.5 M | 16 |
+| 5 | d4_w64_early | 20.836 | 0.4250 | 0.0486 | 7.55 | 20.554 | 16.6 M | 22 |
+| 6 | d5_w64_xattn_separate | 20.822 | 0.4262 | 0.0486 | 7.16 | 20.568 | 96.8 M | 36 |
+| 7 | d5_w32_early | 20.819 | 0.4229 | 0.0487 | 7.34 | 20.543 | 16.7 M | 9 |
+| 8 | d3_w64_mid_separate | 20.795 | 0.4249 | 0.0488 | 7.10 | 20.561 | 5.4 M | 29 |
+| 9 | d5_w64_mid_separate | 20.795 | 0.4243 | 0.0488 | 7.13 | 20.550 | 88.4 M | 38 |
+| 10 | d4_w64_mid_shared | 20.792 | 0.4241 | 0.0488 | 7.15 | 20.555 | 17.4 M | 31 |
+| 11 | d5_w48_xattn_separate | 20.776 | 0.4225 | 0.0489 | 7.12 | 20.551 | 54.4 M | 24 |
+| 12 | d3_w64_xattn_shared | 20.775 | 0.4223 | 0.0489 | 7.16 | 20.560 | 4.8 M | 26 |
+| 13 | d3_w48_xattn_separate | 20.768 | 0.4230 | 0.0489 | 7.09 | 20.563 | 3.4 M | 17 |
+| 14 | d4_w32_mid_shared | 20.719 | 0.4221 | 0.0493 | 7.11 | 20.544 | 4.3 M | 10 |
+| 15 | d3_w32_early | 20.713 | 0.4205 | 0.0494 | 7.24 | 20.577 | 1.0 M | 6 |
+| 16 | d3_w48_mid_shared | 20.708 | 0.4220 | 0.0493 | 7.15 | 20.551 | 2.4 M | 16 |
+
+**Reading** (one seed per config; CRCDNet's seed std is 0.10 dB):
+- **The top 3 are a tie, not a ranking.** They sit within 0.03 dB of each other: d5_w64_early, d3_w48_early, d4_w48_early. All three go to the loss sweep, and rung 2 (3 seeds) decides.
+- **Early fusion leads again:**
+  - it takes all of the top 5 and 6 of the top 7;
+  - mean 20.844, vs 20.786 for cross-attention and 20.762 for mid fusion.
+  - It matches rung 0, but the 0.06–0.08 dB gap is under the 0.10 dB MID, so it is not a claim.
+- **Size barely matters.** d3_w48_early (2.3 M params, 13 min) is 0.018 dB behind d5_w64_early (66.7 M, 34 min). If rung 2 keeps them tied, the small model is the practical pick.
+- **Rung 0 predicted rung 1 only loosely:** Spearman 0.40 over the 16. Rung 0's best, d3_w48_early, stayed in 2nd place.
+- **Still improving:** every config gained 0.15–0.35 dB from 200 to 600 iterations, so 1500 iterations in rung 2 may reorder them.
+- SSIM (0.420–0.426) and SAM (7.1–7.6°) barely differ across configs.
+- **Loss sweep:** `promote_loss` queued 15 runs, the top 3 × 5 loss presets (l1, l1_ssim_sam, l1_nomask, l1_ssim_nomask, l1_ssim_sam_nomask); the l1_ssim runs are reused from this rung. It projects 4.6 h, not the 2.9 h assumed, because the 66.7 M model made the top 3.
+
+## Stage E rescoring and claim statistics (2026-11-25 20:11–21:40 compute, then analysis; `logs/eval_E_*`, `logs/stageE/`)
+- **Compute:** 11 jobs, all succeeded:
+  - 10 rescoring evals (~4 min each), with composite SSIM and the P2 downstream classifier `c01_p2_saropt_s0`;
+  - `bench_stageB_pp` (48 min).
+  - The original `logs/eval_<name>_val.json` files are untouched.
+  - The rescored files reproduce the old PSNR and plain-SSIM gains exactly, a determinism check.
+- **Code:** `evaluation/stats.py` now:
+  - claims `ssim_composite` (MID 0.005, the SSIM scale) whenever a file carries it, so old files give exactly their old claims;
+  - has `--exclude-aoi AOI` for the pre-registered Dubai sensitivity analysis. It refuses change-benchmark files, whose contrasts are precomputed.
+  - 4 tests added; the 66 stats tests and the 131 tests that use stats pass.
+  - stats.py on `classifier_benchmark_stageB_val.json` reproduces the benchmark's own verdict counts (13 real, 24 suggestive, 15 noise).
+
+**1. Composite SSIM (review finding 1): about half the reported SSIM gain came from visible pixels.**
+- Model vs Gaussian fill at the headline level (25%), on the 6 val AOIs, 24 scenes:
+
+| checkpoint | PSNR gain | plain SSIM gain | composite SSIM gain [AOI CI] | verdict (composite) | without Dubai |
+|---|---|---|---|---|---|
+| CRCDNet s0 | +0.303 | +0.0122 | +0.0074 [+0.0015, +0.0134] | real | +0.0095 real |
+| CRCDNet s1 | +0.123 | +0.0111 | +0.0062 [+0.0013, +0.0108] | suggestive | +0.0073 suggestive |
+| CRCDNet s2 | +0.207 | +0.0098 | +0.0054 [+0.0006, +0.0101] | suggestive | +0.0069 suggestive |
+| CRCDNet s3 | +0.346 | +0.0083 | +0.0051 [−0.0022, +0.0120] | suggestive | +0.0065 suggestive |
+| UNet full | +0.379 | +0.0198 | +0.0115 [+0.0067, +0.0162] | real | +0.0131 real |
+| UNet no SAR | +0.077 | +0.0180 | +0.0094 [+0.0046, +0.0132] | real | +0.0116 real |
+| UNet SAR only | −3.285 | −0.0819 | −0.0944 | real (worse) | suggestive |
+| UNet d2 | +0.444 | +0.0183 | +0.0096 | suggestive | real |
+| UNet no mask | +0.337 | +0.0182 | +0.0101 | real | real |
+| UNet no SSIM loss | +0.466 | +0.0184 | +0.0106 | real | real |
+
+- **Plain vs composite SSIM gain:**
+  - CRCDNet's 4-seed mean drops from +0.0104 to **+0.0060**, just above the 0.005 MID. Plain SSIM was "real" for 3 of 4 seeds; composite is real for 1 and suggestive for 3.
+  - The UNet variants drop from about +0.019 to about +0.010.
+- **SSIM no longer separates SAR use:** the no-SAR UNet has a composite gain of +0.009 vs +0.012 for the full UNet. PSNR does separate it: +0.08 (noise) vs +0.38 (real).
+- **The paper's SSIM claim must use the composite numbers** and say the earlier figures were inflated.
+
+**2. Downstream classifier (review finding 2): the fill comparison flips sign.**
+- Hidden-pixel mIoU of the fusion fill minus the Gaussian fill, CRCDNet seeds 0–3:
+  - with the shipped P1 classifier (selected on val): −0.017, −0.005, −0.007, −0.002;
+  - with the P2 classifier: **+0.035, +0.041, +0.057, +0.063**. That is real for s0 and s3 and suggestive for s1 and s2; without Dubai, real for s0 and s3, noise for s1 and s2.
+- The P1 classifier scores 0.71 on clear sky against 0.59 for the P2 one. It was selected on val, so it is optimistic on these AOIs, and it hid the fill difference.
+- **With an untuned classifier, the fusion fill helps** by about +0.02 to +0.06. Stage B, over 3 seeds of c01, gives +0.023 (suggestive).
+- **But no fill still beats both fills** with that classifier, CRCDNet s0 at 25% cloud:
+  - cloud-aware no fill (`cloud_masked_sar_fallback`): 0.441;
+  - fusion fill: 0.412;
+  - Gaussian fill: 0.358.
+- Once the classifier is fine-tuned on fills (c08/c09), fusion vs Gaussian is noise (Stage B).
+
+**3. Calibration with one temperature per (classifier, pipeline group): fixes clear sky and no fill, slightly worse than pooled on filled inputs.**
+- ECE on hidden pixels, headline level. Each cell is the mean over the 8 families: raw → pooled temperature (Stage B) → per-pipeline temperature.
+
+| pipeline | raw | pooled T | per-pipeline T |
+|---|---|---|---|
+| true optical | 0.066 | 0.166 | **0.041** |
+| no fill | 0.112 | 0.124 | **0.044** |
+| Gaussian fill | 0.138 | **0.073** | 0.100 |
+| fusion fill | 0.130 | **0.080** | 0.104 |
+| mean of the 4 | 0.112 | 0.111 | **0.072** |
+
+- **NLL moves the same way.** Raw → pooled → per-pipeline: true 0.58 → 0.65 → 0.55; no fill 1.09 → 1.01 → 0.95; Gaussian fill 1.20 → 0.96 → 0.97; fusion fill 1.17 → 0.94 → 0.96.
+- **Why filled inputs lose ground:** the per-pipeline temperatures come from the 4-AOI selection slice (125 k px per pipeline). For filled inputs they over-soften on val. For c01, the Gaussian-fill T is 2.65, while the pooled 2.25 happens to suit val.
+- **Families already calibrated get worse with any scaling:**
+  - c03 (focal loss) with the fusion fill: 0.037 raw → 0.149;
+  - c04 (temporal) with fills: about 0.05 → 0.10.
+- **c07 is the most robust:** ECE 0.022–0.035 in every pipeline with per-pipeline T. The recommended single-date models c08/c09 sit at about 0.07–0.08 either way.
+- **Protocol choice:** per-pipeline temperatures. This is the fix specified before seeing these numbers, and it has the best mean. The final protocol also reports raw ECE. A cleaner calibration set (out-of-AOI pixels, e.g. from the Stage D LORO folds) is the right follow-up; it was not run.
+
+**4. Pre-registered Dubai sensitivity analysis: every headline val claim without `dubai_islands_v2` (5 AOIs).**
+- **Fusion evals:** every reconstruction gain gets slightly *larger* without Dubai, which is a hard AOI for every fill. No claim changes sign.
+- **Stage B classifier benchmark:** 13 real / 24 suggestive / 15 noise becomes 10 real / 26 suggestive / 16 noise. With 5 clusters, fewer differences reach "real".
+
+| claim (hidden mIoU, 25%) | all 6 AOIs | without Dubai |
+|---|---|---|
+| c07 stacked dates vs c01, no fill | +0.199 real | +0.109 suggestive |
+| c07 vs c01, Gaussian / fusion fill | +0.244 / +0.222 real | +0.187 / +0.169 suggestive |
+| c04 temporal vs c01, Gaussian / fusion fill | +0.185 / +0.172 real | +0.130 / +0.107 suggestive |
+| c02 optical only vs c01, Gaussian / fusion fill | −0.078 / −0.072 real | −0.125 / −0.127 real |
+| c02 vs c01, no fill | −0.253 real | −0.265 suggestive |
+| c08/c09, no fill vs a fill | −0.13 real (×4) | −0.10 real (×4) |
+| c09 vs c01, true optical | −0.027 real | −0.029 real |
+| **c07 vs c01, true optical** | +0.035 suggestive | **−0.014 real** |
+| c06 balanced vs c01, Gaussian / fusion fill | −0.008 noise / −0.036 suggestive | −0.085 / −0.089 real |
+
+- **Reading:**
+  - Dubai supplies about 0.05–0.09 of the multi-date advantage. Without it the advantage is still +0.11 to +0.19 mIoU, 10–19× the MID, but it is no longer "real" under Holm with 5 AOIs.
+  - SAR being essential and fine-tuned models needing a fill hold either way.
+  - Two Stage B readings change sign without Dubai:
+    - the stacked-date model is slightly *worse* on clear sky (−0.014);
+    - balanced sampling is clearly worse with fills.
+  - The headline text must quote both versions.
+- Outputs:
+  - `logs/stageE/stats_eval_E.{md,json}` and `stats_eval_E_nodubai.{md,json}`;
+  - `logs/stageE/stats_stageB.{md,json}` and `stats_stageB_nodubai.{md,json}`;
+  - `logs/stageE/stats_eval_E_p2_crcdnet_s0.json`, the first single-file run.
+
+> **Note (2026-11-26, 15:00:29 to 15:05:47).** At the user's request to rest the CPU, the Stage A runner and the running job `r2_d5_w64_early__l1_ssim_sam_s2` were suspended (frozen, not killed) for 5 min 18 s, then resumed. Training continued from where it stopped. The run's recorded wall time (`seconds`) includes this pause; nothing else is affected.
+
+## Stage A loss sweep (P2, split v2, seed 0; 2026-11-25 21:40 to 2026-11-26 03:42; `logs/stageA/rl_*.json`, `promote2.json`)
+- Setup:
+  - the top-3 rung-1 architectures × 5 loss presets;
+  - 600 iterations, patch 128, plain head, seed 0;
+  - the l1_ssim runs are reused from rung 1;
+  - scored on the selection slice only.
+  - 15/15 succeeded (6.0 h).
+
+| loss preset | d5_w64_early | d3_w48_early | d4_w48_early | mean |
+|---|---|---|---|---|
+| l1_ssim (rung 1) | **20.914** | 20.896 | 20.882 | **20.897** |
+| l1_ssim_sam | **20.914** | 20.908 | 20.843 | 20.888 |
+| l1 | 20.815 | 20.831 | 20.787 | 20.811 |
+| l1_ssim_sam_nomask | 20.663 | 20.603 | 20.570 | 20.612 |
+| l1_ssim_nomask | 20.576 | 20.652 | 20.586 | 20.605 |
+| l1_nomask | 20.484 | 20.462 | 20.489 | 20.478 |
+
+**Reading** (selection-slice PSNR, one seed per cell):
+- **The mask-aware loss is the one loss factor that clearly matters.**
+  - Dropping it costs 0.28–0.33 dB on average, about 3× the 0.10 dB MID.
+  - It costs PSNR in all 9 of 9 (architecture, preset) pairs.
+  - This disagrees with the P2 ablation, where `nomask` was within noise for the U-Net d4 w24 (`p2_unet_nomask_s0`; val, one seed). That was a different architecture and 1500 iterations, not 600; here the effect is consistent but single-seed.
+- The SSIM term adds +0.09 dB over plain L1 (3 of 3 architectures), under the MID. It lifts SSIM from 0.419 to 0.426.
+- The SAM term changes nothing (−0.009 dB).
+- `promote2` took the top 3 (architecture, loss) pairs, a 0.006 dB tie: (d5_w64_early, l1_ssim) 20.9144, (d5_w64_early, l1_ssim_sam) 20.9141, (d3_w48_early, l1_ssim_sam) 20.908. It added the refinement head on the first.
+
+## Stage A rung 2 and the Stage A result (P2, split v2, seeds 0–2; 2026-11-26 03:42–17:41; `logs/stageA/r2_*.json`, `logs/eval_r2_*_val.json`, `logs/stageA/stats/`)
+- Setup:
+  - 4 configs × 3 seeds;
+  - 1500 iterations, patch 128, batch 8, lr 0.002, checkpoint chosen on the selection slice every 250 iterations;
+  - the same budget as the P2 U-Net (`p2_unet_full_s0`). P2 CRCDNet used 2000 iterations at patch 96.
+- Each checkpoint was scored on val once, post hoc, with the P2 downstream classifier `c01_p2_saropt_s0`. "No fill" is the same checkpoint fed the cloud mask.
+- 12 trainings and 12 evals succeeded (13.9 h).
+  - The wall time of `r2_d5_w64_early__l1_ssim_sam_s2` includes the 5-minute CPU pause the user asked for.
+
+**Selection slice** (mean ± std over 3 seeds; this is what ranks):
+
+| config | params | min per run | select PSNR | select SSIM |
+|---|---|---|---|---|
+| d5_w64_early, l1_ssim, refinement head | 66.8 M | 73 | **21.042 ± 0.041** | **0.4352 ± 0.0013** |
+| d5_w64_early, l1_ssim_sam | 66.7 M | 78 | 21.015 ± 0.061 | 0.4331 ± 0.0023 |
+| d5_w64_early, l1_ssim | 66.7 M | 64 | 20.988 ± 0.023 | 0.4328 ± 0.0017 |
+| d3_w48_early, l1_ssim_sam | 2.3 M | 38 | 20.955 ± 0.093 | 0.4309 ± 0.0017 |
+
+**Val** (post hoc, once per checkpoint, 25% cloud):
+- references: Gaussian fill 20.95 dB, mIoU 0.358; true optical mIoU 0.594;
+- no fill (cloud-aware c01) is 0.441 in every row.
+
+| config | val PSNR | PSNR gain vs Gaussian | composite-SSIM gain | mIoU, fusion fill | mIoU gain vs Gaussian fill |
+|---|---|---|---|---|---|
+| d5_w64_early, l1_ssim, refine | 21.636 ± 0.026 | +0.687 ± 0.026 | +0.0183 ± 0.0018 | 0.417 ± 0.006 | +0.059 ± 0.006 |
+| d5_w64_early, l1_ssim_sam | 21.628 ± 0.054 | +0.679 ± 0.054 | +0.0160 ± 0.0023 | 0.425 ± 0.015 | +0.067 ± 0.015 |
+| d5_w64_early, l1_ssim | 21.611 ± 0.041 | +0.661 ± 0.041 | +0.0153 ± 0.0010 | 0.421 ± 0.009 | +0.064 ± 0.009 |
+| d3_w48_early, l1_ssim_sam | 21.522 ± 0.071 | +0.572 ± 0.071 | +0.0132 ± 0.0004 | 0.417 ± 0.003 | +0.060 ± 0.003 |
+| ref: P2 CRCDNet (4 seeds, Stage E rescored) | 21.194 ± 0.100 | +0.245 ± 0.100 | +0.0060 ± 0.0010 | | +0.035 to +0.063 |
+| ref: P2 U-Net d4 w24 (1 seed, same budget) | 21.329 | +0.379 | +0.0115 | | +0.034 |
+
+**Statistics** (`evaluation/stats.py`: AOI-cluster bootstrap, Holm within each file; `logs/stageA/stats/`):
+- **Winner vs the Gaussian fill, each seed:**
+  - PSNR +0.67 / +0.72 / +0.68 dB, AOI-CI lower bounds +0.32 / +0.39 / +0.37, 6 of 6 AOIs improved: **real** for all three seeds;
+  - composite SSIM +0.017 to +0.020: **real** for all three.
+- **Downstream mIoU, fusion fill vs Gaussian fill:** +0.052 / +0.064 / +0.061. That is **real** for s1 and **suggestive** for s0 and s2 (Holm p 0.025–0.092, 4 of 6 AOIs improved).
+- **Winner s0 vs P2 CRCDNet s0** (same scenes and masks):
+  - PSNR +0.36 dB, AOI CI [+0.08, +0.72]: **real**;
+  - composite SSIM +0.013: **real**;
+  - one seed pair only.
+- **Refinement head vs plain head** (s0 vs s0): +0.035 dB, **noise**. SSIM +0.004, **negligible**.
+- **Without Dubai** (pre-registered sensitivity):
+  - PSNR gain +0.74 to +0.80 dB, AOI CIs exclude 0: still **real**;
+  - mIoU gain +0.043 to +0.045, **suggestive** (3 of 5 AOIs);
+  - winner s0 vs P2 CRCDNet s0: +0.38 dB, still **real**.
+- **By cloud level** (mean of 3 seeds): the PSNR gain grows with cover: +0.61 dB at 10%, +0.69 at 25%, +0.68 at 30%, +0.84 at 60%. The mIoU gain is +0.044 to +0.073.
+- **By AOI:** every val AOI gains. Dubai +0.30, Madikeri +0.34, custom_18p66 +0.43, Mandya +0.46, Telangana +0.72, and Nagarjuna Sagar +1.86 dB carries a large share.
+
+**Reading:**
+1. **Stage A found a clearly better fusion model.**
+   - +0.69 dB over the Gaussian fill, vs +0.24 for P2 CRCDNet and +0.38 for the P2 U-Net at the same budget.
+   - Direct paired comparison with CRCDNet: +0.36 dB, **real** (one seed pair).
+   - Part of the gap to CRCDNet may be budget: 1500 iterations at patch 128, vs 2000 at patch 96. The U-Net comparison has no budget difference.
+2. **The four rung-2 configs are a tie on the selection slice.** They span 0.087 dB, under the 0.10 dB MID.
+   - The formal rule (`program/stage_a.py`: final selection PSNR, then SSIM; here the mean over seeds) picks **d5_w64_early + l1_ssim + refinement head**.
+   - The refinement head itself adds nothing measurable (+0.035 dB, noise).
+   - The 2.3 M-parameter d3_w48 is 0.09 dB behind on the slice and 0.11 dB behind on val. It costs half the training time and has 29× fewer parameters.
+   - The rung-1 note "if rung 2 keeps them tied, the small model is the practical pick" was a reading, not a rule, so it was not applied. Val played no part in the choice.
+3. **Better reconstruction still does not beat no fill on land cover.**
+   - No fill scores 0.441; the best fusion fills score 0.417–0.425.
+   - The fusion fill's lead over the Gaussian fill (+0.06) is about the same as P2 CRCDNet's (+0.035 to +0.063), although its PSNR gain is 2.8× larger.
+   - Reconstruction quality is not what limits land cover. This matches Stage B.
+4. The downstream ranking does not follow PSNR: l1_ssim_sam has the highest mIoU (0.425 ± 0.015), but within seed noise.
+
+**Decisions after Stage A** (2026-11-26 17:46):
+- **Stage C fusion rows:**
+  - the winner's 3 seeds (`fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s{0,1,2}.pt`) replace the P2 CRCDNet placeholder in `program/stage_c.py`;
+  - caveat: `c09_p2_ftfusion` was fine-tuned on P2 CRCDNet fills, so in Stage C it sees fills from a different fusion model.
+- **Stage D:**
+  - LORO fusion = the winner's arguments, including `--head refine`, through the new `stage_d.stage_a_winner()`. It reads only selection-slice numbers from `logs/stageA/r2_*.json`;
+  - stress tests and a 3-seed uncertainty ensemble were added for the winner, and the P2 CRCDNet ones were kept for comparison (+2.1 h).
+- **Tests:** 3 new tests and 2 updated; **342 pass**.
+  - New: `test_stage_a_winner_ranks_rung2_configs_by_mean_selection_psnr_over_seeds`, `test_fusion_ensembles_take_a_family_or_explicit_checkpoints`, `test_deciders_that_already_ran_are_not_forecast_again`.
+  - Updated: the Stage C queue test, and `test_dry_run_simulates_planners_on_a_scratch_copy`.
+  - The dry-run test read the real `logs/`, so it began to fail once Stage A finished: its forecast correctly disappears when the deciders' done files exist. It now stubs `run_all._decider_done`. No behaviour change.
+- **Queued and running since 17:46:**
+  - Stage C: 33 jobs (~38 h projected), then `C_summary` and `C_barrier`;
+  - Stage D: 34 jobs (~14 h), then `D_barrier`.
+  - No job is projected over 5.5 h, and none touches the test split.
+
+## Stage C: change detection under cloud (P2, split v2; 2026-11-26 17:46–22:17; `docs/stageC_results.md`, `logs/change_benchmark_*_val.{json,md}`, `logs/change_stories_*`, `logs/stageC/stats/`)
+- Setup (`program/stage_c.py`, `evaluation/change_benchmark.py`):
+  - change = two land-cover maps compared (post-classification), scored against Dynamic World (DW) change for urban gain, forest loss and water change. **DW change is a weak label, not ground truth.**
+  - val: 6 AOIs, 24 date pairs (first→last and consecutive). Synthetic cloud at 25% and 60%, on the later date (`t2`) or on both dates. Regions: hidden (cloudy) pixels and the whole scene.
+  - pipelines: true optical (upper bound), no fill (cloud-aware classifier fed the mask), Gaussian fill, and the **Stage A winner's fill** (3 seeds). Each pipeline is scored with argmax maps and with **calibrated** change thresholds, fitted once per pipeline and change type on the selection slice (`logs/change_thresholds_*.json`, whole region).
+  - models: 7 classifier families × 3 seeds (c01 SAR+optical, c04 temporal, c05 story-holdout, c07 stacked dates, c08/c09 fine-tuned on Gaussian/fusion fills, the shipped `classifier_dw` and rule); 2 **change heads** × 3 seeds trained here (cc01 on c01, cc05 on c05; `semantics/train_change.py`, seeds 0–2).
+  - 33/33 jobs succeeded in 4.5 h (6 head trainings, then select → val → story per group, then `C_summary`). That is far below the ~38 h projection: `SEC_PER_PASS` (2.5 s) came from the 2-thread smoke test, while the real jobs used every core.
+- Statistics: `evaluation/stats.py`, AOI-cluster bootstrap, Holm within each file (30 claims; 45 for the shipped file), change-F1 MID 0.02 (fixed on 25 Nov, before any Stage C result).
+  - Claims are scored on the headline block: 25% cloud on `t2`, hidden pixels for pipeline contrasts, the whole region for calibrated vs argmax.
+  - The pre-registered no-Dubai sensitivity analysis now covers change benchmarks too: `drop_aois` rebuilds the claims from the saved raw pairs (no model runs; new code, below).
+- **Where the change pixels are:** DW change on val hidden pixels (25% cloud, `t2`) is concentrated in one AOI per type.
+  - urban gain: 7309 px, 51% Dubai;
+  - water change: 6232 px, 84% Dubai;
+  - forest loss: 11979 px, 73% Telangana.
+  - So pooled F1 for urban and water is largely Dubai's, and every AOI-level CI rests on 3–6 AOIs.
+
+**Hidden-pixel change F1** (pooled over pairs, 25% cloud on `t2`; argmax; × = predicted change area / DW change area):
+
+| classifier | true optical (upper bound) | no fill | Gaussian fill | Stage A fusion fill |
+|---|---|---|---|---|
+| c01 SAR+optical | U 0.129 · F 0.203 · W 0.520 | U 0.043 · F 0.133 · W 0.060 (×13) | U 0.006 · F 0.152 · W 0.074 | U 0.016 · F 0.184 · W 0.087 (×9.5) |
+| c04 temporal | U 0.094 · F 0.159 · W 0.464 | U 0.054 · F 0.114 · W 0.177 | U 0.012 · F 0.152 · W 0.119 | U 0.025 · F 0.169 · W 0.112 |
+| c07 stacked dates | U 0.091 · F 0.134 · W 0.195 | U 0.037 · F 0.103 · W 0.122 | U 0.022 · F 0.097 · W 0.108 | U 0.021 · F 0.116 · W 0.099 |
+| c08 fine-tuned on Gaussian fills | U 0.099 · F 0.185 · W 0.377 | U 0.028 · F 0.102 · W 0.054 (×13) | U 0.038 · F 0.151 · W 0.086 | U 0.058 · F 0.169 · W 0.090 |
+| cc01 change head (calibrated) | U 0.187 · F 0.211 · W 0.176 | U 0.040 · F 0.190 · W 0.054 | U 0.007 · F 0.106 · W 0.043 | U 0.018 · F 0.146 · W 0.059 |
+| shipped `classifier_dw` | U 0.151 · F 0.235 · W 0.745 | U 0.046 · F 0.157 · W 0.069 | U 0.008 · F 0.155 · W 0.088 | U 0.013 · F 0.184 · W 0.084 |
+| shipped rule | U 0.035 · F 0.146 · W 0.226 | – | U 0.020 · F 0.076 · W 0.057 | U 0.027 · F 0.091 · W 0.076 |
+
+U = urban gain, F = forest loss, W = water change. c05 and c09 behave like c01 and c08; all rows, the 60% level and the both-dates scenario are in `docs/stageC_results.md` and `logs/change_benchmark_*_val.md`.
+
+**Claims** (`logs/stageC/stats/stats_<group>{,_nodubai}.md`; counts are over 10 classifier/head rows × 2 modes per change type):
+- **Fusion fill vs Gaussian fill:** higher F1 in **54 of 60** claims (urban 20/20, forest 20/20, water 14/20).
+  - All AOIs: +0.01 to +0.03 F1. None is "real" (most are suggestive) because the gain sits at about the MID and Holm is strict over 30 claims.
+  - Without Dubai: 57/60 positive and **10 real**, e.g. c01 urban +0.029 and water +0.067, c04 urban +0.026, c08 urban +0.044, c09 urban +0.036 and water +0.042 (argmax, 5/5 or 4/5 AOIs improved).
+- **No fill vs fusion fill depends on the change type** (mostly suggestive or noise):
+  - urban gain: no fill is better in 14/20. With the change heads it is **real** without Dubai (cc01 +0.030 to +0.035, cc05 +0.040).
+  - forest loss: the fusion fill is better in 15/20 (no fill −0.04 to −0.08; for c04, c08 and c09, 0–17% of AOIs favour no fill).
+  - water: the fusion fill is better in 12/20.
+  - The fill-tuned c08/c09 need the fill. Without Dubai, no fill loses **real** amounts to the fusion fill on urban gain (−0.085 to −0.102).
+- **Calibrated vs argmax** (whole region): higher in 99/117 claims, typically by 0 to +0.03 (true-optical water +0.07). That is real for 12 claims (41 without Dubai, mostly urban gain), the rest suggestive or negligible.
+- **Calibration does not remove the over-prediction on hidden pixels.** With calibrated thresholds, true optical mostly predicts ×0.6 to ×2 the DW change area. The cloudy pipelines with single-date classifiers still predict ×1.1 to ×12 for urban gain and forest loss, and ×4 to ×19 for water.
+  - Likely reason: the thresholds are fitted on the whole region, which is 75% clear at this level, so they mostly correct the clear pixels. Fitting them on hidden pixels would be the next fix. This answers `docs/stageC_notes.md` item 10: no.
+- **Change heads vs the base classifier** (point estimates only; no paired test, because they are separate files):
+  - On true optical, calibrated: urban 0.187 vs 0.171 (c01), forest 0.211 vs 0.205, water **0.176 vs 0.594**.
+  - Under cloud with no fill, calibrated: forest 0.190 vs 0.114, urban 0.040 vs 0.035, water 0.054 vs 0.060.
+  - Head val table (`stageC_results.md`): on clean pixels the heads beat their base classifier on urban gain and forest loss in 5/6 seeds, and lose on water in 6/6 (one near tie, 0.302 vs 0.308). Under cloud they win forest loss 6/6, urban gain 2/6, water 4/6.
+  - cc05 s1 is weak (clean urban 0.048 vs base 0.098).
+  - **Reading:** the heads help forest loss (6/6 under cloud), are mixed on urban gain, and lose clear-sky water change badly. They are not a general improvement.
+- **Multi-date classifiers:**
+  - c04 temporal is the best no-fill water model under cloud (0.177 vs 0.060 for c01).
+  - c07 stacked dates predicts change areas close to DW's (×1.0 to ×2.6 argmax) but loses true-optical water F1 (0.195 vs 0.520). Likely reason: each date's map already sees the other date, so the two maps rarely disagree.
+  - Stage B's biggest land-cover lever (multi-date input) is therefore **not** a change-detection lever.
+- **Known stories** (true optical rows, `logs/change_stories_*.md`):
+  - **Bengaluru Sarjapur** urban growth, held out of c05's training: DW +0.025 urban fraction; c05 gives +0.056 to +0.059 (argmax, 2.3–2.4×). Sign right 3/3, about 2.3× over-estimated (as in Stage B).
+  - **Chimakurthy quarry**, held out: DW −0.150; c05 −0.038 / −0.200 / −0.046 (0.25–1.33×). Sign right 3/3; the size depends on the seed.
+  - **Dubai:** DW +0.001 on pixels labelled at both dates, i.e. no change. Classifiers give −0.034 to +0.015.
+  - Change heads: two false alarms on Dubai (argmax gross change), cc05 s1 0.359 and cc01 s0 0.208, vs DW 0.002. On Chimakurthy they over-call with argmax (0.28–0.59 vs 0.234) and under-call once calibrated (0.04–0.10).
+
+**Reading:**
+1. **Cloud removes most of the change signal on the pixels it hides.**
+   - Hidden-pixel urban-gain F1 falls from 0.09–0.19 (true optical) to 0.004–0.07, and water from 0.2–0.75 to 0.015–0.18.
+   - Forest loss keeps most of its F1 (about 0.09–0.19 vs 0.13–0.24), likely because SAR sees vegetation structure.
+2. **The better fusion model buys a small, consistent change-detection gain over the Gaussian fill:** +0.01 to +0.03 F1 (up to +0.085 without Dubai), positive in 54/60 claims, real in 10 without Dubai.
+3. **No fill is still best for urban gain and worst for forest loss**, so no single pipeline wins every change type. This mirrors Stage A/B: reconstruction quality is not the main limit; the information under the cloud is.
+4. Even the clear-sky upper bound agrees weakly with DW change (urban 0.09–0.19): post-classification change compounds two maps' errors, and the label is itself noisy.
+5. The shipped rule classifier is far behind every trained model (true-optical urban 0.035 vs 0.151).
+
+**Code changes** (tests added; full suite 343 pass):
+- `stats.drop_aois` handles change benchmarks: it drops the AOI's pairs and AP histograms from `raw` and rebuilds every block with `change_benchmark.aggregate` (bootstrap 2000, seed 0, as in the benchmark). Before, it refused these files.
+  - Test: `test_dropping_an_aoi_rebuilds_change_claims_from_the_raw_pairs_without_mutating` (`tests/test_stage_c.py`).
+- `stats.to_markdown` uses `claim_label`. Change-benchmark claim names contained `|`, which broke the table columns, and did not say which change type a row scored. Labels now read e.g. `nofill vs gaussian, trained:c01, argmax, urban_gain (hidden)`. Test extended in `tests/test_stats.py`.
+- No result files were changed. `logs/stageC/stats/` is new.
+
+**Decisions after Stage C** (26 Nov 22:17): Stage D was relaunched straight away (34 jobs, its own projection ~14 h).
+
+## Stage D: robustness (P2, split v2; 2026-11-26 22:18 to 2026-11-27 09:33; `docs/stageD_results.md`, `logs/stageD/`, `logs/stageD/stats/`)
+- **Setup** (`program/stage_d.py`; code in `evaluation/loro.py`, `stress_test.py`, `uncertainty.py`; notes in `docs/stageD_notes.md`):
+  - **LORO:** 6 regions over the 31 train+val AOIs: gulf 4, northwest 4, east_coast 7, deccan_south 6, western_ghats 7, tn_coast 3. Test AOIs are in no fold.
+    - Per fold: classifier `train_classifier.py` (default recipe, seed 0) and fusion `train_flex.py` with the Stage A winner's config (d5 w64 early, separate SAR branch, L1+SSIM, refine head; rung-2 budget 1500 it, patch 128, seed 0).
+    - Each fold has its own 4-AOI selection slice (held-out slice AOIs replaced by the closest class mix). One eval on the held-out region, with downstream scored by that fold's classifier.
+  - **Stress** (val, 24 scenes):
+    - fills: Stage A winner s0 and P2 CRCDNet s0; classifiers c01 and c04 temporal;
+    - conditions: cloud 10–90% (rect and blob), SAR noise σ 0.5–3 dB, missing SAR (current / other dates / all), SAR taken from the 1st–3rd nearest other date (mean 730 / 1096 / 1826 days away).
+  - **Uncertainty** (val): seed ensembles of the Stage A winner (3), P2 CRCDNet (4) and c01 (3).
+- **Compute:** 34/34 jobs succeeded in 11.25 h (projection ~14 h). LORO fusion: 6 × ~72 min training at 2.85 s/it (66.8 M params). LORO classifier: 6 × 7–14 min. Stress: 16–55 min each.
+- **Statistics:** `evaluation/stats.py`, Holm within each file.
+  - LORO: bootstrapped by held-out region (6 clusters, the honest unit) and by AOI (31).
+  - Stress (SAR conditions paired with the baseline by scene) and uncertainty (ensemble vs member): AOI clusters, with and without `dubai_islands_v2`.
+  - The no-Dubai analysis does not apply to LORO: the AOIs that leak into val Dubai are all inside `gulf`, so no fold has the leak.
+
+**LORO fusion** (25% cloud, hidden pixels, held-out regions):
+
+| | val (Stage A, s0–s2) | LORO pooled (31 AOIs) | LORO mean ± std over 6 folds |
+|---|---|---|---|
+| PSNR gain over Gaussian fill | +0.69 ± 0.03 dB, real | **+0.19 dB, suggestive** (region CI [−0.24, +0.42]; 4/6 regions up) | +0.12 ± 0.51 |
+| composite SSIM gain | +0.018, real | +0.013, real (region and AOI clusters) | |
+| mIoU fusion fill − Gaussian fill | +0.06 (1 real, 2 suggestive) | −0.007, noise | +0.021 |
+
+- Per region: gulf −0.18, **northwest −0.79**, east_coast +0.37, deccan_south +0.43, western_ghats +0.41, tn_coast +0.47 dB. The sign is the same at every cloud level within a region (10/25/30/60%).
+- No fill vs Gaussian fill: −0.047 pooled (noise); the fold means are 0.381 (no fill), 0.363 (fusion fill) and 0.342 (Gaussian fill). No fill trades Urban +0.15 and Agriculture +0.13 for Bare Land −0.35 and Water −0.11 (all suggestive or noise).
+
+**LORO classifier:**
+- No fill vs true optical on hidden pixels: −0.269 pooled, **real** (0/6 regions better). Fold gap +0.217 ± 0.103 (east_coast 0.04 … gulf 0.33), vs 0.153 on val.
+- Clean true-optical mIoU 0.552 ± 0.105; SAR-only 0.251 ± 0.099.
+- Per class (region clusters): Forest −0.19, Urban −0.27, Bare Land −0.55 and Water −0.36 are real; Agriculture +0.03 is noise.
+
+**Stress** (paired claims, Stage A fill and c01 unless noted; full tables in `docs/stageD_results.md`):
+- **Missing current SAR**, all real:
+  - fill −0.82 dB, now −0.15 below the Gaussian fill (P2 CRCDNet only −0.25, still +0.05 above);
+  - c01 no fill 0.441 → **0.116** (−0.326), worse than the Gaussian fill under the same outage (0.223);
+  - c04 no fill −0.128, cushioned by the other dates' optical.
+- **SAR noise σ ≤ 3 dB:** fill within ±0.03 dB (noise). P2 CRCDNet −0.08 at 3 dB (suggestive). mIoU *rises* by +0.005 to +0.012, at or under the MID; real for the fusion fill at 3 dB, negligible for no fill (real without Dubai).
+- **SAR from another date (2 / 3 / 5 yr):**
+  - fill −0.12 (real) / −0.06 / −0.11 dB;
+  - no fill ≤ 0.008 mIoU (noise; 5 yr: −0.021, real without Dubai);
+  - about 85% of SAR's contribution to the fill survives a multi-year mismatch.
+- **Cloud cover 10–90%** (unpaired, descriptive):
+  - the Stage A fill keeps +0.42 to +0.89 dB at every coverage and shape;
+  - P2 CRCDNet's gain vanishes on blob-shaped clouds (−0.08 to +0.14, against +0.23 to +0.49 on rectangles);
+  - c01 land cover: no fill leads on rectangles, and fills and no fill alternate on blobs. c04: no fill leads (one tie).
+- Without Dubai, no stress claim changes sign except one noise row at 0.000.
+
+**Uncertainty:**
+- **Fusion seed std flags the top-10% errors:** AUROC 0.86 / 0.82 (Stage A, 25 / 60%) and 0.91 / 0.91 (P2 CRCDNet), above distance-to-visible (0.73–0.76) and Gaussian-fill disagreement (0.81–0.84). Spearman 0.36–0.52.
+  - Ensemble mean vs mean member: +0.02 to +0.06 dB, negligible (all 6 AOIs up, under the 0.10 MID).
+- **Classifier ensemble** (c01 × 3, entropy):
+  - misclassification AUROC 0.78 (clean), 0.73 (25%), 0.71 (60%), the same as the single model under cloud;
+  - E-AURC better on clean (0.057 vs 0.089), not under cloud (0.118 vs 0.115);
+  - mIoU ensemble vs seed 0: clean +0.072 real (+0.012 real without Dubai); 25% +0.009 noise (without Dubai −0.017 suggestive); 60% +0.004 noise (without Dubai **−0.025 real**);
+  - MI is a weak error signal under cloud (0.56).
+
+**Reading:**
+1. **The Stage A val margin does not fully transfer to unseen regions.** +0.69 → +0.19 dB, and it is negative in the two arid regions (Thar/Punjab, Gulf).
+   - Val AOIs neighbour training AOIs, so val overstates out-of-region gains. The final protocol reports LORO next to val.
+   - SSIM gains do transfer.
+2. Land cover out of region: the two fills cannot be told apart, and fill vs no fill is weighting-dependent noise. Same conclusion as Stages A–C: reconstruction quality is not the lever.
+3. **Missing SAR is the failure mode of the whole system,** and the cloud-aware no-fill pipeline is the most fragile under it. A SAR-outage fallback (Gaussian fill or the temporal classifier) belongs in the shipped pipeline.
+4. The models use SAR mostly as a static structure prior; its acquisition date matters little.
+5. Seed-ensemble std is a cheap, useful reconstruction-error map. Classifier seed ensembles do not help under cloud; all seeds fail the same way when the optical evidence is gone.
+
+**Code changes** (tests added; full suite in `docs/program_status.md`):
+- `stats.drop_aois` now accepts stress and uncertainty files: their claims are recomputed from scene rows. Test: `test_drop_aois_on_stress_and_uncertainty_files_recomputes_their_claims`.
+- `stats.py --cluster {region,aoi}` sets the LORO bootstrap unit. Test: `test_cli_cluster_flag_sets_the_loro_bootstrap_unit`.
+- No result files changed. `logs/stageD/stats/` is new: 4 LORO files and 7 × 2 stress/uncertainty files.
+
+## Stage E (rest) and Stage F: claims, final protocol, cards (2026-11-27, no compute)
+- **Stage E consolidation:** `docs/claims.md` has every headline claim of the program in one table:
+  - effect, AOI CI and verdict;
+  - the pre-registered no-Dubai version;
+  - the out-of-region (LORO) result where one exists;
+  - the source file.
+  - It also lists what survives everything and what does not. All values come from saved `stats.py` outputs (`logs/stageE/`, `logs/stageA/stats/`, `logs/stageC/stats/`, `logs/stageD/stats/`).
+- **Stage F:**
+  - `docs/final_protocol.md`: frozen splits, models, statistics; 11 pre-registered test claims (T1–T11) with val/LORO predictions; sensitivity analyses (test without `custom_25p2986_55p3123`, LORO next to val); the Phase 5 procedure; the ```phase5-jobs block (13 jobs, ~2.7 h by `run_all.py --dry-run`).
+    - The Phase 5 jobs are: 9 fusion evals (Stage A × 3, P2 CRCDNet × 4, U-Net full / no-SAR), the classifier benchmark (8 families × 3 seeds with the Stage A fills), change benchmarks (c01, cc01) and a stress test.
+  - `docs/final_protocol.sha256`: SHA-256 of the 40 frozen inputs (checkpoints, thresholds, `splits.json`, `fusion_selection.json`).
+  - `fusion/eval_fusion.py --split test`: refused without `--phase5-confirmed` (checked before anything loads); writes to `results/`. Before this, eval_fusion had no test path at all, so the protocol could not name a reconstruction command for Phase 5.
+  - Tests:
+    - `tests/test_final_protocol.py` (3): the block parses; each job is a guarded test job writing to `results/`; every frozen input is fingerprinted; the small frozen files still match their hashes;
+    - `tests/test_eval_fixes.py` (+2): the eval_fusion guard;
+    - `tests/test_run_all.py::test_dry_run_temp_queue` made hermetic (it had read the real protocol file).
+    - Full suite after all Stage D/E/F changes: **350 passed**.
+  - Cards and drafts: val/LORO numbers filled in `docs/MODEL_CARD.md`, `docs/DATA_CARD.md` (class fractions per split from `aoi_meta.json`), `paper/methods.md` (results table), `paper/limitations.md`, `paper/related_work.md`. Test numbers stay TODO.
+  - `requirements-lock.txt`: every pin re-checked against `pip freeze` (`tools/make_requirements_lock.py --check`): unchanged, so the file is not rewritten.
+  - `make_figures.py`: 271 figures regenerated from `logs/`, including the new Stage D ones (`figures/loro_*`, `stress_*`, `uncertainty_*`).
+- **Corrections found while writing:**
+  - The P2 training set is 78 scenes by file name; `experiments.md` (23 Nov) records 77 loaded. The data card states both. The difference is not investigated.
+  - Total compute is ~75 h of job wall time, not the ~5 CPU days projected earlier.
+
+## Corrections to the Stage D/E/F entries (2026-12-01, before Phase 5 sign-off; saved files only, no model run, test untouched)
+Found by re-checking the 27 Nov write-up. These replace the matching statements above.
+1. **"Val AOIs neighbour training AOIs, so val overstates" was wrong.** Only Dubai is near training data (3 km); the other five val AOIs are 61–259 km from the nearest train AOI. The earlier explanation "val AOIs neighbour training AOIs" was wrong.
+2. **Val +0.69 vs LORO +0.19 compared different AOIs.** On the **same 6 val AOIs**, LORO still gives +0.41 dB (val protocol +0.67 to +0.72); on the 25 train AOIs it gives +0.13. So of the ~0.50 dB drop, about 0.28 is same-AOI and 0.22 is the different AOI mix. One AOI, Nagarjuna Sagar (+1.86 → +0.59), makes up most of the same-AOI part; the other five average +0.45 (val) vs +0.37 (LORO). Dubai hardly changes (+0.30 → +0.27). The two runs also use different cloud masks, so this is indicative only.
+3. **"The cloud costs more in unseen regions" is withdrawn.** It compared seed 0 on val with a pooled LORO figure on 31 AOIs. On the same 6 AOIs: no fill 0.426 (LORO) vs 0.441 (val); true optical 0.691 vs 0.594 (c01 seed 0 is low; 3-seed mean 0.647).
+4. **SAR:** "SAR missing" sets SAR to the train mean, a scene-wide input unlike anything in training, so −0.82 dB likely overstates what SAR is worth (the U-Net trained without SAR gains 0.30 dB less than with it). The "85 %" and "static structure prior" readings are hypotheses, not results.
+5. The gulf and northwest LORO losses have AOI CIs that include 0.
+6. `claims.md` listed claims under "survives everything" that are only suggestive without Dubai (A6, B7), called B5 noise (suggestive on all AOIs), and called "no fill is best" noise everywhere (suggestive without Dubai).
+7. The bootstrap size is 10,000 (change benchmarks 2,000), not 2,000. The MIDs are marked PROPOSED in `stats.py` and need the user's sign-off.
+8. Protocol: the classifier benchmark used Stage A fills although the val claims T6 and T9 used P2 CRCDNet fills (c09 was tuned on them). It is now two jobs: an exact replica (`P5_bench_clf`) and a Stage A version (`P5_bench_clf_stagea`). 14 jobs, ~3.8 h. Vague predictions (T1, T2, T5, T6, T10) now have pass/fail conditions.
+9. "The test split has never been loaded" was too strong: v1 is not recorded, so v1-era checkpoints may have seen v2 test AOIs. None is in Phase 5.
+10. `eval_fusion.py` deliberately had no test option; the 27 Nov change removed that block. The log called it a missing feature.
+11. The "12:00" and "10:30" times in `program_status.md` were not read from a clock; the file was last written at 10:00.
+12. "Classifier seeds all fail the same way under cloud" was an interpretation, not a test.
+
+## Phase 5: the one test run (signed off 2026-12-01 23:40; run 23:41 to 02:24 on 2 Dec; analysed 2026-12-04)
+- **Sign-off:** the user's "commit and run". The frozen state was committed as `e814b46d` before the run.
+- **Command:** `python -I run_all.py --stage P5 --phase5-confirmed`. Its checks passed: 142 scenes OK (train, val, test), 0 problems, 1 known nodata warning (train).
+- **Jobs:** the 14 in the ```phase5-jobs block of `docs/final_protocol.md`, unchanged. All ok, none rerun.
+
+| job | minutes |
+|---|---|
+| P5_eval_stagea_s0 / s1 / s2 | 6.5 / 6.6 / 5.8 |
+| P5_eval_p2crcdnet_s0–s3 | 3.1–3.2 each |
+| P5_eval_unet_full_s0 / nosar_s0 | 3.3 / 3.0 |
+| P5_bench_clf (P2 CRCDNet fills) | 52.8 |
+| P5_bench_clf_stagea | 39.3 |
+| P5_change_c01 / cc01 | 5.5 / 7.5 |
+| P5_stress_stagea_c01 | 20.5 |
+
+  Total 2.7 h (projected ~3.8 h).
+- **Split:** `evaluation/splits.json` v2, test: 7 AOIs, 26 scenes.
+- **Seeds:** fusion s0–s2 (Stage A), s0–s3 (P2 CRCDNet), s0 (U-Net); classifiers s0–s2. Eval seed 0, as frozen.
+- **Mask rule:** headline 25% synthetic cloud, hidden pixels; change benchmarks at headline_25 and high_60, cloud on t2 or both dates; stress conditions as on val.
+- **Fingerprints:** after the run, `sha256sum -c docs/final_protocol.sha256` passed all 56 lines (40 inputs, 16 code files).
+- **Statistics:** `evaluation/stats.py` with 10,000 resamples (change 2,000), seed 0, Holm per file.
+  - Each of the 14 files was run as is and with `--exclude-aoi custom_25p2986_55p3123`; T3 was run with `--vs`. That is 30 runs, all exit 0.
+  - Outputs: `results/stats_*.{md,json}`.
+- **Results:** `docs/claims.md`, section P, has every T-row with its CI, the version without the overlapping AOI, val and LORO.
+  - **9 of 11 pass.**
+  - **T4 fails:** the no-SAR U-Net gains +0.20 dB, real; predicted ~0.
+  - **T5 fails:** Stage A fill vs Gaussian fill on mIoU is real for 2 of 3 seeds; predicted at most 1.
+  - T8 passes on sign only (+0.052, suggestive; val +0.199 real).
+  - T6 passes (not real), but its sign is opposite to val.
+- **Headline test numbers:**
+  - Stage A fill vs Gaussian fill: +0.78 / +0.68 / +0.72 dB PSNR and +0.022 / +0.017 / +0.019 composite SSIM, all real.
+  - Stage A s0 vs P2 CRCDNet s0: +0.38 dB, real.
+  - c01 s0, mIoU vs DW: true optical 0.655, Stage A fill 0.611, Gaussian fill 0.563, no fill 0.555.
+  - Missing current SAR: no fill −0.356 mIoU, fill −0.89 dB.
+- **Other test numbers (not pre-registered, so exploratory; same files):**
+  - P2 CRCDNet vs Gaussian fill, PSNR: +0.40 / +0.30 / +0.32 / +0.57 dB. Only s3 is real; the other three are suggestive, and real without the overlapping AOI. P2 CRCDNet does worse than the Gaussian fill in the overlapping AOI for all 4 seeds.
+  - c06 (balanced sampling) vs c01 on true optical: +0.057, real.
+  - c08 and c09 (fine-tuned on fills) vs c01, no fill: −0.108 and −0.130, real.
+  - Stress, cloud cover 10–90% (rectangles and blobs; descriptive): the Stage A fill keeps +0.34 to +0.86 dB over the Gaussian fill (val +0.42 to +0.89).
+  - SAR 2–5 years off-date: −0.05 to −0.13 dB (r3 −0.13 real, r2 negligible) and −0.013 to −0.027 mIoU.
+  - SAR noise σ ≤ 3 dB: no effect.
+- **Not done (outside the 14 jobs, so left for the user to decide):**
+  - test class fractions for `docs/DATA_CARD.md`;
+  - the overlap check for the five named test AOIs (needs their GeoTIFF headers);
+  - distances from test to training AOIs.
+
+## Phase 5 figures (2026-12-05 00:28; no compute, reads `results/` only)
+- **Commit:** the Phase 5 results and docs were committed as `44031253` on 2026-12-05 (user: "commit and continue").
+- **Code:** `make_figures.py --split test` (new). It looks for `*_test.json`, and for stress files also at the top level, since Phase 5 writes them to `results/`, not `stageD/`.
+  - The val-only sources (training, Stage A, LORO, stories) find nothing, so the `*.json` training catch-all cannot pick up `stats_*` files.
+  - Test files are still refused without `--allow-test`.
+  - Titles and captions now name the split and its scene/AOI counts; the val wording is unchanged.
+  - On test the Bare Land caveat says that its make-up was not checked.
+  - 2 new tests in `tests/test_make_figures.py`.
+- **Command:** `python -I make_figures.py --logs results --out figures/test --split test --allow-test` (bootstrap n=2000, seed 0).
+  - It wrote 63 figures, each with a CSV, plus `figures/test/README.md` and `manifest.json`, in 24 s.
+  - Sources: fusion evals (22), classifier benchmarks (24), change benchmarks (12), stress (5).
+- **Check:** `fusion_gain_psnr.csv` matches the stats files (Stage A +0.779 / +0.680 / +0.718 dB). The stress land-cover panel matches the stress `.md` (true optical 0.655, no fill 0.555, Gaussian 0.563, fusion 0.611).
+- **Caveat: figure verdicts use a different Holm family.** Figures apply Holm across the runs in each figure; `stats.py` applies it per file, and the claims use the per-file numbers.
+  - So P2 CRCDNet s0–s2 are labelled "real" in `fusion_gain_psnr` (Holm over 9 runs) but are suggestive in the per-file stats (Holm p 0.052 / 0.093 / 0.184); s3 is real in both.
+  - `docs/claims.md` and the model card use the per-file verdicts only.
+- `figures/` is not tracked by git (as before), so `figures/test/` is not committed.
+
+## Post-Phase 5: test-split description and a second test–val overlap (2026-12-05 07:40; user: "yes run all three checks")
+- **What:** the three checks left out of Phase 5: test class fractions, the overlap check for the named test AOIs, and test-to-train distances.
+  - Tool: `tools/phase5_aoi_meta.py` (new; refuses without `--allow-test`; 4 new tests in `tests/test_phase5_aoi_meta.py`).
+  - Command: `python -I tools/phase5_aoi_meta.py --allow-test` → `results/test_meta.json`.
+  - It reads the first S2 header and the DW labels of every test scene (26 scenes, 7 AOIs, all dates). No model, no prediction, no fill.
+  - Same rules as `evaluation/folds/aoi_meta.json`. Distances are centre-to-centre haversine, the method behind the val figures (re-derived: Dubai 2.9 km, the other five 60.6–259.2 km).
+- **Finding: a second test AOI overlaps val.** `bailadila_mining_test` (5.5 × 5.3 km) contains val `custom_18p6600_81p2000` (~2 km) wholly: centre distance 0.00 km, 100 % of the val footprint, 13.7 % of the test footprint.
+  - Shared dates: 2018-02-01 and 2023-02-01 (identical); the others are close (2019-10-15 vs 2019-10-03, 2021-05-15 vs 2021-06-02).
+  - The Dubai crop's header confirms its name (0.01 km). No other test AOI overlaps, or lies within 10 km of, a train or val AOI.
+- **Class mix** (labelled px; F / A / U / B / W; ignored share):
+  - bailadila 1.05 M, 0.96 / 0.03 / 0.00 / 0.00 / 0.00, 0.10;
+  - custom_12p9532 0.16 M, 0.00 / 0.00 / 0.99 / 0.00 / 0.01, 0.03;
+  - Dubai crop 0.07 M, 0.00 / 0.00 / 0.01 / 0.70 / 0.28, 0.17;
+  - hyderabad 0.51 M, 0.55 / 0.03 / 0.39 / 0.00 / 0.02, 0.34;
+  - krs 0.61 M, 0.19 / 0.08 / 0.04 / 0.00 / 0.69, 0.22;
+  - kutch 0.33 M, 0.31 / 0.17 / 0.02 / 0.50 / 0.00, 0.55;
+  - parbhani 0.58 M, 0.37 / 0.62 / 0.01 / 0.00 / 0.00, 0.24.
+  - Pooled: 3.30 M, 0.52 / 0.15 / 0.12 / 0.07 / 0.14, 0.26.
+- **Nearest train AOI (centre km):** Dubai crop 3 (`custom_25p2900_55p3400`), custom_12p9532 26 (`chennai_oragadam`), krs 62 (`nagarhole_forest`), bailadila 241 (`godavari_delta`), hyderabad 245 (`guntur_city`), kutch 353 (`thar_dunes`), parbhani 489 (`sandur_mining`).
+- **Post-hoc statistics (not pre-registered):** `stats.py` on all 14 Phase 5 files plus T3, without Bailadila and without both overlapping AOIs. That is 30 runs, all exit 0, in 50 s.
+  - Script: the post-hoc stats script in the session scratchpad; the commands are the pre-registered ones with `--exclude-aoi bailadila_mining_test` (and `--exclude-aoi custom_25p2986_55p3123`).
+  - Outputs: `results/stats_<file>_nobailadila.*` and `results/stats_<file>_nooverlaps.*`.
+  - **Without Bailadila: 9 of 11, unchanged.** Without both: 8 of 11, because T9 is −0.111, suggestive (CI [−0.147, −0.013], raw p 0.005, Holm p 0.18, 5 AOIs).
+  - T1 grows to +0.83 / +0.73 / +0.75 (without Bailadila) and +0.92 / +0.80 / +0.79 (without both); T4 and T5 still fail; T10 stays 11/12 positive with 0 real. Full table: `docs/claims.md` section P.1.
+- **Exploratory:** Spearman of the Stage A s0 per-AOI PSNR gain vs distance to the nearest train AOI is +0.54 (7 AOIs, not significant). The two nearest AOIs have the smallest gains.
+- Nothing was retrained, re-selected or re-thresholded. No Phase 5 job was rerun. The frozen fingerprints still match.
+
+## Post-Phase 5: why LORO gains less than val (2026-12-05 07:51–08:51; train + val only; user: "also contiue")
+- **Question.** The LORO gain (+0.19 dB) is smaller than val's (+0.67 to +0.72), and +0.41 vs +0.67 to +0.72 even on the same 6 val AOIs. The A1 note called this "indicative only": `fusion.eval_fusion.level_mask` is seeded by the scene's index in the store being scored, so LORO and the val protocol hide different pixels of the same scene.
+- **What ran (inference only, no training; split v2; seed 0 masks as in Stage D).** The full Stage A model was scored on every LORO held-out scene with the LORO masks, one run per region and seed:
+  - `python -I -u evaluation/loro.py eval --kind fusion --ckpt fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s<N>.pt --region <r> --name fullA_s<N> --clf-ckpt semantics/weights/stageD/loro_clf_<r>.pt --out-dir logs/postP5`
+  - 18 runs: seed 0 at 07:51–08:09 (17.5 min), seeds 1–2 at 08:09–08:45 (35.5 min); all exit 0.
+  - Output: `logs/postP5/loro_fullA_s<N>_<r>.json`. Each run uses the fold's own LORO classifier for the downstream score, as Stage D did.
+- **Analysis.** `evaluation/loro_gap.py` (new; 6 tests in `tests/test_loro_gap.py`) reads the saved files only.
+  - It pairs the full model with each fold's LORO model (`logs/stageD/loro_fus_<r>.json`) scene by scene. It refuses a pair whose hidden fraction differs, and refuses a file whose Gaussian-fill PSNR differs.
+  - It compares the full model with itself under val vs LORO masks (val file `logs/eval_<ckpt>_val.json`, 25 % level only).
+  - It adds exploratory nearest-training-AOI distances.
+  - Statistics: `evaluation/stats.py` (AOI-cluster bootstrap, 10,000 resamples, seed 0, Holm over the file's 12 claims).
+  - Commands: `python -I evaluation/loro_gap.py --full fullA_s<N> [--exclude-aoi dubai_islands_v2 | --exclude-aoi nagarjuna_sagar]`. That is 9 runs → `logs/postP5/loro_gap_fullA_s<N>[_without_<aoi>].{json,md}`.
+- **Bug caught before reporting.** The first version read seed 0's val file for every seed, so the seed 1 and 2 mask-effect rows compared two different models.
+  - Fixed: the val file is now derived from the checkpoint named in the fold files, and a val file from another checkpoint is refused (new test).
+  - All 9 analyses were rerun. Seed 0 is unchanged; only the seed 1/2 mask rows changed: before the fix, s1 and s2 without Nagarjuna Sagar showed a "real" −0.16 and −0.11; after, −0.06 and −0.03, noise.
+- **Results (unseen = 6 val + 4 selection-slice AOIs, 38 scenes; s0 / s1 / s2):** (corrected 2026-12-05 20:50: this line said "115 scenes", which is the count of all held-out scenes; the unseen-AOI claims use 38)
+  - full − LORO model, same pixels: +0.337 [+0.13, +0.63] / +0.334 [+0.17, +0.55] / +0.271 [+0.09, +0.49] dB, **real ×3**.
+    - Val AOIs only: +0.371 / +0.342 / +0.288, real ×3. Selection only: +0.278 / +0.321 / +0.242, real ×3.
+    - Composite SSIM: +0.0072 real / +0.0040 negligible / +0.0053 real.
+  - Gain over the Gaussian fill, LORO masks: full model +0.708 / +0.706 / +0.643; LORO model +0.372 (one seed).
+  - Mask effect, full model's val gain under val − LORO masks: −0.114 / −0.035 / −0.022, **noise ×3**.
+    - On the 6 val AOIs: +0.668 / +0.716 / +0.676 (val masks) vs +0.781 / +0.752 / +0.698 (LORO masks); the LORO model gains +0.410.
+  - Downstream mIoU, full fill − LORO fill: +0.001 noise / +0.016 suggestive / +0.013 noise.
+  - Without Dubai: +0.345 / +0.357 / +0.279, real ×3. Without Nagarjuna Sagar: +0.203 / +0.236 / +0.177, real ×3. The mask effect is noise in all 6 sensitivity runs.
+  - Train AOIs (in sample for the full model only; not a fair comparison): +0.645 / +0.662 / +0.606.
+  - Per AOI: positive in 9 / 10 / 9 of 10 unseen AOIs (median +0.23 / +0.30 / +0.15). Nagarjuna Sagar +1.47 / +1.17 / +1.07. Mandya −0.06 (s0) to +0.30 (s1).
+  - Exploratory: Spearman of the per-AOI effect vs the extra distance to the LORO model's nearest training AOI +0.37 / −0.14 / +0.12 (p 0.29 / 0.70 / 0.75; 10 AOIs).
+- **Training sets (from `evaluation/folds/`):** the LORO models fit 20–24 AOIs (gulf 23, northwest 23, east_coast 20, deccan_south 21, western_ghats 20, tn_coast 24), including 3–6 val AOIs from other regions. The full model fits 21 (train minus the selection slice), with AOIs in all six regions.
+- **Reading.** The same-AOI part of the LORO drop is a model (training-coverage) effect, not a mask effect, and not data quantity. Distance to training does not predict its per-AOI size. Full write-up: `docs/claims.md` section Q.
+- **Caveats.**
+  - Post hoc, not pre-registered.
+  - The LORO models are one seed; the full model's seed spread on unseen AOIs is 0.06 dB.
+  - The selection slice picked the full model's checkpoint, so the val-only row is the cleanest.
+- **Figures:** `make_figures.py` has a new source `loro_gap` (val-only; 2 new tests in `tests/test_make_figures.py`). The full redraw ran 08:50:04–08:51:30 (277 figures, all sources ok) and adds `figures/loro_gap_fullA_s<N>.png` and `figures/loro_gap_fullA_s<N>_by_aoi.png`.
+- Nothing was retrained or re-selected. The test split was not read.
+
+## Post-Phase 5: does landscape similarity explain the per-AOI LORO gap? (2026-12-05 16:57–17:00; exploratory, train + val only; user: "keep working for the next 5hrs")
+- **Question.** The section Q model effect (full − LORO model, same pixels) ranges from +0.02 to +1.24 dB across the 10 unseen AOIs (mean of seeds), and distance to training does not predict it. Does landscape similarity to what each model trained on?
+- **Code.** `evaluation/loro_landscape.py` (new; 7 tests in `tests/test_loro_landscape.py`). No model is run.
+  - It reads `logs/postP5/loro_gap_fullA_s{0,1,2}.json`, `evaluation/folds/*.json`, `evaluation/splits.json`, `evaluation/fusion_selection.json`, `evaluation/folds/aoi_meta.json`, and the S1/S2 GeoTIFFs of the 31 train + val AOIs.
+  - Test AOIs are refused before any file is opened; the feature cache holds 31 AOIs, none from test (checked).
+  - Training pools as in `loro_gap.training_distances`: the full model = train minus the P2 selection slice (21 AOIs); each LORO model = fold train minus the fold's selection slice (20–24).
+- **Measures, each fixed before it was computed:**
+  1. Class mix: histogram intersection of the DW class fractions (`aoi_meta.json`). Δsim = best similarity among the full model's training AOIs − best among the LORO model's.
+  2. Band medians, added **after** seeing measure 1: the median of VV, VH, B2, B3, B4 and B8 over all valid pixels and dates (nodata −9999 dropped), z-scored per band across the 31 AOIs. Δspec = LORO model's nearest distance − full model's nearest distance.
+  - Expected for both: Spearman(model effect, Δ) > 0. Reported per seed, for the per-AOI mean of seeds, and without Nagarjuna Sagar and without Dubai. Secondary, descriptive: water fraction, and each model's similarity alone.
+- **Commands.** `python -I evaluation/loro_landscape.py` → `logs/postP5/loro_landscape.{json,md}` and `logs/postP5/loro_landscape_features.json`.
+  - First run (class mix only) 16:57:34–16:57:45. Final run, both measures, 17:00:03–17:00:16 (reading the 31 AOIs' GeoTIFFs takes ~13 s). The final files overwrite the first; the class-mix numbers are identical in both.
+- **Results (Spearman rho, two-sided p, 10 AOIs; s0 / s1 / s2 / mean of seeds):**
+  - Class mix: +0.23 (p 0.53) / +0.61 (0.06) / +0.41 (0.24) / +0.55 (0.10). Without Nagarjuna Sagar +0.65 (0.06); without Dubai +0.52 (0.15).
+  - Band medians: +0.58 (0.08) / +0.53 (0.11) / +0.64 (0.04) / +0.64 (0.04). Without Nagarjuna Sagar +0.75 (0.02); without Dubai +0.62 (0.07).
+  - Holm over the two measures (mean of seeds): p 0.09 and 0.10.
+  - Secondary: water fraction +0.17 (0.64); full-model similarity alone +0.05 (0.89); LORO-model similarity alone −0.20 (0.58).
+  - Band medians: for 6 of 10 AOIs both models' nearest training AOI is the same (Δspec = 0). The correlation rests on `telangana_rural` and `jaisalmer_desert_town` (only the full model saw a closer AOI: `chimakurthy_quarry`, `thar_dunes`) and on `madikeri_forest_town` and `custom_18p6600_81p2000` (the two smallest effects; each is the other's nearest, and only the LORO models trained on these val AOIs).
+  - Nagarjuna Sagar (+1.24, the largest effect) has Δ ≈ 0 on both measures (class mix: `chilika_lagoon` 0.62 for the full model vs a Dubai AOI at 0.60 for the LORO model; band medians: `bandipur_dry_forest` for both).
+- **Reading.** Both measures lean the predicted way and neither establishes it. The `chilika_lagoon` → Nagarjuna Sagar hypothesis in claims Q is not supported. Full write-up: `docs/claims.md` section Q.1.
+- **Caveats.** Post hoc on post hoc; two measures tried on 10 AOIs; ties; the LORO side is one seed. Not a finding.
+- No figure was added (the table in `logs/postP5/loro_landscape.md` is the record). Nothing was retrained or re-selected. The test split was not read.
+
+## Report assembly and doc consistency (2026-12-05 17:00–17:10; no compute, docs and tools only)
+- `paper/introduction.md` (new): the problem, the question, the evaluation design, findings (numbers from the abstract and `docs/claims.md`), what is not claimed, organisation. Cites only verified references.
+- `tools/build_report.py` (new; 5 tests in `tests/test_build_report.py`) assembles `paper/report.md` from the drafts: abstract, introduction, related work, methods sections 1–5 (section 6 repeats the results), results, discussion, limitations, conclusion, and a reference list of the cited keys only. Headings are renumbered.
+  - Checks: every cited key must be in the Verified section of `paper/references.md`, and no TODO may be left (both errors: the report is not written); cross-references to other draft files are warnings.
+  - Result: 32 keys cited, all verified, none unused; no TODO; 0 draft cross-references after the fixes below. `paper/report.md`: 679 lines.
+- Numbers audit (a throwaway script, not committed): every decimal in the introduction, results/discussion and limitations drafts was looked up in `docs/claims.md`. Unmatched: section numbers, the rounded "+0.7 dB" summary of +0.67 to +0.78, and two setup numbers from this log (99.2 % of val Bare Land from Dubai; 66.8 M parameters). In related work, only Gu et al.'s own F1 values are unmatched (quoted from their paper). No discrepancy found.
+- Draft fixes found while assembling:
+  - cross-references to draft files and draft-local section numbers reworded by name (related work, results/discussion, methods, limitations);
+  - `paper/methods.md` defines composite SSIM (the metric of every SSIM claim; `fusion.eval_fusion.ssim_composite`) and no longer says the minimum meaningful differences "still await sign-off" (accepted 2026-12-01, frozen in `docs/final_protocol.md`);
+  - the related-work draft note no longer says "no result numbers appear here".
+- README: the `paper/` and `docs/` rows, a row for the LORO and post-hoc analysis scripts, and the "negative results" example, which still said downstream mIoU was "not better with fusion" (provisional, pre-Stage E) and now gives the current numbers.
+- 20:55 (found while proof-reading the assembled report): the methods draft never defined the leave-one-region-out folds, although the results and discussion rely on them. `paper/methods.md` section 5 now has a short LORO paragraph (regions, per-fold training and selection, scoring, why LORO and val masks differ), taken from `evaluation/loro.py` and `docs/stageD_results.md`. The landscape bullet of the discussion was rewrapped. Two more methods fixes:
+  - "fixed per-scene seeds" for the evaluation masks was imprecise. The seed is the cover level plus the scene's position in the evaluated list (`fusion/eval_fusion.level_mask`), which is why a val scene gets a different mask in its LORO fold;
+  - the compute line ("about 75 h in total") covered only the program up to Phase 5. `status.tsv` sums to 74.9 h before Phase 5 and 2.7 h for Phase 5; the post-hoc LORO runs are now mentioned.
+  - Report rebuilt: 703 lines, 32 keys cited, all verified, no TODO.
+
+## Post-Phase 5: is the LORO-gap model effect robust to the LORO seed? (2026-12-05 17:07–20:45; post hoc, train + val only; user: "keep working for the next 5hrs")
+- **Question.** Section Q compared the full Stage A model (seeds 0–2) with one LORO fold model per region (seed 0). Is the +0.27 to +0.34 dB effect partly an unlucky LORO seed?
+- **Runs: seed-1 LORO fusion models for the 3 folds that hold 8 of the 10 unseen AOIs.**
+  - Folds: east_coast (4 unseen AOIs), deccan_south (2) and gulf (2).
+  - Recipe as Stage D's `D_loro_fus_<region>` (logged configs compared line by line; they differ only in `seed`):
+    - arch flex, depth 5, base 64, early fusion, separate SAR branch, refine head, l1_ssim loss, S1 + S2 (9 optical channels), s2_scale 0.5;
+    - 1,500 iterations, batch 8, patch 128, lr 0.002, split v2, protocol P2;
+    - the fold's own 4 selection AOIs; 66,752,680 parameters. **Seed 1.**
+  - Each fold was then scored on its held-out region with the LORO masks (`evaluation/loro.py eval`, same as Stage D).
+  - Run by a small shell script in the session scratchpad, one job at a time on the CPU, not by `program/run_jobs.py` (its queue also holds the Phase 5 jobs). Progress log: `logs/postP5/loro_s1_runs.log`.
+
+| fold | train scenes | selection scenes | training (s) | best selection PSNR (iteration) | seed-0 best (iteration) | scoring (s) |
+|---|---|---|---|---|---|---|
+| east_coast | 73 | 14 | 4,049 (17:07:56–18:15:49) | 21.018 (1,250) | 20.995 (1,250) | 264 |
+| deccan_south | 79 | 14 | 3,992 (18:20:14–19:27:07) | 20.246 (1,250) | 20.319 (1,500) | 185 |
+| gulf | 89 | 16 | 4,023 (19:30:13–20:37:38) | 22.467 (1,500) | 22.416 (1,500) | 133 |
+
+  - All three exited 0, with no early stop (selection checks every 250 iterations). Outputs:
+    - weights `fusion/weights/postP5/loro_fus_s1_<region>.pt` (765 MB in total, not for git);
+    - training logs `logs/postP5/train/loro_fus_s1_<region>.{out,json,done}` and `logs/postP5/train/eval_loro_fus_s1_<region>.out`;
+    - per-scene scores `logs/postP5/loro_fus_s1_<region>.json`.
+- **Analysis.** `evaluation/loro_seed_check.py` (new; 4 tests in `tests/test_loro_seed_check.py`). No compute.
+  - Inputs: `logs/stageD/loro_fus_<region>.json` (LORO s0), `logs/postP5/loro_fus_s1_<region>.json` (LORO s1) and `logs/postP5/loro_fullA_s<k>_<region>.json` (the full model, same scenes and masks).
+  - It refuses pairs whose masks or Gaussian fill differ, and AOIs outside train + val.
+  - Statistics: `evaluation/stats.py` (AOI-cluster bootstrap, 10,000 resamples, seed 0, Holm over the file's 8 claims).
+  - Command: `python -I evaluation/loro_seed_check.py` → `logs/postP5/loro_seed_check.{json,md}`. First run 20:40 (6 s); final run 20:43, with the Q.1 sensitivity table added. The claim records are identical in both runs. (Since 23:14 this 3-fold run needs `--regions east_coast deccan_south gulf`; it reproduces both files byte for byte. Next entry.)
+  - Expected (fixed before the runs finished): full − LORO s1 stays positive and of similar size to full − LORO s0.
+- **Results (PSNR, dB, AOI 95 % CI; 8 unseen AOIs, 30 scenes):**
+  - full − LORO s0: +0.362 [+0.12, +0.72] / +0.346 [+0.16, +0.61] / +0.266 [+0.08, +0.53], **real ×3** (s0 / s1 / s2 of the full model).
+  - full − LORO s1: +0.231 [+0.03, +0.42] suggestive / +0.215 [+0.10, +0.33] **real** / +0.135 [−0.004, +0.28] suggestive. 7 of 8 AOIs positive for each full seed.
+  - LORO s1 − LORO s0: +0.131 [−0.05, +0.37], suggestive (5 of 8 AOIs higher) on the 8 unseen AOIs; +0.007 [−0.13, +0.16], noise, on all 17 held-out AOIs of the 3 regions (60 scenes).
+  - Per AOI (gain over the Gaussian fill):
+    - Nagarjuna Sagar's LORO gain is +0.59 (s0) and +1.42 (s1), so its effect against LORO s1 is +0.64 / +0.34 / +0.24 (vs +1.47 / +1.17 / +1.07 against s0).
+    - Anantapur's LORO gain (a held-out train AOI) is +0.91 and +0.41.
+    - The full model's per-AOI range across its 3 seeds is at most 0.40 dB (Nagarjuna Sagar; Mandya 0.35).
+  - Sensitivity of Q.1 (added after seeing the per-AOI table; exploratory): the LORO side averaged over seeds 0 and 1 for 8 of the 10 AOIs. Spearman with class mix +0.35 (p 0.32), band medians +0.52 (p 0.12); without Nagarjuna Sagar +0.43 (0.25) and +0.60 (0.09); without Dubai +0.30 (0.43) and +0.55 (0.13).
+- **Reading.** The expectation holds in sign but not in size.
+  - The full model beats both LORO seeds, so the training-coverage effect is not an artefact of one LORO seed.
+  - Against seed 1 it is about 40 % smaller (mean 0.19 vs 0.33 dB), and averaged over the six seed pairs it is +0.26 dB. Its size is better quoted as 0.2–0.3 dB. (Withdrawn at 23:19: with all 10 unseen AOIs the margin against seed 1 is +0.23 to +0.30 dB, real ×3; next entry.)
+  - Q.1's landscape lean weakens. Full write-up: `docs/claims.md` section Q.2.
+- **Caveats.** Post hoc. Two LORO seeds on 3 of 6 folds (8 of 10 unseen AOIs). Holm is within this file only.
+- **Correction found while writing this up:** claims Q's table and the section-Q entry above gave the unseen-AOI scene count as 115. It is 38; 115 is all held-out scenes. Both are fixed, with a note.
+- No figure was added. Nothing was re-selected; the Stage D seed-0 models and the full Stage A models are unchanged. The test split was not read.
+
+## Post-Phase 5: the LORO seed check extended to all 10 unseen AOIs (2026-12-05 20:51–23:19; post hoc, train + val only; user: "keep working for the next 5hrs")
+- **Why.** The first run (previous entry) covered 8 of the 10 unseen AOIs and gave a smaller margin than expected. Decided after seeing that: train seed 1 for the 2 remaining folds with an unseen AOI, so the check covers the whole set that section Q is about. tn_coast holds no unseen AOI and was not run.
+- **Runs.** Same recipe and commands as the previous entry; the logged configs were compared programmatically with `logs/program/D_loro_fus_<region>.log` and differ only in `seed`. Seed 1, split v2, P2. Progress log: `logs/postP5/loro_s1_runs.log`.
+
+| fold | unseen AOI | train scenes | selection scenes | training (s) | best selection PSNR (iteration) | seed-0 best (iteration) | scoring (s) |
+|---|---|---|---|---|---|---|---|
+| northwest | jaisalmer_desert_town | 85 | 14 | 4,044 (20:51:51–21:59:39) | 21.418 (1,250) | 21.498 (750) | 149 |
+| western_ghats | madikeri_forest_town | 74 | 14 | 3,992 (22:02:09–23:09:01) | 21.025 (1,500) | 21.017 (1,500) | 199 |
+
+  - Both ran all 1,500 iterations and exited 0. Outputs as in the previous entry (`fusion/weights/postP5/`, `logs/postP5/train/`, `logs/postP5/loro_fus_s1_<region>.json`).
+- **Code change.** `evaluation/loro_seed_check.py` gained `--regions` and `--out-stem`, and refuses to overwrite an output that was written for other regions (1 new test, 5 in all). With `--regions east_coast deccan_south gulf` it reproduces the first run's `loro_seed_check.{json,md}` byte for byte (checked at 23:13 and again after the wording fix at 23:15). Wording fix: the report drops "the others keep seed 0" when every AOI has two seeds.
+- **Command.** `python -I evaluation/loro_seed_check.py --out-stem logs/postP5/loro_seed_check_5folds` → `logs/postP5/loro_seed_check_5folds.{json,md}` (7 s; 5 regions, Holm over 8 claims).
+- **Results (PSNR, dB, AOI 95 % CI; all 10 unseen AOIs, 38 scenes; full s0 / s1 / s2):**
+  - full − LORO s0: +0.337 [+0.13, +0.63] / +0.334 [+0.17, +0.55] / +0.271 [+0.09, +0.49], **real ×3**. Identical to section Q, as it should be (same files).
+  - full − LORO s1: +0.299 [+0.08, +0.54] / +0.296 [+0.13, +0.51] / +0.233 [+0.03, +0.50], **real ×3**. 9 of 10 AOIs positive for each full seed.
+  - LORO s1 − LORO s0: +0.038 [−0.18, +0.27], noise (5 of 10 AOIs higher); on all 28 held-out AOIs of the 5 regions (103 scenes) −0.031 [−0.22, +0.13], noise (14 of 28 higher).
+  - Per AOI:
+    - `jaisalmer_desert_town`'s LORO gain is +0.03 (s0) and −0.59 (s1), so its effect is +1.08 / +1.09 / +1.20 against s1 (+0.46 / +0.48 / +0.58 against s0). `madikeri_forest_town`: +0.39 and +0.39.
+    - Largest two-seed LORO differences: `thar_dunes` 1.72, `ludhiana_city` 0.84, Nagarjuna Sagar 0.83. The full model's largest 3-seed range is 0.41 (`punjab_rural`).
+  - Q.1 sensitivity with all 10 AOIs on two LORO seeds: class mix +0.35 (p 0.32), band medians +0.52 (p 0.12), the same as the first run (no AOI changes rank).
+- **Reading.** The expectation holds on the full set, in sign and roughly in size.
+  - The margin against seed 1 is +0.23 to +0.30 dB (mean 0.28), against +0.27 to +0.34 (mean 0.31) against seed 0. Over the six seed pairs the mean is +0.30.
+  - The first run's smaller margin came from its AOI subset: the second seed happens to be better at Nagarjuna Sagar and is much worse at Jaisalmer.
+  - The 0.2–0.3 dB wording of 20:45 is withdrawn. Claims Q.2, the paper drafts, MODEL_CARD and stageD_results say about 0.3 dB again, and both runs are reported.
+- **Caveats.** Post hoc, and the extension was decided after seeing the first run. Two LORO seeds per fold against three full seeds. Holm is within each run's file only.
+- No figure was added. Nothing was re-selected. The test split was not read.
+- Checks after the doc updates (23:20–23:24): `paper/report.md` rebuilt (702 lines, 32 citations verified, no "0.2–0.3" left); full test suite 381 passed (380 + 1 new); `sha256sum -c docs/final_protocol.sha256` 56 OK. Not committed.
+
+## Post-Phase 5: the remaining LORO fusion seeds (started 2026-12-07 21:42; post hoc, train + val only; user: "do all these")
+- **Runs (7, one at a time on the CPU, about 70 min each):** seed 2 for east_coast, deccan_south, gulf, northwest and western_ghats (the 5 folds with unseen AOIs), then seeds 1 and 2 for tn_coast (no unseen AOI).
+  - Same recipe as Stage D's `D_loro_fus_<region>` and the seed-1 runs (only `--seed` and the output names differ). Split v2, protocol P2, the fold's own selection slice.
+  - Run by a shell script in the session scratchpad, not by `program/run_jobs.py`. Progress log: `logs/postP5/loro_more_runs.log` (gitignored, like every `*.log`). Outputs: `logs/postP5/train/loro_fus_s<seed>_<region>.*`, `logs/postP5/loro_fus_s<seed>_<region>.json`, weights in `fusion/weights/postP5/` (not for git).
+- **Expected, written at 21:42 before any of these runs finished:**
+  1. full − LORO s2 on the 10 unseen AOIs is positive for all three full seeds, between +0.15 and +0.40 dB (against s0 and s1 it was +0.23 to +0.34);
+  2. averaged over three LORO seeds, the margin stays about 0.3 dB (between 0.2 and 0.4);
+  3. LORO s2 − s0 and LORO s2 − s1 on the 10 unseen AOIs are noise;
+  4. at several AOIs (`thar_dunes`, Nagarjuna Sagar, `jaisalmer_desert_town`) the LORO gain spreads more across 3 seeds than the full model's does.
+- **Results:** to follow when the runs finish.
+
+## Post-Phase 5: real clouds on val, rc1 (expectations written 2026-12-07 22:09, before any result; post hoc, val only; user: "do all these")
+
+**What.** The first evaluation under real clouds. Every number so far hides synthetic rectangles and blobs on cloud-free
+composites (`docs/real_clouds.md`). Two modes of `evaluation/real_cloud_eval.py`:
+- **pairs:** the real cloudy scene at t (its own s2cloudless + shadow mask), S1 near t, scored against the nearest clear
+  acquisition t_ref (2 to 10 days away). Different acquisitions, so real change, phenology and haze count as error
+  for every method.
+- **transplant:** the real mask shapes cut into the existing clear val scenes. Same target as the synthetic numbers,
+  so it isolates mask shape.
+
+**Data.** Exported 2026-12-07 21:54–22:07 from the plan of the online dry run (`data/real_clouds/plan_val.json`,
+21:53): 6 val AOIs, 24 masks (`masks/`), 24 cloudy/clear pairs (`pairs/`). 46 of 48 exports succeeded. The 2 failures
+are the Dynamic World labels of two `madikeri_forest_town` pairs (2023-11-17, 2024-05-15: no DW scene in the window),
+so those 2 pairs count for fill quality and not for land cover. No test AOI is planned or exported (guard in the tool).
+
+**Run.** `python -I -u evaluation/real_cloud_eval.py --mode both --name rc1 --fusion
+fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s{0,1,2}.pt fusion/weights/exp/p2_crcdnet_s0.pt --clf
+semantics/weights/exp/c01_p2_saropt_s{0,1,2}.pt --draws 2 --threads 3 --seed 0`, split v2 val, frozen checkpoints
+(`docs/final_protocol.md`). Statistics: `evaluation/stats.py`, AOI-cluster bootstrap (10,000, seed 0), Holm per file.
+It runs alongside the 7 LORO trainings (CPU shared; both only get slower).
+
+**Expectations (written before the run):**
+1. **transplant, fill:** the Stage A model beats the Gaussian fill in PSNR for all 3 seeds, by +0.4 to +1.0 dB (synthetic
+   val: +0.67 to +0.72), real or suggestive with 6 AOIs; composite SSIM gain positive for all 3.
+2. **pairs, fill:** every method's absolute PSNR is at least 2 dB below its synthetic val value (the target is another
+   acquisition). The Stage A gain over the Gaussian fill shrinks to +0.0 to +0.5 dB and is positive for at least 2 of 3
+   seeds; at least one seed's AOI CI includes 0.
+3. **pairs, the floor:** no fill beats `visible_floor` (the cloudy scene's own clear pixels against the reference) by
+   more than 1 dB.
+4. **land cover (both modes, c01 x 3):** no fill vs the Stage A fill and the Gaussian fill within ±0.05 mIoU, noise
+   (synthetic val: +0.020, noise).
+5. **Stage A vs P2 CRCDNet (transplant):** Stage A ahead by more than 0 dB (synthetic val s0 vs s0: +0.36, real).
+
+**Results (written 2026-12-08 16:33).** Run 2026-12-07 22:09–23:10, exit 0. The pairs files were written at 22:33 and the transplant files at 23:10, both in `logs/real_clouds/`. Statistics are in `logs/real_clouds/stats/rc1_*.md`. Val: 6 AOIs, 24 scenes per mode. Transplant ran 2 mask draws: `transplant` and `transplant_d1`. Real masks hide 28–52% of each scene; 22 of 24 pairs have 35–60% cloud cover. Synthetic val hides 25%.
+
+*Fill quality.* The table compares the Stage A winner with the Gaussian fill on PSNR for seeds 0 / 1 / 2. The 95% CI is the AOI-cluster interval for seed 0.
+
+| mode | PSNR model / Gaussian (s0) | gain s0 / s1 / s2 | s0 AOI 95% CI | verdict |
+|---|---|---|---|---|
+| pairs (real cloudy scene vs nearest clear date) | 19.31 / 18.60 | +0.71 / +0.66 / +0.72 dB | [+0.11, +1.40] | **real** ×3 |
+| transplant (real mask shapes, clean target) | 20.06 / 19.30 | +0.76 / +0.74 / +0.71 dB | [+0.22, +1.48] | **real** ×3 |
+| transplant, 2nd mask draw | 20.72 / 19.91 | +0.81 / +0.79 / +0.79 dB | [+0.16, +1.70] | **real** ×3 |
+| synthetic val, headline 25% (reference) | 21.62 / 20.95 | +0.67 / +0.72 / +0.68 dB | [+0.32, +1.23] | **real** ×3 |
+
+- SSIM gain:
+  - pairs: +0.022 / +0.022 / +0.024, real ×3.
+  - transplant: +0.034 / +0.034 / +0.036, real ×3.
+- P2 CRCDNet s0 vs the Gaussian fill:
+  - pairs: +0.34 dB, **suggestive** (AOI CI [+0.01, +0.65]; Holm-adjusted p 0.28).
+  - transplant: +0.04 dB, **noise**.
+- Stage A s0 vs P2 CRCDNet s0:
+  - transplant: +0.72 dB, **real** (AOI CI [+0.21, +1.33]).
+  - pairs: +0.38 dB, **suggestive** (AOI CI [−0.03, +0.86]).
+  - SSIM is real in both modes.
+- The worst scenes are all `dubai_islands_v2`:
+  - the 2 scenes under 35% cover score 6.7 / 7.5 dB (model / Gaussian);
+  - the 2 scenes with a 10-day gap score 8.0 / 8.7 dB;
+  - the model loses to the Gaussian fill on both sets. Dubai was already the outlier AOI on synthetic val.
+
+*Land cover.* Classifier c01 with 3 seeds, scored on hidden pixels as mIoU. **Agreement with Dynamic World, not ground truth.** Values are the difference, the AOI 95% CI and the verdict.
+
+| contrast | pairs | transplant | transplant, 2nd draw |
+|---|---|---|---|
+| no fill vs Gaussian fill | +0.080 [+0.013, +0.118] suggestive | +0.093 [+0.019, +0.138] suggestive | +0.032 [−0.017, +0.082] noise |
+| no fill vs Stage A fill | +0.057 [−0.012, +0.092] suggestive | +0.049 [+0.002, +0.059] suggestive | +0.002 [−0.065, +0.038] noise |
+| Stage A fill vs Gaussian fill | +0.023 [+0.005, +0.049] suggestive | +0.044 [+0.004, +0.094] suggestive | +0.030 [+0.005, +0.080] suggestive |
+| P2 CRCDNet fill vs Gaussian fill | −0.007 noise | +0.008 noise | −0.002 noise |
+
+Absolute mIoU on pairs:
+- no fill 0.370;
+- Stage A fill 0.314;
+- Gaussian fill 0.292;
+- true optical (upper bound) 0.647.
+
+*Against the expectations:*
+1. **Transplant, fill: holds.**
+   - Gains are +0.71 to +0.76 dB on the first draw and +0.79 to +0.81 dB on the second, real for all 3 seeds and inside the predicted +0.4 to +1.0.
+   - The composite-SSIM half **cannot be checked**: `real_cloud_eval.py` does not compute composite SSIM. I wrote an expectation for a metric this tool does not report. Plain SSIM gains are +0.034 to +0.036, real ×3.
+2. **Pairs, fill: split.**
+   - The absolute drop holds. Stage A s0 falls from 21.62 to 19.31 dB (−2.3) and the Gaussian fill from 20.95 to 18.60 (−2.4). This is confounded by cover, though: the real masks hide about twice as much as the 25% synthetic level.
+   - The prediction that the gain would shrink is **refuted**. I predicted +0.0 to +0.5 dB, with at least one seed's CI including 0. The gain is +0.66 to +0.72 dB, real for all 3 seeds, and no AOI CI includes 0.
+   - A different acquisition as the target did not erase the advantage over the Gaussian fill. It moved both methods down by about the same amount.
+3. **Floor: holds, trivially.** The visible floor is 24.24 dB against 19.32 dB for the best fill. The floor scores the visible pixels, not the hidden ones, so it is context, not a like-for-like bound.
+4. **Land cover: refuted in part.**
+   - No fill vs the Stage A fill is +0.057 on pairs, outside ±0.05. It is +0.049 on transplant, just inside, and +0.002 on the second draw.
+   - No fill vs the Gaussian fill is +0.080 / +0.093 / +0.032, outside ±0.05 for two of the three.
+   - Under real mask shapes, the case for skipping the fill before classifying looks larger than on synthetic val (+0.020, noise). But every one of these is suggestive at best after Holm, and the second mask draw shrinks it to noise.
+   - The direction matches synthetic val: classify without filling. The size is uncertain with 6 AOIs.
+5. **Stage A vs P2 CRCDNet, transplant: holds.** +0.72 dB, real; synthetic val was +0.36.
+
+*Caveats:*
+- Val only, 6 AOIs, 24 scenes per mode. The same val AOIs were used for model selection, so this checks that the gain survives real clouds. It is not an unbiased estimate.
+- Every mask comes from the same AOI as the scene it is cut into.
+- The test split was not touched.
+- Post hoc (user: "do all these").

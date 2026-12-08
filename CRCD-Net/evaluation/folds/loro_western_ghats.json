@@ -1,0 +1,40 @@
+{
+ "_note": "Stage D LORO fold: hold out region 'western_ghats' (Kodagu-Nilgiris forests and the Coimbatore/Palakkad-gap towns at the foot of the Ghats.). Train = the other train+val AOIs of splits.json v2; the 7 test AOIs are never included. The trainers carve the P2 selection slice (loro_western_ghats_select.json) out of this train list.",
+ "region": "western_ghats",
+ "base_split": "v2",
+ "train": [
+  "anantapur_city",
+  "bengaluru_sarjapur",
+  "cauvery_rural",
+  "chennai_oragadam",
+  "chilika_lagoon",
+  "chimakurthy_quarry",
+  "custom_12p7400_77p8300",
+  "custom_18p6600_81p2000",
+  "custom_25p1181_55p1333",
+  "custom_25p2900_55p3400",
+  "custom_25p3333_55p2681",
+  "dubai_islands_v2",
+  "godavari_delta",
+  "guntur_city",
+  "jaisalmer_desert_town",
+  "kolar_town",
+  "ludhiana_city",
+  "mandya_city",
+  "nagarjuna_sagar",
+  "punjab_rural",
+  "sandur_mining",
+  "telangana_rural",
+  "thanjavur_city",
+  "thar_dunes"
+ ],
+ "val": [
+  "bandipur_dry_forest",
+  "custom_11p0100_76p9505",
+  "custom_11p0104_76p6499",
+  "custom_11p0104_76p9499",
+  "madikeri_forest_town",
+  "nagarhole_forest",
+  "ooty_town"
+ ]
+}

@@ -1,0 +1,1529 @@
+{
+ "thresholds": "logs/change_thresholds_cc01_p2_saropt.json",
+ "models": [
+  "head:cc01_p2_saropt_s0",
+  "head:cc01_p2_saropt_s1",
+  "head:cc01_p2_saropt_s2"
+ ],
+ "fills": [
+  "gaussian",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+  "fusion:r2_d5_w64_early__l1_ssim__refine_s2"
+ ],
+ "levels": [
+  "headline_25"
+ ],
+ "scenarios": [
+  "t2",
+  "both"
+ ],
+ "stories": {
+  "dubai_islands_v2": {
+   "class": "Urban",
+   "expected_sign": 1,
+   "type": "urban_gain",
+   "t1": "2016-02-01",
+   "t2": "2023-02-01",
+   "n_dates": 4,
+   "split": "val",
+   "train_footprints_inside": [
+    "custom_25p2900_55p3400",
+    "custom_25p3333_55p2681"
+   ],
+   "train_footprint_px_frac": 0.01123493195301501,
+   "dw_coverage": {
+    "2016-02-01": {
+     "labelled": 0.531612016493226,
+     "no_data": 0.4299555539689056
+    },
+    "2018-06-02": {
+     "labelled": 0.4584308136355895,
+     "no_data": 0.40301001245955126
+    },
+    "2020-10-02": {
+     "labelled": 0.45354448398576513,
+     "no_data": 0.40257829181494664
+    },
+    "2023-02-01": {
+     "labelled": 0.8590461344743145,
+     "no_data": 0.0
+    }
+   },
+   "t2_only_labelled": {
+    "px_frac": 0.34834276677805526,
+    "dw_t2": {
+     "Forest": 0.0,
+     "Agriculture": 0.0,
+     "Urban": 0.5677956091924509,
+     "Bare Land": 0.19443831043779689,
+     "Water": 0.23776608036975222
+    }
+   },
+   "rows": [
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "true",
+     "raw_key": "true|head:cc01_p2_saropt_s0",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.20757657474661867,
+        "gross_ratio": 108.75412844036697
+       },
+       "calibrated": {
+        "gross": 0.0038453725948910476,
+        "gross_ratio": 2.014678899082569,
+        "bin": 92
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.20993518223355648,
+        "gross_ratio": 108.75412844036697
+       },
+       "calibrated": {
+        "gross": 0.003889065986611412,
+        "gross_ratio": 2.014678899082569,
+        "bin": 92
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "true",
+     "raw_key": "true|head:cc01_p2_saropt_s1",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.010664079737197851,
+        "gross_ratio": 5.587155963302752
+       },
+       "calibrated": {
+        "gross": 0.0,
+        "gross_ratio": 0.0,
+        "bin": 77
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.01078525130166826,
+        "gross_ratio": 5.587155963302752
+       },
+       "calibrated": {
+        "gross": 0.0,
+        "gross_ratio": 0.0,
+        "bin": 77
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "true",
+     "raw_key": "true|head:cc01_p2_saropt_s2",
+     "level": null,
+     "scenario": "none",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.06505964179898997,
+        "gross_ratio": 34.08623853211009
+       },
+       "calibrated": {
+        "gross": 0.003827861790724877,
+        "gross_ratio": 2.005504587155963,
+        "bin": 90
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.06461233308539652,
+        "gross_ratio": 33.47155963302752
+       },
+       "calibrated": {
+        "gross": 0.0038713562143590833,
+        "gross_ratio": 2.005504587155963,
+        "bin": 90
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.13676288269862505,
+        "gross_ratio": 71.65321100917431
+       },
+       "calibrated": {
+        "gross": 0.006408954324818413,
+        "gross_ratio": 3.3577981651376145,
+        "bin": 84
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.13831686324513867,
+        "gross_ratio": 71.65321100917431
+       },
+       "calibrated": {
+        "gross": 0.0064817766443523534,
+        "gross_ratio": 3.3577981651376145,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.1410004973068383,
+        "gross_ratio": 73.87339449541284
+       },
+       "calibrated": {
+        "gross": 0.012201528342987624,
+        "gross_ratio": 6.392660550458715,
+        "bin": 84
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.14260262813020225,
+        "gross_ratio": 73.87339449541284
+       },
+       "calibrated": {
+        "gross": 0.012340169305422732,
+        "gross_ratio": 6.392660550458715,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.010664079737197851,
+        "gross_ratio": 5.587155963302752
+       },
+       "calibrated": {
+        "gross": 0.0,
+        "gross_ratio": 0.0,
+        "bin": 74
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.01078525130166826,
+        "gross_ratio": 5.587155963302752
+       },
+       "calibrated": {
+        "gross": 0.0,
+        "gross_ratio": 0.0,
+        "bin": 74
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.021244107614398083,
+        "gross_ratio": 11.130275229357798
+       },
+       "calibrated": {
+        "gross": 0.0037998445040590043,
+        "gross_ratio": 1.9908256880733943,
+        "bin": 74
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.021322565791803916,
+        "gross_ratio": 11.045871559633026
+       },
+       "calibrated": {
+        "gross": 0.003814684943151631,
+        "gross_ratio": 1.9761467889908255,
+        "bin": 74
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.04879210472861756,
+        "gross_ratio": 25.563302752293577
+       },
+       "calibrated": {
+        "gross": 0.0034951565115676373,
+        "gross_ratio": 1.8311926605504587,
+        "bin": 88
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.04908086282010413,
+        "gross_ratio": 25.425688073394493
+       },
+       "calibrated": {
+        "gross": 0.0035348705415648354,
+        "gross_ratio": 1.8311926605504585,
+        "bin": 88
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "nofill",
+     "raw_key": "nofill|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.050942431480223295,
+        "gross_ratio": 26.68990825688073
+       },
+       "calibrated": {
+        "gross": 0.004416224810708207,
+        "gross_ratio": 2.313761467889908,
+        "bin": 88
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.051255622852690114,
+        "gross_ratio": 26.55229357798165
+       },
+       "calibrated": {
+        "gross": 0.004466404562037332,
+        "gross_ratio": 2.313761467889908,
+        "bin": 88
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.1773389181124754,
+        "gross_ratio": 92.91192660550459
+       },
+       "calibrated": {
+        "gross": 0.0031064166590786513,
+        "gross_ratio": 1.6275229357798164,
+        "bin": 91
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.17935394750823505,
+        "gross_ratio": 92.91192660550459
+       },
+       "calibrated": {
+        "gross": 0.0031417135975631352,
+        "gross_ratio": 1.6275229357798164,
+        "bin": 91
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.22682795284690654,
+        "gross_ratio": 118.84036697247706
+       },
+       "calibrated": {
+        "gross": 0.02965980009665964,
+        "gross_ratio": 15.539449541284403,
+        "bin": 91
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.2294053058477668,
+        "gross_ratio": 118.84036697247707
+       },
+       "calibrated": {
+        "gross": 0.02999681224099458,
+        "gross_ratio": 15.539449541284403,
+        "bin": 91
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.010664079737197851,
+        "gross_ratio": 5.587155963302752
+       },
+       "calibrated": {
+        "gross": 8.054969916438442e-05,
+        "gross_ratio": 0.042201834862385317,
+        "bin": 70
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.01078525130166826,
+        "gross_ratio": 5.587155963302752
+       },
+       "calibrated": {
+        "gross": 8.146495236071264e-05,
+        "gross_ratio": 0.042201834862385317,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.026017552830096168,
+        "gross_ratio": 13.631192660550457
+       },
+       "calibrated": {
+        "gross": 0.00616730522732526,
+        "gross_ratio": 3.231192660550459,
+        "bin": 70
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.026313179612510184,
+        "gross_ratio": 13.63119266055046
+       },
+       "calibrated": {
+        "gross": 0.006237381787270215,
+        "gross_ratio": 3.2311926605504584,
+        "bin": 70
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.049054766791110115,
+        "gross_ratio": 25.70091743119266
+       },
+       "calibrated": {
+        "gross": 0.0024970406740959174,
+        "gross_ratio": 1.308256880733945,
+        "bin": 90
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.048400807565614705,
+        "gross_ratio": 25.073394495412842
+       },
+       "calibrated": {
+        "gross": 0.002525413523182092,
+        "gross_ratio": 1.308256880733945,
+        "bin": 90
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "gaussian",
+     "raw_key": "gaussian|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": null,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.11706322801168322,
+        "gross_ratio": 61.33211009174312
+       },
+       "calibrated": {
+        "gross": 0.025548263278442798,
+        "gross_ratio": 13.38532110091743,
+        "bin": 90
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.11718202103920944,
+        "gross_ratio": 60.7045871559633
+       },
+       "calibrated": {
+        "gross": 0.02583855771614777,
+        "gross_ratio": 13.385321100917432,
+        "bin": 90
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.1532720688664906,
+        "gross_ratio": 80.30275229357797
+       },
+       "calibrated": {
+        "gross": 0.02938663155166738,
+        "gross_ratio": 15.396330275229356,
+        "bin": 78
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.1550136365246343,
+        "gross_ratio": 80.30275229357798
+       },
+       "calibrated": {
+        "gross": 0.02972053979385825,
+        "gross_ratio": 15.396330275229356,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.20255447611176094,
+        "gross_ratio": 106.1229357798165
+       },
+       "calibrated": {
+        "gross": 0.08439156959844224,
+        "gross_ratio": 44.214678899082564,
+        "bin": 78
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.20455849537774945,
+        "gross_ratio": 105.96880733944954
+       },
+       "calibrated": {
+        "gross": 0.08533985052952218,
+        "gross_ratio": 44.2091743119266,
+        "bin": 78
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.010660577576364617,
+        "gross_ratio": 5.58532110091743
+       },
+       "calibrated": {
+        "gross": 0.00010856698583025727,
+        "gross_ratio": 0.05688073394495413,
+        "bin": 69
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.010781709347217795,
+        "gross_ratio": 5.585321100917431
+       },
+       "calibrated": {
+        "gross": 0.00010980058796443877,
+        "gross_ratio": 0.056880733944954125,
+        "bin": 69
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.03587613557565018,
+        "gross_ratio": 18.79633027522936
+       },
+       "calibrated": {
+        "gross": 0.014292318360428385,
+        "gross_ratio": 7.488073394495413,
+        "bin": 69
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.0359756313533808,
+        "gross_ratio": 18.636697247706422
+       },
+       "calibrated": {
+        "gross": 0.01431657988878263,
+        "gross_ratio": 7.41651376146789,
+        "bin": 69
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.04776246944364673,
+        "gross_ratio": 25.023853211009175
+       },
+       "calibrated": {
+        "gross": 0.0034216111340697212,
+        "gross_ratio": 1.7926605504587156,
+        "bin": 88
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.04712570396344703,
+        "gross_ratio": 24.412844036697248
+       },
+       "calibrated": {
+        "gross": 0.0034604894981050544,
+        "gross_ratio": 1.7926605504587154,
+        "bin": 88
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s0",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s0|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.12005407336326514,
+        "gross_ratio": 62.89908256880734
+       },
+       "calibrated": {
+        "gross": 0.043059067444613325,
+        "gross_ratio": 22.559633027522935,
+        "bin": 88
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.11995182941947366,
+        "gross_ratio": 62.1394495412844
+       },
+       "calibrated": {
+        "gross": 0.043456239152764496,
+        "gross_ratio": 22.511926605504588,
+        "bin": 88
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.15142993226820947,
+        "gross_ratio": 79.33761467889907
+       },
+       "calibrated": {
+        "gross": 0.007837835944777927,
+        "gross_ratio": 4.106422018348623,
+        "bin": 84
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.1531505684836893,
+        "gross_ratio": 79.33761467889907
+       },
+       "calibrated": {
+        "gross": 0.007926894060142386,
+        "gross_ratio": 4.106422018348623,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.20307629807591285,
+        "gross_ratio": 106.39633027522936
+       },
+       "calibrated": {
+        "gross": 0.06561998753230744,
+        "gross_ratio": 34.37981651376147,
+        "bin": 84
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.20538377076470796,
+        "gross_ratio": 106.39633027522935
+       },
+       "calibrated": {
+        "gross": 0.06636560053837708,
+        "gross_ratio": 34.37981651376147,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.010660577576364617,
+        "gross_ratio": 5.58532110091743
+       },
+       "calibrated": {
+        "gross": 4.9030251665277474e-05,
+        "gross_ratio": 0.02568807339449541,
+        "bin": 71
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.010781709347217795,
+        "gross_ratio": 5.585321100917431
+       },
+       "calibrated": {
+        "gross": 4.958736230652074e-05,
+        "gross_ratio": 0.025688073394495414,
+        "bin": 71
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.0374906317197711,
+        "gross_ratio": 19.642201834862384
+       },
+       "calibrated": {
+        "gross": 0.016116944154543355,
+        "gross_ratio": 8.444036697247707,
+        "bin": 71
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.03791662239223604,
+        "gross_ratio": 19.642201834862387
+       },
+       "calibrated": {
+        "gross": 0.01630007438104346,
+        "gross_ratio": 8.444036697247705,
+        "bin": 71
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.04816171577863542,
+        "gross_ratio": 25.23302752293578
+       },
+       "calibrated": {
+        "gross": 0.0034076024907367846,
+        "gross_ratio": 1.785321100917431,
+        "bin": 88
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.04752948677080013,
+        "gross_ratio": 24.622018348623854
+       },
+       "calibrated": {
+        "gross": 0.0034463216803031914,
+        "gross_ratio": 1.7853211009174312,
+        "bin": 88
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s1",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s1|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.12262465941485896,
+        "gross_ratio": 64.24587155963302
+       },
+       "calibrated": {
+        "gross": 0.04127646758049717,
+        "gross_ratio": 21.625688073394496,
+        "bin": 88
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.12283852229660326,
+        "gross_ratio": 63.6348623853211
+       },
+       "calibrated": {
+        "gross": 0.04174547515318953,
+        "gross_ratio": 21.625688073394493,
+        "bin": 88
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.14536068754421477,
+        "gross_ratio": 76.1577981651376
+       },
+       "calibrated": {
+        "gross": 0.007445593931455708,
+        "gross_ratio": 3.9009174311926604,
+        "bin": 84
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.14701236142103213,
+        "gross_ratio": 76.15779816513762
+       },
+       "calibrated": {
+        "gross": 0.007530195161690221,
+        "gross_ratio": 3.9009174311926604,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s0",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc01_p2_saropt_s0",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.18879098403715092,
+        "gross_ratio": 98.91192660550458
+       },
+       "calibrated": {
+        "gross": 0.07429133775539508,
+        "gross_ratio": 38.92293577981651,
+        "bin": 84
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.19087946729005065,
+        "gross_ratio": 98.88256880733944
+       },
+       "calibrated": {
+        "gross": 0.07513547975773031,
+        "gross_ratio": 38.92293577981651,
+        "bin": 84
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.010660577576364617,
+        "gross_ratio": 5.58532110091743
+       },
+       "calibrated": {
+        "gross": 0.00010856698583025727,
+        "gross_ratio": 0.05688073394495413,
+        "bin": 69
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.010781709347217795,
+        "gross_ratio": 5.585321100917431
+       },
+       "calibrated": {
+        "gross": 0.00010980058796443877,
+        "gross_ratio": 0.056880733944954125,
+        "bin": 69
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s1",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc01_p2_saropt_s1",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.04332172950710588,
+        "gross_ratio": 22.697247706422015
+       },
+       "calibrated": {
+        "gross": 0.021237103292731617,
+        "gross_ratio": 11.126605504587156,
+        "bin": 69
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.043750221372153154,
+        "gross_ratio": 22.664220183486236
+       },
+       "calibrated": {
+        "gross": 0.02147841178762441,
+        "gross_ratio": 11.126605504587154,
+        "bin": 69
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "t2",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.04743326632532272,
+        "gross_ratio": 24.85137614678899
+       },
+       "calibrated": {
+        "gross": 0.0034496284207355937,
+        "gross_ratio": 1.8073394495412842,
+        "bin": 88
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.04680692806290511,
+        "gross_ratio": 24.247706422018346
+       },
+       "calibrated": {
+        "gross": 0.0034888251337087807,
+        "gross_ratio": 1.8073394495412844,
+        "bin": 88
+       }
+      }
+     }
+    },
+    {
+     "model": "head:cc01_p2_saropt_s2",
+     "pipeline": "fusion:r2_d5_w64_early__l1_ssim__refine_s2",
+     "raw_key": "fusion:r2_d5_w64_early__l1_ssim__refine_s2|head:cc01_p2_saropt_s2",
+     "level": "headline_25",
+     "scenario": "both",
+     "held_out": "val AOI (held out from every classifier)",
+     "fusion_trained_on_aoi": false,
+     "regions": {
+      "all": {
+       "n_px": 285538,
+       "dw": {
+        "net": 0.001040141767470533,
+        "gross": 0.0019086776541125876
+       },
+       "argmax": {
+        "gross": 0.12249157730319607,
+        "gross_ratio": 64.17614678899082
+       },
+       "calibrated": {
+        "gross": 0.04893219116194692,
+        "gross_ratio": 25.636697247706422,
+        "bin": 88
+       }
+      },
+      "outside_train": {
+       "n_px": 282330,
+       "dw": {
+        "net": 0.0010519604717883352,
+        "gross": 0.001930365175503843
+       },
+       "argmax": {
+        "gross": 0.12268976020968371,
+        "gross_ratio": 63.55779816513762
+       },
+       "calibrated": {
+        "gross": 0.0494881875819077,
+        "gross_ratio": 25.636697247706422,
+        "bin": 88
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "skipped": [
+  {
+   "aoi": "bengaluru_sarjapur",
+   "model": "head:cc01_p2_saropt_s0",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "bengaluru_sarjapur",
+   "model": "head:cc01_p2_saropt_s1",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "bengaluru_sarjapur",
+   "model": "head:cc01_p2_saropt_s2",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "chimakurthy_quarry",
+   "model": "head:cc01_p2_saropt_s0",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "chimakurthy_quarry",
+   "model": "head:cc01_p2_saropt_s1",
+   "reason": "train AOI seen by this checkpoint"
+  },
+  {
+   "aoi": "chimakurthy_quarry",
+   "model": "head:cc01_p2_saropt_s2",
+   "reason": "train AOI seen by this checkpoint"
+  }
+ ],
+ "clf": [],
+ "head": [
+  "semantics/weights/exp/cc01_p2_saropt_s0.pt",
+  "semantics/weights/exp/cc01_p2_saropt_s1.pt",
+  "semantics/weights/exp/cc01_p2_saropt_s2.pt"
+ ],
+ "fusion": [
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt",
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s1.pt",
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s2.pt"
+ ]
+}

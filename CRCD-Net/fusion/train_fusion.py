@@ -19,7 +19,7 @@ dates and create fake change downstream).
 
 Run from CRCD-Net/ :
     python -m fusion.train_fusion --iters 2000 --out fusion/weights/crcdnet_maskrec.pt
-    python -m fusion.train_fusion --eval-only --out fusion/weights/crcdnet_maskrec.pt --split test
+    python -m fusion.train_fusion --eval-only --out fusion/weights/crcdnet_maskrec.pt --split test --phase5-confirmed
 """
 from __future__ import annotations
 
@@ -272,7 +272,12 @@ def main():
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--split", default="val", choices=["val", "test"], help="split used by --eval-only")
+    ap.add_argument("--select-file", default="", help="P2 protocol (fusion/protocol.py): pick checkpoints on this "
+                    "train slice instead of val; val is then not evaluated during training")
+    ap.add_argument("--phase5-confirmed", action="store_true", help="required for --eval-only --split test (Phase 5 only)")
     a = ap.parse_args()
+    if a.split == "test" and not a.phase5_confirmed:  # review fix: the frozen test split needs the Phase 5 flag
+        sys.exit("test split is reserved for Phase 5; pass --phase5-confirmed only after sign-off")
 
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
@@ -287,17 +292,25 @@ def main():
         print_table(evaluate(model, store, ck["norm"], a.device))
         return
 
-    train_store = load_store(a.data_dir, splits["train"])
-    val_store = load_store(a.data_dir, splits["val"])
+    if a.select_file:
+        from fusion.protocol import p2_splits
+
+        sp = p2_splits(splits, a.select_file)
+        train_aois, sel_aois, sel_name, protocol = sp["train"], sp["select"], "select", "P2"
+    else:
+        train_aois, sel_aois, sel_name, protocol = splits["train"], splits["val"], "val", "P1"
+    train_store = load_store(a.data_dir, train_aois)
+    val_store = load_store(a.data_dir, sel_aois)  # the checkpoint-selection store (val under P1 only)
     norm = compute_norm_stats(train_store)
     keys = sorted(train_store)
-    print(f"train scenes={len(train_store)} val scenes={len(val_store)} device={a.device}")
+    print(f"protocol={protocol} train scenes={len(train_store)} {sel_name} scenes={len(val_store)} device={a.device}")
 
     model = build_model().to(a.device)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=a.iters)
     best, bad, t0 = -1e9, 0, time.time()
-    cfg = {"feature_dim": 64, "opt_in_ch": OPT_IN_CH, "s2_scale": S2_SCALE, "patch": a.patch, "context_prior": True}
+    cfg = {"feature_dim": 64, "opt_in_ch": OPT_IN_CH, "s2_scale": S2_SCALE, "patch": a.patch, "context_prior": True,
+           "arch": "crcdnet", "protocol": protocol, "split": "v2", "seed": a.seed, "iters": a.iters, "lr": a.lr}
 
     for it in range(1, a.iters + 1):
         model.train()
@@ -311,19 +324,24 @@ def main():
             print(f"it {it:5d} loss={loss.item():.4f} hidden_l1={parts['hidden']:.4f} ({time.time() - t0:.0f}s)")
         if it % a.eval_every == 0 or it == a.iters:
             res = evaluate(model, val_store, norm, a.device)
-            print("--- val (hidden-region reconstruction) ---")
+            print(f"--- {sel_name} (hidden-region reconstruction) ---")
             print_table(res)
             score = res["trained_crcdnet"]["psnr"]
             if score > best:
                 best, bad = score, 0
-                save_checkpoint(a.out, model, norm, cfg, {"iter": it, "val_psnr": score, "seed": a.seed})
-                print(f"saved best (val PSNR {score:.2f}) -> {a.out}")
+                save_checkpoint(a.out, model, norm, cfg, {"iter": it, f"{sel_name}_psnr": score, sel_name: res, "seed": a.seed})
+                print(f"saved best ({sel_name} PSNR {score:.2f}) -> {a.out}")
             else:
                 bad += 1
                 if bad >= a.patience:
                     print("early stop")
                     break
-    print(f"done in {time.time() - t0:.0f}s, best val PSNR {best:.2f}")
+    print(f"done in {time.time() - t0:.0f}s, best {sel_name} PSNR {best:.2f}")
+    if protocol == "P2":  # completion marker + summary for program/run_jobs.py
+        stem = os.path.splitext(os.path.basename(a.out))[0]
+        os.makedirs(os.path.join(PROJECT_ROOT, "logs"), exist_ok=True)
+        with open(os.path.join(PROJECT_ROOT, "logs", f"train_{stem}.json"), "w") as f:
+            json.dump({"name": stem, "config": cfg, "best_select_psnr": best, "seconds": round(time.time() - t0)}, f, indent=1)
 
 
 if __name__ == "__main__":

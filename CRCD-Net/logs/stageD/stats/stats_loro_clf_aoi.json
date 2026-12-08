@@ -1,0 +1,640 @@
+{
+ "logs/stageD/loro_clf_summary.json": [
+  {
+   "name": "no_fill vs true_optical [mIoU]",
+   "metric": "mIoU",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.44570036621488535,
+   "b": 0.714850790713869,
+   "mean_diff": -0.2691504244989837,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.3260433711511249,
+     -0.21290112460405505
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000,
+    "per_class": {
+     "Forest": {
+      "diff": -0.19434946996328256,
+      "ci": [
+       -0.26602994936066876,
+       -0.12747155844031932
+      ],
+      "p": 0.00019998000199980003
+     },
+     "Agriculture": {
+      "diff": 0.02775218868998247,
+      "ci": [
+       -0.09997570516954646,
+       0.1337240997626124
+      ],
+      "p": 0.6461353864613538
+     },
+     "Urban": {
+      "diff": -0.2701321242815974,
+      "ci": [
+       -0.32508218260989313,
+       -0.21529514617891438
+      ],
+      "p": 0.00019998000199980003
+     },
+     "Bare Land": {
+      "diff": -0.5472392022387891,
+      "ci": [
+       -0.6510593903119241,
+       -0.43613695931228863
+      ],
+      "p": 0.00019998000199980003
+     },
+     "Water": {
+      "diff": -0.3617835147012316,
+      "ci": [
+       -0.5167792880722915,
+       -0.23081002285306973
+      ],
+      "p": 0.00019998000199980003
+     }
+    }
+   },
+   "aoi": {
+    "ci": [
+     -0.3683107490901872,
+     -0.13600281475647122
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000,
+    "n_aois": 31,
+    "per_class": {
+     "Forest": {
+      "diff": -0.19434946996328256,
+      "ci": [
+       -0.32741797082525,
+       -0.07488178198242888
+      ],
+      "p": 0.0011998800119988001
+     },
+     "Agriculture": {
+      "diff": 0.02775218868998247,
+      "ci": [
+       -0.1983662232324532,
+       0.18669796683583129
+      ],
+      "p": 0.7973202679732027
+     },
+     "Urban": {
+      "diff": -0.2701321242815974,
+      "ci": [
+       -0.360308233882929,
+       -0.178457115263392
+      ],
+      "p": 0.00019998000199980003
+     },
+     "Bare Land": {
+      "diff": -0.5472392022387891,
+      "ci": [
+       -0.6885687889718498,
+       -0.06134924259323828
+      ],
+      "p": 0.00019998000199980003
+     },
+     "Water": {
+      "diff": -0.3617835147012316,
+      "ci": [
+       -0.654185560643963,
+       -0.12973632530207635
+      ],
+      "p": 0.00019998000199980003
+     }
+    }
+   },
+   "effect": {
+    "aoi_diff": {
+     "anantapur_city": -0.26564641654077215,
+     "bandipur_dry_forest": -0.12851650917656438,
+     "bengaluru_sarjapur": -0.26178881150304023,
+     "cauvery_rural": -0.29188016519580307,
+     "chennai_oragadam": -0.08876441476215985,
+     "chilika_lagoon": 0.09949482410352511,
+     "chimakurthy_quarry": -0.21234299110810073,
+     "custom_11p0100_76p9505": -0.4164243391824555,
+     "custom_11p0104_76p6499": -0.09046523373926707,
+     "custom_11p0104_76p9499": -0.042368079802399206,
+     "custom_12p7400_77p8300": -0.12063989100271288,
+     "custom_18p6600_81p2000": -0.039538683022473875,
+     "custom_25p1181_55p1333": -0.3649624593698675,
+     "custom_25p2900_55p3400": -0.08556981719175416,
+     "custom_25p3333_55p2681": -0.006493506493506496,
+     "dubai_islands_v2": -0.36268983608506183,
+     "godavari_delta": -0.09543527931752971,
+     "guntur_city": -0.1626276317532384,
+     "jaisalmer_desert_town": -0.35617058233046517,
+     "kolar_town": -0.2668897233803992,
+     "ludhiana_city": -0.23915285417867346,
+     "madikeri_forest_town": -0.27611832680779963,
+     "mandya_city": -0.2596490275886775,
+     "nagarhole_forest": 1.354811613440976e-05,
+     "nagarjuna_sagar": -0.10737053448188183,
+     "ooty_town": -0.4574029267401809,
+     "punjab_rural": -0.20020608572674592,
+     "sandur_mining": 0.007803773076204501,
+     "telangana_rural": -0.14707966988767537,
+     "thanjavur_city": -0.5274577542781392,
+     "thar_dunes": -0.34758449500040495
+    },
+    "n_aois": 31,
+    "mean_aoi_diff": -0.19722335162425442,
+    "frac_aois_improved": 0.0967741935483871,
+    "d_z_aoi": -1.304687773685392,
+    "aois_with_class": {
+     "Forest": 21,
+     "Agriculture": 20,
+     "Urban": 23,
+     "Bare Land": 7,
+     "Water": 16
+    }
+   },
+   "sign_flip": {
+    "p": 9.99990000099999e-06,
+    "n_aois": 31,
+    "exact": false,
+    "min_attainable_p": 9.313225746154785e-10
+   },
+   "cluster": "aoi",
+   "p_aoi_adj": 0.0011998800119988001,
+   "p_adjust_method": "holm",
+   "family_size": 6,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0012",
+    "90% of AOIs share the sign",
+    "|diff|=0.2692 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "no_fill vs true_optical [IoU Forest]",
+   "metric": "Forest",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.4464572547769881,
+   "b": 0.6408067247402707,
+   "mean_diff": -0.19434946996328256,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.26602994936066876,
+     -0.12747155844031932
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.32741797082525,
+     -0.07488178198242888
+    ],
+    "p": 0.0011998800119988001,
+    "n_valid_boot": 10000,
+    "n_aois": 31
+   },
+   "effect": {
+    "aoi_diff": {
+     "anantapur_city": -0.2697075273694971,
+     "bandipur_dry_forest": -0.23720514046635566,
+     "bengaluru_sarjapur": -0.25177126732797905,
+     "cauvery_rural": 0.05800872563336623,
+     "chennai_oragadam": 0.05531488531441342,
+     "chilika_lagoon": 0.0,
+     "chimakurthy_quarry": -0.22269871676673209,
+     "custom_11p0100_76p9505": -0.7206960113197446,
+     "custom_11p0104_76p6499": -0.09046523373926707,
+     "custom_11p0104_76p9499": -0.06289879756971808,
+     "custom_12p7400_77p8300": -0.037267080745341616,
+     "custom_18p6600_81p2000": -0.151234904387201,
+     "custom_25p1181_55p1333": null,
+     "custom_25p2900_55p3400": null,
+     "custom_25p3333_55p2681": null,
+     "dubai_islands_v2": 0.0,
+     "godavari_delta": 0.013073995061050503,
+     "guntur_city": 0.0,
+     "jaisalmer_desert_town": 0.016193525675519044,
+     "kolar_town": -0.09407761496941125,
+     "ludhiana_city": -0.08227912546149976,
+     "madikeri_forest_town": -0.3529850856006983,
+     "mandya_city": -0.30605158948846656,
+     "nagarhole_forest": 1.354811613440976e-05,
+     "nagarjuna_sagar": -0.23518201525750837,
+     "ooty_town": -0.3935856212010711,
+     "punjab_rural": 0.00013919265516845373,
+     "sandur_mining": 0.011710251333518551,
+     "telangana_rural": -0.2552570748147624,
+     "thanjavur_city": -0.44044897304099756,
+     "thar_dunes": 0.0
+    },
+    "n_aois": 28,
+    "mean_aoi_diff": -0.14461991627632434,
+    "frac_aois_improved": 0.25,
+    "d_z_aoi": -0.7824255027086188,
+    "aois_with_class": {
+     "Forest": 21,
+     "Agriculture": 20,
+     "Urban": 23,
+     "Bare Land": 7,
+     "Water": 16
+    }
+   },
+   "sign_flip": {
+    "p": 7.999920000799993e-05,
+    "n_aois": 28,
+    "exact": false,
+    "min_attainable_p": 7.450580596923828e-09
+   },
+   "cluster": "aoi",
+   "p_aoi_adj": 0.0023997600239976003,
+   "p_adjust_method": "holm",
+   "family_size": 6,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0024",
+    "61% of AOIs share the sign",
+    "|diff|=0.1943 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "no_fill vs true_optical [IoU Agriculture]",
+   "metric": "Agriculture",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.302811446320166,
+   "b": 0.2750592576301835,
+   "mean_diff": 0.02775218868998247,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.09997570516954646,
+     0.1337240997626124
+    ],
+    "p": 0.6461353864613538,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.1983662232324532,
+     0.18669796683583129
+    ],
+    "p": 0.7973202679732027,
+    "n_valid_boot": 10000,
+    "n_aois": 31
+   },
+   "effect": {
+    "aoi_diff": {
+     "anantapur_city": -0.42347851105959655,
+     "bandipur_dry_forest": -0.019827877886773163,
+     "bengaluru_sarjapur": -0.1407229762575397,
+     "cauvery_rural": -0.4236604277518323,
+     "chennai_oragadam": -0.11517837916302703,
+     "chilika_lagoon": 0.33287967246544864,
+     "chimakurthy_quarry": 0.14099852093290932,
+     "custom_11p0100_76p9505": -0.492845786963434,
+     "custom_11p0104_76p6499": 0.0,
+     "custom_11p0104_76p9499": 0.08812949640287769,
+     "custom_12p7400_77p8300": -0.3235294117647059,
+     "custom_18p6600_81p2000": 0.03261885531977928,
+     "custom_25p1181_55p1333": null,
+     "custom_25p2900_55p3400": null,
+     "custom_25p3333_55p2681": null,
+     "dubai_islands_v2": 0.0,
+     "godavari_delta": 0.5051040663489355,
+     "guntur_city": 0.12523889652191364,
+     "jaisalmer_desert_town": -0.02127850689950687,
+     "kolar_town": -0.09554041413112785,
+     "ludhiana_city": 0.2492063492063492,
+     "madikeri_forest_town": -0.17170912430484653,
+     "mandya_city": -0.28879596595096957,
+     "nagarhole_forest": null,
+     "nagarjuna_sagar": -0.053056493231707615,
+     "ooty_town": -0.08978416508585352,
+     "punjab_rural": 0.3306596045495198,
+     "sandur_mining": 0.0,
+     "telangana_rural": 0.20624159662381877,
+     "thanjavur_city": -0.4977506942301758,
+     "thar_dunes": 0.0
+    },
+    "n_aois": 27,
+    "mean_aoi_diff": -0.0424474694929461,
+    "frac_aois_improved": 0.3333333333333333,
+    "d_z_aoi": -0.16616780822681618,
+    "aois_with_class": {
+     "Forest": 21,
+     "Agriculture": 20,
+     "Urban": 23,
+     "Bare Land": 7,
+     "Water": 16
+    }
+   },
+   "sign_flip": {
+    "p": 0.3948860511394886,
+    "n_aois": 27,
+    "exact": false,
+    "min_attainable_p": 1.4901161193847656e-08
+   },
+   "cluster": "aoi",
+   "p_aoi_adj": 0.7973202679732027,
+   "p_adjust_method": "holm",
+   "family_size": 6,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.797",
+    "33% of AOIs share the sign",
+    "|diff|=0.02775 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "no_fill vs true_optical [IoU Urban]",
+   "metric": "Urban",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.6273215283505841,
+   "b": 0.8974536526321815,
+   "mean_diff": -0.2701321242815974,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.32508218260989313,
+     -0.21529514617891438
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.360308233882929,
+     -0.178457115263392
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000,
+    "n_aois": 31
+   },
+   "effect": {
+    "aoi_diff": {
+     "anantapur_city": -0.15491622043767517,
+     "bandipur_dry_forest": null,
+     "bengaluru_sarjapur": -0.12754000103582142,
+     "cauvery_rural": -0.4003467952706399,
+     "chennai_oragadam": -0.19635601758164123,
+     "chilika_lagoon": 0.0,
+     "chimakurthy_quarry": -0.41240716084418527,
+     "custom_11p0100_76p9505": -0.05733645045119995,
+     "custom_11p0104_76p6499": null,
+     "custom_11p0104_76p9499": -0.15233493824035715,
+     "custom_12p7400_77p8300": -0.0011231804980910143,
+     "custom_18p6600_81p2000": 0.0,
+     "custom_25p1181_55p1333": -0.12425451503839413,
+     "custom_25p2900_55p3400": -0.08556981719175416,
+     "custom_25p3333_55p2681": null,
+     "dubai_islands_v2": -0.334069863526259,
+     "godavari_delta": -0.46741695444925413,
+     "guntur_city": -0.004320852106295736,
+     "jaisalmer_desert_town": -0.6331837357797736,
+     "kolar_town": -0.2534483968942869,
+     "ludhiana_city": -0.5205862314803222,
+     "madikeri_forest_town": -0.303660770517854,
+     "mandya_city": -0.2720059711617052,
+     "nagarhole_forest": null,
+     "nagarjuna_sagar": -0.023769593791780563,
+     "ooty_town": -0.5203231585848245,
+     "punjab_rural": -0.40057922583841804,
+     "sandur_mining": null,
+     "telangana_rural": -0.06669919559729048,
+     "thanjavur_city": -0.4124502744313271,
+     "thar_dunes": 0.0
+    },
+    "n_aois": 26,
+    "mean_aoi_diff": -0.22787305079804424,
+    "frac_aois_improved": 0.0,
+    "d_z_aoi": -1.170722190959835,
+    "aois_with_class": {
+     "Forest": 21,
+     "Agriculture": 20,
+     "Urban": 23,
+     "Bare Land": 7,
+     "Water": 16
+    }
+   },
+   "sign_flip": {
+    "p": 1.999980000199998e-05,
+    "n_aois": 26,
+    "exact": false,
+    "min_attainable_p": 2.9802322387695312e-08
+   },
+   "cluster": "aoi",
+   "p_aoi_adj": 0.0011998800119988001,
+   "p_adjust_method": "holm",
+   "family_size": 6,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0012",
+    "88% of AOIs share the sign",
+    "|diff|=0.2701 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "no_fill vs true_optical [IoU Bare Land]",
+   "metric": "Bare Land",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.27730928628428825,
+   "b": 0.8245484885230773,
+   "mean_diff": -0.5472392022387891,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.6510593903119241,
+     -0.43613695931228863
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.6885687889718498,
+     -0.06134924259323828
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000,
+    "n_aois": 31
+   },
+   "effect": {
+    "aoi_diff": {
+     "anantapur_city": 0.0,
+     "bandipur_dry_forest": null,
+     "bengaluru_sarjapur": 0.0,
+     "cauvery_rural": 0.0,
+     "chennai_oragadam": 0.0,
+     "chilika_lagoon": 0.0,
+     "chimakurthy_quarry": -0.06791030473391682,
+     "custom_11p0100_76p9505": 0.0,
+     "custom_11p0104_76p6499": null,
+     "custom_11p0104_76p9499": null,
+     "custom_12p7400_77p8300": null,
+     "custom_18p6600_81p2000": 0.0,
+     "custom_25p1181_55p1333": -0.41683778234086244,
+     "custom_25p2900_55p3400": null,
+     "custom_25p3333_55p2681": 0.0,
+     "dubai_islands_v2": -0.4406160855577231,
+     "godavari_delta": -0.055495884664972406,
+     "guntur_city": 0.0,
+     "jaisalmer_desert_town": -0.7864136123180994,
+     "kolar_town": -0.46917374338879136,
+     "ludhiana_city": 0.0,
+     "madikeri_forest_town": null,
+     "mandya_city": 0.0,
+     "nagarhole_forest": null,
+     "nagarjuna_sagar": -0.11417657529312769,
+     "ooty_town": null,
+     "punjab_rural": -0.53125,
+     "sandur_mining": 0.003897294818890417,
+     "telangana_rural": -0.05009464433017258,
+     "thanjavur_city": 0.0,
+     "thar_dunes": -0.6951689900008099
+    },
+    "n_aois": 23,
+    "mean_aoi_diff": -0.15753218816563413,
+    "frac_aois_improved": 0.043478260869565216,
+    "d_z_aoi": -0.6190992629290649,
+    "aois_with_class": {
+     "Forest": 21,
+     "Agriculture": 20,
+     "Urban": 23,
+     "Bare Land": 7,
+     "Water": 16
+    }
+   },
+   "sign_flip": {
+    "p": 0.0018199818001819982,
+    "n_aois": 23,
+    "exact": false,
+    "min_attainable_p": 2.384185791015625e-07
+   },
+   "cluster": "aoi",
+   "p_aoi_adj": 0.0011998800119988001,
+   "p_adjust_method": "holm",
+   "family_size": 6,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0012",
+    "43% of AOIs share the sign",
+    "|diff|=0.5472 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "no_fill vs true_optical [IoU Water]",
+   "metric": "Water",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.5746023153424002,
+   "b": 0.9363858300436319,
+   "mean_diff": -0.3617835147012316,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.5167792880722915,
+     -0.23081002285306973
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.654185560643963,
+     -0.12973632530207635
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000,
+    "n_aois": 31
+   },
+   "effect": {
+    "aoi_diff": {
+     "anantapur_city": -0.21448340729631998,
+     "bandipur_dry_forest": null,
+     "bengaluru_sarjapur": -0.5271210013908206,
+     "cauvery_rural": -0.6934023285899095,
+     "chennai_oragadam": -0.09883814761838461,
+     "chilika_lagoon": -0.034395200154873184,
+     "chimakurthy_quarry": -0.4996972941285787,
+     "custom_11p0100_76p9505": -0.39481910799544373,
+     "custom_11p0104_76p6499": null,
+     "custom_11p0104_76p9499": null,
+     "custom_12p7400_77p8300": null,
+     "custom_18p6600_81p2000": null,
+     "custom_25p1181_55p1333": -0.5537950807303456,
+     "custom_25p2900_55p3400": null,
+     "custom_25p3333_55p2681": -0.012987012987012991,
+     "dubai_islands_v2": -0.31338355917120353,
+     "godavari_delta": -0.4724416188834079,
+     "guntur_city": -0.7714285714285715,
+     "jaisalmer_desert_town": null,
+     "kolar_town": -0.4222084475183783,
+     "ludhiana_city": -0.8421052631578947,
+     "madikeri_forest_town": null,
+     "mandya_city": -0.17174258375356855,
+     "nagarhole_forest": null,
+     "nagarjuna_sagar": -0.110667994835285,
+     "ooty_town": -0.8259187620889747,
+     "punjab_rural": -0.4,
+     "sandur_mining": 0.0,
+     "telangana_rural": -0.5695890313199704,
+     "thanjavur_city": -0.7591810754100566,
+     "thar_dunes": 0.0
+    },
+    "n_aois": 22,
+    "mean_aoi_diff": -0.3949184312935909,
+    "frac_aois_improved": 0.0,
+    "d_z_aoi": -1.3939638197296949,
+    "aois_with_class": {
+     "Forest": 21,
+     "Agriculture": 20,
+     "Urban": 23,
+     "Bare Land": 7,
+     "Water": 16
+    }
+   },
+   "sign_flip": {
+    "p": 9.99990000099999e-06,
+    "n_aois": 22,
+    "exact": false,
+    "min_attainable_p": 4.76837158203125e-07
+   },
+   "cluster": "aoi",
+   "p_aoi_adj": 0.0011998800119988001,
+   "p_adjust_method": "holm",
+   "family_size": 6,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0012",
+    "91% of AOIs share the sign",
+    "|diff|=0.3618 vs MID 0.01",
+    "B better"
+   ]
+  }
+ ]
+}

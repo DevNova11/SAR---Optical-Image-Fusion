@@ -1,0 +1,18 @@
+{
+ "name": "p2_crcdnet_s0",
+ "config": {
+  "feature_dim": 64,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "patch": 96,
+  "context_prior": true,
+  "arch": "crcdnet",
+  "protocol": "P2",
+  "split": "v2",
+  "seed": 0,
+  "iters": 2000,
+  "lr": 0.001
+ },
+ "best_select_psnr": 20.73412334133318,
+ "seconds": 55535
+}

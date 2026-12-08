@@ -30,7 +30,12 @@ class TrainedLandCoverClassifier:
 
         ck = torch.load(path, map_location=device)
         self.norm, self.meta, self.device = ck["norm"], ck.get("meta", {}), device
-        self.model = build_model(ck["config"]["base"]).to(device)
+        cfg = ck["config"]
+        if cfg.get("temporal") or cfg.get("stack_dates") or cfg.get("in_ch", 7) != 7:
+            raise ValueError(f"{path} is a multi-date model (temporal features or stacked dates); it needs the AOI's "
+                             "other dates, so it cannot be used through the single-scene predict() interface")
+        self.use_sar = cfg.get("use_sar", True)
+        self.model = build_model(cfg["base"], cfg.get("in_ch", 7)).to(device)
         self.model.load_state_dict(ck["state_dict"])
         self.model.eval()
         self.num_classes = len(CLASS_NAMES)
@@ -43,7 +48,8 @@ class TrainedLandCoverClassifier:
             (s1_image != NODATA).all(-1) & (s2_image != NODATA).all(-1)
             & np.isfinite(s1_image).all(-1) & np.isfinite(s2_image).all(-1)
         )
-        probs = predict_probs(self.model, self.norm, s1_image, s2_image, valid, device=self.device).astype(np.float32)
+        probs = predict_probs(self.model, self.norm, s1_image, s2_image, valid, zero_sar=not self.use_sar,
+                              device=self.device).astype(np.float32)
         class_map = probs.argmax(-1).astype(np.int32)
         top2 = np.sort(probs, axis=-1)
         margin = (top2[..., -1] - top2[..., -2]).astype(np.float32)

@@ -1,0 +1,53 @@
+{
+ "name": "r0_d5_w64_xattn_shared",
+ "config": {
+  "arch": "flex",
+  "depth": 5,
+  "base": 64,
+  "fusion": "xattn",
+  "sar_branch": "shared",
+  "head": "plain",
+  "loss": "l1_ssim",
+  "use_sar": true,
+  "use_optical": true,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "iters": 150,
+  "batch": 8,
+  "patch": 96,
+  "lr": 0.002,
+  "seed": 0,
+  "split": "v2",
+  "protocol": "P2",
+  "select_aois": [
+   "godavari_delta",
+   "kolar_town",
+   "jaisalmer_desert_town",
+   "custom_25p1181_55p1333"
+  ]
+ },
+ "params": 77952964,
+ "sec_per_it": 2.0902976989746094,
+ "sec_per_it_mean": 2.098180988629659,
+ "eval_sec": 22.170217037200928,
+ "iters_done": 150,
+ "seconds": 337,
+ "select": {
+  "iter": 150,
+  "psnr": 20.520683973114696,
+  "ssim": 0.409792442448408,
+  "rmse": 0.05037392806719333,
+  "sam_deg": 7.1455924250292435
+ },
+ "history": [
+  {
+   "iter": 150,
+   "psnr": 20.520683973114696,
+   "ssim": 0.409792442448408,
+   "rmse": 0.05037392806719333,
+   "sam_deg": 7.1455924250292435
+  }
+ ],
+ "final": true,
+ "weights": null
+}

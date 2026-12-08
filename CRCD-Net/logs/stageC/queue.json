@@ -1,0 +1,90 @@
+{
+ "groups": {
+  "c01_p2_saropt": [
+   "semantics/weights/exp/c01_p2_saropt_s0.pt",
+   "semantics/weights/exp/c01_p2_saropt_s1.pt",
+   "semantics/weights/exp/c01_p2_saropt_s2.pt"
+  ],
+  "c04_p2_temporal": [
+   "semantics/weights/exp/c04_p2_temporal_s0.pt",
+   "semantics/weights/exp/c04_p2_temporal_s1.pt",
+   "semantics/weights/exp/c04_p2_temporal_s2.pt"
+  ],
+  "c05_p2_storyholdout": [
+   "semantics/weights/exp/c05_p2_storyholdout_s0.pt",
+   "semantics/weights/exp/c05_p2_storyholdout_s1.pt",
+   "semantics/weights/exp/c05_p2_storyholdout_s2.pt"
+  ],
+  "c07_p2_stack2": [
+   "semantics/weights/exp/c07_p2_stack2_s0.pt",
+   "semantics/weights/exp/c07_p2_stack2_s1.pt",
+   "semantics/weights/exp/c07_p2_stack2_s2.pt"
+  ],
+  "c08_p2_ftgauss": [
+   "semantics/weights/exp/c08_p2_ftgauss_s0.pt",
+   "semantics/weights/exp/c08_p2_ftgauss_s1.pt",
+   "semantics/weights/exp/c08_p2_ftgauss_s2.pt"
+  ],
+  "c09_p2_ftfusion": [
+   "semantics/weights/exp/c09_p2_ftfusion_s0.pt",
+   "semantics/weights/exp/c09_p2_ftfusion_s1.pt",
+   "semantics/weights/exp/c09_p2_ftfusion_s2.pt"
+  ],
+  "shipped": [
+   "semantics/weights/classifier_dw.pt"
+  ]
+ },
+ "fusion": [
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt",
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s1.pt",
+  "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s2.pt"
+ ],
+ "heads": {
+  "cc01_p2_saropt": [
+   "semantics/weights/exp/cc01_p2_saropt_s0.pt",
+   "semantics/weights/exp/cc01_p2_saropt_s1.pt",
+   "semantics/weights/exp/cc01_p2_saropt_s2.pt"
+  ],
+  "cc05_p2_storyholdout": [
+   "semantics/weights/exp/cc05_p2_storyholdout_s0.pt",
+   "semantics/weights/exp/cc05_p2_storyholdout_s1.pt",
+   "semantics/weights/exp/cc05_p2_storyholdout_s2.pt"
+  ]
+ },
+ "jobs": [
+  "C_train_cc01_p2_saropt_s0",
+  "C_train_cc01_p2_saropt_s1",
+  "C_train_cc01_p2_saropt_s2",
+  "C_train_cc05_p2_storyholdout_s0",
+  "C_train_cc05_p2_storyholdout_s1",
+  "C_train_cc05_p2_storyholdout_s2",
+  "C_sel_c01_p2_saropt",
+  "C_val_c01_p2_saropt",
+  "C_story_c01_p2_saropt",
+  "C_sel_c04_p2_temporal",
+  "C_val_c04_p2_temporal",
+  "C_story_c04_p2_temporal",
+  "C_sel_c05_p2_storyholdout",
+  "C_val_c05_p2_storyholdout",
+  "C_story_c05_p2_storyholdout",
+  "C_sel_c07_p2_stack2",
+  "C_val_c07_p2_stack2",
+  "C_story_c07_p2_stack2",
+  "C_sel_c08_p2_ftgauss",
+  "C_val_c08_p2_ftgauss",
+  "C_story_c08_p2_ftgauss",
+  "C_sel_c09_p2_ftfusion",
+  "C_val_c09_p2_ftfusion",
+  "C_story_c09_p2_ftfusion",
+  "C_sel_shipped",
+  "C_val_shipped",
+  "C_story_shipped",
+  "C_sel_cc01_p2_saropt",
+  "C_val_cc01_p2_saropt",
+  "C_story_cc01_p2_saropt",
+  "C_sel_cc05_p2_storyholdout",
+  "C_val_cc05_p2_storyholdout",
+  "C_story_cc05_p2_storyholdout"
+ ],
+ "projected_hours": 38.2
+}

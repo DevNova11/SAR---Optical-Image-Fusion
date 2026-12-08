@@ -1,0 +1,33 @@
+{
+ "top3": [
+  [
+   "d5_w64_early",
+   "l1_ssim",
+   20.91436116827134
+  ],
+  [
+   "d5_w64_early",
+   "l1_ssim_sam",
+   20.914113318258764
+  ],
+  [
+   "d3_w48_early",
+   "l1_ssim_sam",
+   20.908009790772123
+  ]
+ ],
+ "runs": [
+  "r2_d5_w64_early__l1_ssim_s0",
+  "r2_d5_w64_early__l1_ssim_s1",
+  "r2_d5_w64_early__l1_ssim_s2",
+  "r2_d5_w64_early__l1_ssim__refine_s0",
+  "r2_d5_w64_early__l1_ssim__refine_s1",
+  "r2_d5_w64_early__l1_ssim__refine_s2",
+  "r2_d5_w64_early__l1_ssim_sam_s0",
+  "r2_d5_w64_early__l1_ssim_sam_s1",
+  "r2_d5_w64_early__l1_ssim_sam_s2",
+  "r2_d3_w48_early__l1_ssim_sam_s0",
+  "r2_d3_w48_early__l1_ssim_sam_s1",
+  "r2_d3_w48_early__l1_ssim_sam_s2"
+ ]
+}

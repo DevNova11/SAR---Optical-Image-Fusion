@@ -1,0 +1,88 @@
+{
+ "name": "r2_d5_w64_early__l1_ssim_s2",
+ "config": {
+  "arch": "flex",
+  "depth": 5,
+  "base": 64,
+  "fusion": "early",
+  "sar_branch": "separate",
+  "head": "plain",
+  "loss": "l1_ssim",
+  "use_sar": true,
+  "use_optical": true,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "iters": 1500,
+  "batch": 8,
+  "patch": 128,
+  "lr": 0.002,
+  "seed": 2,
+  "split": "v2",
+  "protocol": "P2",
+  "select_aois": [
+   "godavari_delta",
+   "kolar_town",
+   "jaisalmer_desert_town",
+   "custom_25p1181_55p1333"
+  ]
+ },
+ "params": 66720388,
+ "sec_per_it": 2.515250325202942,
+ "sec_per_it_mean": 2.4971378293037416,
+ "eval_sec": 16.060561299324036,
+ "iters_done": 1500,
+ "seconds": 3844,
+ "select": {
+  "iter": 1500,
+  "psnr": 20.961978910777166,
+  "ssim": 0.4314597657666663,
+  "rmse": 0.04765068333446881,
+  "sam_deg": 7.216712558746663
+ },
+ "history": [
+  {
+   "iter": 250,
+   "psnr": 20.522379886270535,
+   "ssim": 0.41291186997321383,
+   "rmse": 0.05029294041834863,
+   "sam_deg": 7.269598579774746
+  },
+  {
+   "iter": 500,
+   "psnr": 20.857569142466456,
+   "ssim": 0.41987392819518893,
+   "rmse": 0.048380045586886404,
+   "sam_deg": 7.201517573894355
+  },
+  {
+   "iter": 750,
+   "psnr": 20.724514439101434,
+   "ssim": 0.4238312400092587,
+   "rmse": 0.04912039323791169,
+   "sam_deg": 7.354355761346578
+  },
+  {
+   "iter": 1000,
+   "psnr": 20.940530992916003,
+   "ssim": 0.4281063973436735,
+   "rmse": 0.047765369693139596,
+   "sam_deg": 7.152503131035971
+  },
+  {
+   "iter": 1250,
+   "psnr": 20.957089259958686,
+   "ssim": 0.43000431083412144,
+   "rmse": 0.04771511278469559,
+   "sam_deg": 7.214583063197483
+  },
+  {
+   "iter": 1500,
+   "psnr": 20.961978910777166,
+   "ssim": 0.4314597657666663,
+   "rmse": 0.04765068333446881,
+   "sam_deg": 7.216712558746663
+  }
+ ],
+ "final": true,
+ "weights": "fusion\\weights\\stageA\\r2_d5_w64_early__l1_ssim_s2.pt"
+}

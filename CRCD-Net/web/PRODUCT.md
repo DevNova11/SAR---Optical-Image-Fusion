@@ -1,0 +1,59 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Primary: examiners and reviewers watching a live walkthrough of the CRCD-Net research project (a project review or viva). The student presenter drives the app and narrates. The examiners need to grasp, in minutes, what the system does and whether the evidence supports its claims.
+
+## Product Purpose
+
+CRCD-Net fills cloud gaps in Sentinel-2 optical imagery using Sentinel-1 SAR radar. It then maps five land-cover classes (Forest, Agriculture, Urban, Bare Land, Water) and how they change between dates, across 31 train/validation sites in India and the Gulf.
+
+The web app lets the presenter:
+- put a site on a map and show its imagery layers;
+- compare three ways of handling cloud, side by side, on one scene with a synthetic cloud: Gaussian fill, trained SAR-optical fusion fill, and the cloud-aware classifier with no fill;
+- show two-date land-cover change;
+- show the evaluated validation results.
+
+Success: an examiner leaves understanding the mechanism and what the evidence does and does not show.
+
+## Positioning
+
+An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware baseline. The test split is frozen, the statistics are per site, and every result is reported, including the negative ones (for example, filled images do not beat the no-fill classifier on land cover).
+
+## Operating Context
+
+- Shown live, on a laptop screen and on a projector: washed out, viewed from across a room, narrated by the presenter.
+- Data comes from a local Flask API that reads `logs/` and cached GeoTIFFs.
+- Method comparisons run on a CPU and can take several seconds.
+
+## Capabilities and Constraints
+
+- **Views:** Overview, Explorer (map, imagery layers, method comparison), Change (two dates), Results (validation split, per cloud level, both PSNR and SSIM).
+- **Clouds are synthetic.** Land-cover scores are agreement with Dynamic World weak labels from a pretrained model, not ground truth.
+- **The 7 test-split sites are withheld** until the Phase 5 sign-off and must never appear.
+- **This redesign is front-end only:** `web/` (Vite, React 19, TypeScript, MapLibre, framer-motion). The Flask API (`backend/`), the Streamlit dashboard (`dashboard/`), and all model, training, evaluation and data code are out of scope.
+- **Terminology:** Gaussian fill, fusion fill, no fill (cloud-aware classifier), Dynamic World (DW), hidden pixels, validation and training split, cloud level (10/25/30/60 %).
+
+## Evidence on Hand
+
+- **Real:** evaluation results in `logs/`, served by the API; Sentinel-1/2 scenes and Dynamic World labels for 31 sites; basemaps from Esri World Imagery and NASA GIBS.
+- **Absent:** no testimonials, users or deployment claims exist, and none may be invented. Every number shown comes from the API.
+
+## Product Principles
+
+1. **Honesty is visible.** "Agreement with Dynamic World, not ground truth" sits wherever a land-cover score appears. Negative and null results are shown as plainly as positive ones.
+2. **The imagery is the evidence.** The scene and the map carry the argument; charts and tables support it.
+3. **Legible from across the room.** A demo is narrated to a room, often on a projector.
+4. **Never expose the test split.**
+
+## Accessibility & Inclusion
+
+- **Projector use:** high contrast and large text.
+- **Colour is never the only carrier:** colour-blind-safe series colours with text labels.
+- **Keep what already exists:** keyboard focus styles and reduced-motion support.

@@ -1,0 +1,32 @@
+{
+ "_note": "P2 checkpoint-selection slice for fold loro_gulf, carved out of that fold's train. fusion_selection.json's 4 AOIs where possible; any inside the held-out region is replaced by the fold-train AOI with the closest Dynamic World class mix (L1), never thar_dunes, chilika_lagoon or a demo/known-story AOI.",
+ "base_split": "v2",
+ "fold": "loro_gulf",
+ "selection": [
+  "godavari_delta",
+  "kolar_town",
+  "jaisalmer_desert_town",
+  "nagarjuna_sagar"
+ ],
+ "substituted": {
+  "custom_25p1181_55p1333": {
+   "by": "nagarjuna_sagar",
+   "l1_class_mix": 0.6203,
+   "reason": "custom_25p1181_55p1333 is in the held-out region gulf"
+  }
+ },
+ "slice_class_mix": [
+  0.2901,
+  0.1049,
+  0.3234,
+  0.0681,
+  0.2135
+ ],
+ "class_names": [
+  "Forest",
+  "Agriculture",
+  "Urban",
+  "Bare Land",
+  "Water"
+ ]
+}
