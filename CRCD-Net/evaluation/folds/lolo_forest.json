@@ -1,0 +1,40 @@
+{
+ "_note": "Post hoc LOLO fold: hold out landscape type 'forest' (dominant Dynamic World class in aoi_meta.json). Train = the other train+val AOIs of splits.json v2; the 7 test AOIs are never included. The trainers carve the P2 selection slice (lolo_forest_select.json) out of this train list.",
+ "landscape_type": "forest",
+ "base_split": "v2",
+ "train": [
+  "anantapur_city",
+  "bengaluru_sarjapur",
+  "cauvery_rural",
+  "chennai_oragadam",
+  "chilika_lagoon",
+  "chimakurthy_quarry",
+  "custom_11p0100_76p9505",
+  "custom_11p0104_76p9499",
+  "custom_12p7400_77p8300",
+  "custom_25p1181_55p1333",
+  "custom_25p2900_55p3400",
+  "custom_25p3333_55p2681",
+  "dubai_islands_v2",
+  "guntur_city",
+  "jaisalmer_desert_town",
+  "kolar_town",
+  "ludhiana_city",
+  "mandya_city",
+  "nagarjuna_sagar",
+  "ooty_town",
+  "punjab_rural",
+  "telangana_rural",
+  "thanjavur_city",
+  "thar_dunes"
+ ],
+ "val": [
+  "bandipur_dry_forest",
+  "custom_11p0104_76p6499",
+  "custom_18p6600_81p2000",
+  "godavari_delta",
+  "madikeri_forest_town",
+  "nagarhole_forest",
+  "sandur_mining"
+ ]
+}

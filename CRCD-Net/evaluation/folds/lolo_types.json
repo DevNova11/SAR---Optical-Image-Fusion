@@ -1,0 +1,157 @@
+{
+ "_note": "Post hoc LOLO landscape types over the 31 train+val AOIs (rule: dominant Dynamic World class in aoi_meta.json; see evaluation/lolo.py).",
+ "types": {
+  "anantapur_city": "urban",
+  "bandipur_dry_forest": "forest",
+  "bengaluru_sarjapur": "urban",
+  "cauvery_rural": "agriculture",
+  "chennai_oragadam": "urban",
+  "chilika_lagoon": "water",
+  "chimakurthy_quarry": "agriculture",
+  "custom_11p0100_76p9505": "urban",
+  "custom_11p0104_76p6499": "forest",
+  "custom_11p0104_76p9499": "urban",
+  "custom_12p7400_77p8300": "urban",
+  "custom_18p6600_81p2000": "forest",
+  "custom_25p1181_55p1333": "water",
+  "custom_25p2900_55p3400": "urban",
+  "custom_25p3333_55p2681": "water",
+  "dubai_islands_v2": "water",
+  "godavari_delta": "forest",
+  "guntur_city": "urban",
+  "jaisalmer_desert_town": "urban",
+  "kolar_town": "urban",
+  "ludhiana_city": "urban",
+  "madikeri_forest_town": "forest",
+  "mandya_city": "urban",
+  "nagarhole_forest": "forest",
+  "nagarjuna_sagar": "water",
+  "ooty_town": "urban",
+  "punjab_rural": "agriculture",
+  "sandur_mining": "forest",
+  "telangana_rural": "agriculture",
+  "thanjavur_city": "urban",
+  "thar_dunes": "bare"
+ },
+ "counts": {
+  "forest": 7,
+  "agriculture": 4,
+  "urban": 14,
+  "bare": 1,
+  "water": 5
+ },
+ "folds": {
+  "forest": {
+   "targets": [
+    "custom_18p6600_81p2000",
+    "godavari_delta",
+    "madikeri_forest_town"
+   ],
+   "eval_regions": [
+    "east_coast",
+    "western_ghats"
+   ],
+   "n_train": 20,
+   "held_out": [
+    "bandipur_dry_forest",
+    "custom_11p0104_76p6499",
+    "custom_18p6600_81p2000",
+    "godavari_delta",
+    "madikeri_forest_town",
+    "nagarhole_forest",
+    "sandur_mining"
+   ],
+   "selection": [
+    "telangana_rural",
+    "kolar_town",
+    "jaisalmer_desert_town",
+    "custom_25p1181_55p1333"
+   ]
+  },
+  "water": {
+   "targets": [
+    "custom_25p1181_55p1333",
+    "dubai_islands_v2",
+    "nagarjuna_sagar"
+   ],
+   "eval_regions": [
+    "east_coast",
+    "gulf"
+   ],
+   "n_train": 22,
+   "held_out": [
+    "chilika_lagoon",
+    "custom_25p1181_55p1333",
+    "custom_25p3333_55p2681",
+    "dubai_islands_v2",
+    "nagarjuna_sagar"
+   ],
+   "selection": [
+    "godavari_delta",
+    "kolar_town",
+    "jaisalmer_desert_town",
+    "anantapur_city"
+   ]
+  },
+  "agriculture": {
+   "targets": [
+    "telangana_rural"
+   ],
+   "eval_regions": [
+    "east_coast"
+   ],
+   "n_train": 23,
+   "held_out": [
+    "cauvery_rural",
+    "chimakurthy_quarry",
+    "punjab_rural",
+    "telangana_rural"
+   ],
+   "selection": [
+    "godavari_delta",
+    "kolar_town",
+    "jaisalmer_desert_town",
+    "custom_25p1181_55p1333"
+   ]
+  },
+  "urban": {
+   "targets": [
+    "jaisalmer_desert_town",
+    "kolar_town",
+    "mandya_city"
+   ],
+   "eval_regions": [
+    "deccan_south",
+    "northwest"
+   ],
+   "n_train": 13,
+   "held_out": [
+    "anantapur_city",
+    "bengaluru_sarjapur",
+    "chennai_oragadam",
+    "custom_11p0100_76p9505",
+    "custom_11p0104_76p9499",
+    "custom_12p7400_77p8300",
+    "custom_25p2900_55p3400",
+    "guntur_city",
+    "jaisalmer_desert_town",
+    "kolar_town",
+    "ludhiana_city",
+    "mandya_city",
+    "ooty_town",
+    "thanjavur_city"
+   ],
+   "selection": [
+    "godavari_delta",
+    "madikeri_forest_town",
+    "nagarjuna_sagar",
+    "custom_25p1181_55p1333"
+   ]
+  }
+ },
+ "size_matched": [
+  "forest",
+  "water",
+  "agriculture"
+ ]
+}

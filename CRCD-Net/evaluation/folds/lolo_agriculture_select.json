@@ -1,0 +1,26 @@
+{
+ "_note": "P2 checkpoint-selection slice for fold lolo_agriculture, carved out of that fold's train with the LORO rule: fusion_selection.json's 4 AOIs where possible; one of the held-out type is replaced by the fold-train AOI with the closest Dynamic World class mix (L1), never a protected AOI.",
+ "base_split": "v2",
+ "fold": "lolo_agriculture",
+ "selection": [
+  "godavari_delta",
+  "kolar_town",
+  "jaisalmer_desert_town",
+  "custom_25p1181_55p1333"
+ ],
+ "substituted": {},
+ "slice_class_mix": [
+  0.3056,
+  0.1417,
+  0.411,
+  0.0955,
+  0.0462
+ ],
+ "class_names": [
+  "Forest",
+  "Agriculture",
+  "Urban",
+  "Bare Land",
+  "Water"
+ ]
+}

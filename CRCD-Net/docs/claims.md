@@ -311,7 +311,7 @@ Land-cover scores are **agreement with Dynamic World, not ground truth**.
   - Both methods lose about 2.3 dB of absolute PSNR on real scenes: Stage A s0 19.31 dB against 21.62 synthetic. Part of that is the larger masks, which hide 28–52% of each scene against 25% synthetic.
 - **What I got wrong.** I expected the gain on real scenes to shrink to +0.0 to +0.5 dB, with at least one seed's CI including 0. It did not shrink.
 - **Land cover.** The advice not to fill before classifying holds in direction, and it may be larger under real mask shapes than on synthetic val (+0.020, noise). It is only suggestive, and the second mask draw shrinks it to noise. I expected ±0.05; two of six contrasts fall outside.
-- **Where it fails.** All four worst scenes are `dubai_islands_v2`: the 2 with under 35% cover and the 2 with a 10-day gap to the reference. They score 7–9 dB, and the model loses to the Gaussian fill there.
+- **Where it fails.** The four worst scenes are the four `dubai_islands_v2` pairs (6.5–11.5 dB). Averaged over seeds, the model loses to the Gaussian fill on three of them: the two with under 35% cover and the two with a 10-day gap, which share one scene. In transplant mode it also loses on three scenes, all Dubai. (Corrected 2026-12-08 17:11 from "the model loses on all four".)
 - **Not covered.**
   - Composite SSIM: `real_cloud_eval.py` does not compute it.
   - Train AOIs and the test split were not run.

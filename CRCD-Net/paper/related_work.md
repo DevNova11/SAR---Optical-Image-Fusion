@@ -43,8 +43,8 @@ intervals were reported. A classifier trained only on clear imagery is not a fai
 clouds degrade such classifiers in several distinct ways [Gawlikowski2022]. Our no-fill baseline is trained
 with clouds, like that of [Gu2022], but it also receives the cloud mask as an input, is scored per pixel on
 the hidden pixels only, and is compared with each fill on identical pixels with AOI-level confidence
-intervals. We found no study that makes exactly this comparison, but our search (2026-12-05) was not
-exhaustive, so we say "few" rather than "none".
+intervals. We found no study that makes exactly this comparison. Our search (2026-12-05) was not
+exhaustive, so we do not claim that none exists.
 
 ## 2. SAR–optical fusion for land cover
 

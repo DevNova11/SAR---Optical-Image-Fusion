@@ -44,11 +44,15 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
-- **8 Dec 16:30:** the 7 remaining LORO fusion seeds were restarted (post hoc, train + val only; user: "do all these"):
-  - seed 2 for the five folds that hold unseen AOIs, then seeds 1 and 2 for tn_coast;
-  - outputs go to `fusion/weights/postP5/` and `logs/postP5/`; the log is `logs/postP5/loro_more_runs.log`;
-  - each training takes about 2.3 h (slower than the earlier 70 min because the CPU is shared).
-  - The first run, `loro_fus_s2_east_coast`, finished training on 8 Dec at 00:04 (exit 0). Its evaluation was then cut off with no output: the shell was gone and so was every Python process, though the machine had not rebooted. The script skips finished work, so the restart begins with that evaluation.
+- **8 Dec 17:10:** 3 parallel workers with 6 threads each (user: "do multiple process at the same time"). All post hoc, train + val only.
+  - **First, the remaining LORO fusion seeds** (5 left): seed 2 for deccan_south, gulf, northwest and western_ghats, then seeds 1 and 2 for tn_coast. The east_coast seed-2 run is done.
+    - Speed is about 8–11.5 s/it per job with 3 running (5.2 s/it for one job alone), so roughly 4–5 h per run but 3 at a time.
+    - Log: `logs/postP5/loro_more_runs.log`.
+  - **Then, automatically, the leave-one-landscape-out (LOLO) models:** 4 folds (water, forest, agriculture, urban) × seeds 0 and 1, 8 runs.
+    - Each model is scored on the region folds that hold its targets.
+    - Expectations were written before the runs (experiments.md, "leave-one-landscape-out").
+    - Log: `logs/postP5/lolo_runs.log`. Analysis afterwards: `python -I evaluation/lolo.py gap`.
+  - Everything should finish in roughly 15–20 h. The laptop must stay on and awake with the app open; a closed app stops the workers. The scripts skip finished work, so restarting resumes.
 - **8 Dec 16:35:** post hoc, val only: **real clouds, rc1** (claims R; stage summary below).
 - **5 Dec 23:19:** post hoc, train + val only: **the LORO seed check on all 10 unseen AOIs** (claims Q.2).
   - Seed-1 LORO fusion models for northwest and western_ghats (20:51–23:12, both exit 0), decided after seeing the 8-AOI result. `evaluation/loro_seed_check.py` gained `--regions`/`--out-stem` (5 tests); the 8-AOI files are kept and reproduce byte for byte.
@@ -132,7 +136,7 @@ python -I -u program/run_jobs.py
 3. Run: `evaluation/real_cloud_eval.py --mode both --name rc1`, with Stage A s0–s2, P2 CRCDNet s0 and c01 s0–s2. 22:09–23:10, exit 0. Expectations were written before the run.
 4. Real cloudy scene against the nearest clear date: Stage A vs the Gaussian fill +0.71 / +0.66 / +0.72 dB, real ×3. Synthetic val gave +0.67 / +0.72 / +0.68.
 5. Real mask shapes on clear scenes: +0.76 / +0.74 / +0.71 dB (draw 2: +0.81 / +0.79 / +0.79), real ×3. Stage A beats P2 CRCDNet by +0.72 dB, real.
-6. Absolute PSNR is about 2.3 dB lower than on synthetic val, partly because the real masks are larger (28–52% hidden vs 25%). All four worst scenes are Dubai.
+6. Absolute PSNR is about 2.3 dB lower than on synthetic val, partly because the real masks are larger (28–52% hidden vs 25%). The four worst scenes are Dubai's, and the model loses to the Gaussian fill on three of them.
 7. Land cover, which is agreement with Dynamic World: no fill beats the Stage A fill by +0.057 (real scene) and +0.049 / +0.002 (mask draws), suggestive at best.
 8. Expectations: 1, 3 and 5 hold. 2 is split: the gain did not shrink as predicted. 4 is refuted in part (two of six contrasts fall outside ±0.05).
 9. Reading: the main fill result transfers to real clouds on val. The land-cover advice holds in direction, with uncertain size. 6 AOIs that were also used for selection, so not unbiased.

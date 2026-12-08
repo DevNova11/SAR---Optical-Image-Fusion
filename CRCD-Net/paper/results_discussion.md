@@ -9,11 +9,12 @@
 We study whether SAR–optical fusion can fill cloud gaps in Sentinel-2 well enough to help land-cover mapping and
 change detection, using 38 AOIs in India and the UAE and CPU-sized models. A fusion network chosen by a
 63-architecture search on training AOIs beats a Gaussian gap fill by +0.67 to +0.72 dB PSNR on validation and, in a
-single pre-registered test run, by +0.68 to +0.78 dB, real for all three seeds. Out of region (leave-one-region-out)
+single pre-registered test run, by +0.68 to +0.78 dB, real for all three seeds. A post-hoc check with real clouds on
+the validation AOIs keeps the gain (+0.66 to +0.72 dB). Out of region (leave-one-region-out)
 the gain shrinks to +0.19 dB and is only suggestive. A post-hoc check on identical pixels traces this to training
 coverage: a model trained without the AOI's region gains about 0.3 dB less, while the evaluation masks make no
 difference. A better fill transfers only partly to land cover: about +0.05 mIoU on validation and test, but noise out
-of region. Change-detection F1 rises by 0.01 to 0.03, not significantly on all AOIs of either split. SAR is what keeps
+of region. Change-detection F1 rises by 0.01 to 0.03, but no change claim is real over all AOIs of either split. SAR is what keeps
 cloudy land cover usable (removing it costs a classifier 0.25 to 0.28 mIoU), and losing the current SAR image is the
 worst failure we found. Nine of eleven pre-registered predictions held on test. The two that failed predicted that the
 fill gain would vanish without SAR and that the land-cover gain would be real for at most one seed.
@@ -39,6 +40,13 @@ fill gain would vanish without SAR and that the land-cover gain would be real fo
   +0.022, real ×3; +0.38 dB over P2 CRCDNet, real (T1–T3). The gain is val-sized, not LORO-sized. Per AOI the median
   gain is about +0.55 dB; KRS reservoir gains +1.9 to +2.4 dB, as the reservoir Nagarjuna Sagar does on val (+1.86).
   Figure: `figures/test/fusion_gain_psnr.png`.
+- **Real clouds (post hoc, val only; `docs/claims.md` section R).** On real cloudy scenes with their own cloud and shadow
+  mask, scored against the nearest clear acquisition 2–10 days away, the gain is +0.71 / +0.66 / +0.72 dB, real ×3.
+  With real mask shapes cut into clear val scenes it is +0.71 to +0.81 dB.
+  - Absolute PSNR is about 2.3 dB lower than on synthetic masks, partly because real masks hide 28–52 % of a scene.
+  - The model loses to the Gaussian fill on three scenes, all in Dubai.
+  - These are the 6 val AOIs that were also used for model selection, so this shows that the gain survives real
+    clouds, not an unbiased size.
 - **Search findings (train selection slice).** Early fusion led at every rung. The mask-aware loss was the one loss
   factor that mattered (−0.3 dB without it, 9 of 9 pairs). The four finalists tied within the 0.10 dB MID, and the
   refinement head added nothing measurable.
@@ -158,14 +166,15 @@ classifier trained for it.
 **Threats to validity** are listed in the Limitations section:
 - weak DW labels (especially bare vs built in desert cities, and `kutch_flats`, where 55 % of test pixels fall below DW's
   confidence threshold);
-- synthetic clouds;
+- synthetic clouds (a post-hoc check with real clouds on val keeps the fill gain; section R of `docs/claims.md`);
 - 6–7 AOIs per split, so AOI-level CIs are wide;
 - the split overlaps above;
 - CPU-sized models.
 
 ## 3. Conclusion
 On 38 AOIs, a CPU-sized SAR–optical fusion model fills cloud gaps measurably better than a Gaussian fill (+0.7 dB
-PSNR, confirmed on a pre-registered test split), but most of that gain does not reach land-cover maps or change
+PSNR, confirmed on a pre-registered test split and, post hoc, on real clouds over the validation AOIs), but most of
+that gain does not reach land-cover maps or change
 detection. SAR availability, not reconstruction quality, decides how usable cloudy scenes are. The out-of-region gap
 (+0.19 dB in LORO vs +0.7 dB on val and test) is a training-coverage effect: on identical pixels, a model that saw no
 AOI from the target region gains about 0.3 dB less (post hoc; checked against two LORO seeds). Which regions or

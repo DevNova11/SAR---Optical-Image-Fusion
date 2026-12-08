@@ -49,6 +49,8 @@ On 38 AOIs in India and the UAE:
 - **The out-of-region gap is training coverage (post hoc).** On identical pixels of AOIs that neither model trained
   on, a model that saw no AOI from the target region gains about 0.3 dB less; the evaluation masks make no
   difference.
+- **It survives real clouds (post hoc, validation only).** On real cloudy scenes scored against the nearest clear
+  date, the gain over the Gaussian fill is +0.66 to +0.72 dB, real for all three seeds.
 - **Little of it reaches the map.** With an untuned classifier, the better fill buys about +0.05 mIoU on validation
   and test, and nothing measurable out of region. A cloud-aware classifier with no fill cannot be told apart from a
   fill on validation, and trails both fills on test (suggestive). Change-detection F1 rises by only 0.01 to 0.03.
@@ -59,7 +61,8 @@ On 38 AOIs in India and the UAE:
   seed.
 
 ## 4. What we do not claim
-The labels are a model's output, the clouds are synthetic, and each split has only 6–7 AOIs, so confidence
+The labels are a model's output, the clouds are synthetic (apart from one post-hoc real-cloud check on the 6
+validation AOIs), and each split has only 6–7 AOIs, so confidence
 intervals are wide. Two test AOIs overlap validation ground. These limits, and what we did about each, are set out
 in the Limitations section and are part of the result, not an appendix to it.
 

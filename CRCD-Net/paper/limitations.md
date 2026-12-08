@@ -49,7 +49,7 @@ clouds behave like opaque holes. A first post hoc check on real clouds, on val o
 - **Real cloudy scenes:** with the cloudy scene's own cloud and shadow mask, scored against the nearest clear acquisition 2–10 days away, the Stage A gain over the Gaussian fill is +0.66 to +0.72 dB (real for all 3 seeds).
 - **Real mask shapes:** cut into clear val scenes, the gain is +0.71 to +0.81 dB.
 
-It covers only 6 val AOIs that were also used for model selection. Absolute PSNR drops by about 2.3 dB, and all four failing scenes are in Dubai. The land-cover advice (do not fill before classifying) holds in direction but is only suggestive. A wider test on real clouds (for example the SEN12MS-CR family [Ebel2021, Ebel2022]) is future work.
+It covers only 6 val AOIs that were also used for model selection. Absolute PSNR drops by about 2.3 dB, and the model loses to the Gaussian fill on three scenes, all in Dubai. The land-cover advice (do not fill before classifying) holds in direction but is only suggestive. A wider test on real clouds (for example the SEN12MS-CR family [Ebel2021, Ebel2022]) is future work.
 
 ## 4. Six validation AOIs: wide confidence intervals
 Val has **6 AOIs** (24 scenes, final; test has 7 AOIs and 26 scenes). Scenes from one AOI are correlated, so the

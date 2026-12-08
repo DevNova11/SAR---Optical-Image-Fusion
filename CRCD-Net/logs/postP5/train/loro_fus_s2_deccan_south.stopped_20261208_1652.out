@@ -1,0 +1,5 @@
+SKIP custom_11p0104_76p6499 2021-08-20: 89.3% nodata exceeds the 60% threshold — cloud masking likely failed to reduce cloud cover
+[loro_fus_s2_deccan_south] params=66,752,680 train_scenes=79 select_scenes=14 cfg={'arch': 'flex', 'depth': 5, 'base': 64, 'fusion': 'early', 'sar_branch': 'separate', 'head': 'refine', 'loss': 'l1_ssim', 'use_sar': True, 'use_optical': True, 'opt_in_ch': 9, 's2_scale': 0.5, 'iters': 1500, 'batch': 8, 'patch': 128, 'lr': 0.002, 'seed': 2, 'split': 'v2', 'protocol': 'P2', 'select_aois': ['godavari_delta', 'ooty_town', 'jaisalmer_desert_town', 'custom_25p1181_55p1333']}
+it    50 loss=0.2124 hidden_l1=0.0606 (5.02s/it)
+it   100 loss=0.1428 hidden_l1=0.0380 (5.38s/it)
+it   150 loss=0.1394 hidden_l1=0.0328 (5.03s/it)

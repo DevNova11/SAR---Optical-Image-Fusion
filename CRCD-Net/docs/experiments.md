@@ -1143,6 +1143,14 @@ Found by re-checking the 27 Nov write-up. These replace the matching statements 
   2. averaged over three LORO seeds, the margin stays about 0.3 dB (between 0.2 and 0.4);
   3. LORO s2 − s0 and LORO s2 − s1 on the 10 unseen AOIs are noise;
   4. at several AOIs (`thar_dunes`, Nagarjuna Sagar, `jaisalmer_desert_town`) the LORO gain spreads more across 3 seeds than the full model's does.
+- **Run log (2026-12-08):**
+  - `loro_fus_s2_east_coast`: trained 21:42–00:04 (exit 0). Its evaluation was cut off at 00:04 with no output, apparently when the app closed (no reboot). It was rerun 16:30–16:39 (exit 0).
+  - 16:52 (user: "do multiple process at the same time"): the one-at-a-time script was stopped about 150 iterations into `loro_fus_s2_deccan_south`.
+    - The partial log was kept as `logs/postP5/train/loro_fus_s2_deccan_south.stopped_20261208_1652.out`.
+    - The dying loop had started `loro_fus_s2_gulf`, which was stopped seconds later (`…gulf.stopped_20261208_1657.out`). Its "exit 0" log lines are from killed processes. Nothing else was written: no `.done`, no weights, no eval file.
+  - From 16:56, 3 parallel workers with 6 threads each (`OMP_NUM_THREADS` / `MKL_NUM_THREADS`) claim jobs through lock folders. Before that, each run used the default thread count (all cores).
+    - The thread count can change floating-point rounding, so these runs are not bit-for-bit comparable with a one-thread-pool rerun. The recipe and seeds are unchanged.
+    - Speed: about 7.8 s/it per job with 3 jobs running, against about 5.2 s/it for a single job, so roughly twice the throughput.
 - **Results:** to follow when the runs finish.
 
 ## Post-Phase 5: real clouds on val, rc1 (expectations written 2026-12-07 22:09, before any result; post hoc, val only; user: "do all these")
@@ -1200,9 +1208,14 @@ It runs alongside the 7 LORO trainings (CPU shared; both only get slower).
   - pairs: +0.38 dB, **suggestive** (AOI CI [−0.03, +0.86]).
   - SSIM is real in both modes.
 - The worst scenes are all `dubai_islands_v2`:
-  - the 2 scenes under 35% cover score 6.7 / 7.5 dB (model / Gaussian);
+  - the 2 scenes under 35% cover score 6.7 / 7.5 dB (model / Gaussian, stratum means for s0);
   - the 2 scenes with a 10-day gap score 8.0 / 8.7 dB;
-  - the model loses to the Gaussian fill on both sets. Dubai was already the outlier AOI on synthetic val.
+  - the model loses to the Gaussian fill in both strata. Dubai was already the outlier AOI on synthetic val.
+  - *Correction (2026-12-08 17:11, found while proof-reading):* the two strata share one scene (2021-04-18), so they hold 3 scenes, not 4.
+    - In pairs mode, the 4 lowest-PSNR scenes are the 4 Dubai pairs (6.5–11.5 dB, s0).
+    - Averaged over seeds, the model loses to the Gaussian fill on 3 of them: 2021-04-18, 2021-03-29 and 2024-03-28. It gains slightly on 2019-04-14.
+    - In transplant mode it also loses on 3 scenes, all Dubai (2018-06-02, 2016-02-01, 2023-02-01).
+    - claims R, program_status, MODEL_CARD and the paper limitations said "four failing scenes"; they now say three.
 
 *Land cover.* Classifier c01 with 3 seeds, scored on hidden pixels as mIoU. **Agreement with Dynamic World, not ground truth.** Values are the difference, the AOI 95% CI and the verdict.
 
@@ -1240,3 +1253,32 @@ Absolute mIoU on pairs:
 - Every mask comes from the same AOI as the scene it is cut into.
 - The test split was not touched.
 - Post hoc (user: "do all these").
+
+## Post-Phase 5: leave-one-landscape-out (LOLO) folds (expectations written 2026-12-08 17:08, before any LOLO run; post hoc, train + val only; user: "do all these")
+
+**Question.** Claims Q / Q.2: on AOIs that no model in the comparison trained on, the full Stage A model beats each leave-one-region-out model by about 0.3 dB on the same pixels. Q.1 (exploratory) leaned towards landscape similarity, not distance, and asked for folds held out by landscape type. Does removing a landscape type hurt more than removing a region?
+
+**Design** (`evaluation/lolo.py`, 9 tests in `tests/test_lolo.py`; fold files `evaluation/folds/lolo_<type>{,_select}.json` and `lolo_types.json`):
+- **Type rule:** each AOI's dominant Dynamic World class in `aoi_meta.json`. Over the 31 train + val AOIs: urban 14, forest 7, water 5, agriculture 4, bare 1. There is no bare fold (1 AOI, no unseen AOI).
+- **Folds:** for type t, train = the 31 AOIs minus all of type t. The selection slice is carved out with the LORO rule: `fusion_selection.json`'s 4 AOIs, with any of type t replaced by the closest class mix.
+- **Training-set size:** forest 20, water 22, agriculture 23 (inside LORO's 20–24). Urban trains on 13, so it is not size-matched and is reported separately.
+- **Targets:** the 10 unseen AOIs (6 val + 4 selection slice), by type:
+  - forest: `custom_18p6600_81p2000`, `godavari_delta`, `madikeri_forest_town`;
+  - water: `custom_25p1181_55p1333`, `dubai_islands_v2`, `nagarjuna_sagar`;
+  - agriculture: `telangana_rural`;
+  - urban: `jaisalmer_desert_town`, `kolar_town`, `mandya_city`.
+- **Same pixels:** each LOLO model is scored with `evaluation/loro.py eval` on the region folds that hold its targets (`--name lolo_<t>_s<N>`, the region's LORO classifier for downstream, as for `fullA`). Each target scene therefore gets exactly the LORO mask used for the full and LORO models. `lolo.py gap` checks the hidden fraction and the Gaussian fill scene by scene.
+- **Primary contrast:** LORO model − LOLO model, PSNR on headline 25%. It equals (full − LOLO) − (full − LORO) on these pixels. Model PSNR is averaged over the available seeds on each side: full s0–s2, LORO s0–s2, LOLO s0–s1.
+  - Primary family: the 7 targets of the size-matched folds. The by-type family is secondary. Both use AOI-cluster bootstrap with Holm.
+- **Runs:** 8 trainings, `lolo_fus_<t>_s<seed>` for t in water, forest, agriculture, urban and seeds 0 and 1. Same recipe as the LORO models (D5 W64 early, L1+SSIM, refine head, 1500 iterations, patch 128, P2 selection every 250).
+  - They run in the 3 parallel workers after the LORO seeds, with 6 threads each. Each run should take about 3.2 h; nothing should exceed 6 h.
+  - Outputs: `logs/postP5/train/lolo_fus_*`, `logs/postP5/loro_lolo_<t>_s<N>_<region>.json` and `logs/postP5/lolo_gap.{json,md}`; weights in `fusion/weights/postP5/` (not for git).
+
+**Expectations (written before any LOLO run):**
+1. **Primary (7 size-matched targets): LORO − LOLO > 0,** between +0.1 and +0.8 dB. A model that never saw the landscape type does worse than one that never saw the region. With 7 AOIs, at most suggestive.
+2. **Water shows the largest effect of the size-matched types** (open water, a reservoir and reclaimed coast are spectrally unlike anything else). Forest's is smaller, because the forest targets share a region with other forest AOIs that the LORO models also lacked.
+3. **full − LOLO on the 7 targets is larger than full − LORO** on the same targets (by construction the same claim as 1, stated for the record).
+4. **Urban (13 training AOIs, confounded by size): LORO − LOLO > 0 and larger than the size-matched value.** Training-set size and type cannot be separated there.
+5. **The result that would refute the landscape reading:** LORO − LOLO ≤ 0 on the size-matched targets. That would mean region-specific coverage matters at least as much as landscape coverage, and Q.1's lean was noise.
+
+**Results:** to follow when the runs finish.

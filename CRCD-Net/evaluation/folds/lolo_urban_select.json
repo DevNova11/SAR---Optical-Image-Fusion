@@ -1,0 +1,37 @@
+{
+ "_note": "P2 checkpoint-selection slice for fold lolo_urban, carved out of that fold's train with the LORO rule: fusion_selection.json's 4 AOIs where possible; one of the held-out type is replaced by the fold-train AOI with the closest Dynamic World class mix (L1), never a protected AOI.",
+ "base_split": "v2",
+ "fold": "lolo_urban",
+ "selection": [
+  "godavari_delta",
+  "madikeri_forest_town",
+  "nagarjuna_sagar",
+  "custom_25p1181_55p1333"
+ ],
+ "substituted": {
+  "kolar_town": {
+   "by": "madikeri_forest_town",
+   "l1_class_mix": 0.7512,
+   "reason": "kolar_town is in the held-out region urban"
+  },
+  "jaisalmer_desert_town": {
+   "by": "nagarjuna_sagar",
+   "l1_class_mix": 1.4411,
+   "reason": "jaisalmer_desert_town is in the held-out region urban"
+  }
+ },
+ "slice_class_mix": [
+  0.4629,
+  0.0914,
+  0.188,
+  0.0039,
+  0.2538
+ ],
+ "class_names": [
+  "Forest",
+  "Agriculture",
+  "Urban",
+  "Bare Land",
+  "Water"
+ ]
+}

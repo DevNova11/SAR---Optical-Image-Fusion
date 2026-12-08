@@ -128,7 +128,7 @@ The fusion fill beats the Gaussian fill by +0.01 to +0.03 F1 in 54 of 60 claims 
 - **P1 val leak (small).** The exploratory runs e01–e06 were inspected on val before protocol P2 existed. The P2 ablation set and budget were fixed before any P2 result, but the choice of model families was made with val seen.
 - **Synthetic clouds in every headline number.**
   - Masks are rectangles and blobs on cloud-free composites. There are no real cloud shadows, haze, thin cirrus or cloud-mask errors.
-  - One post hoc real-cloud check on val (6 AOIs; claims R) keeps the fill gain (+0.66 to +0.72 dB). All four failing scenes are in Dubai.
+  - One post hoc real-cloud check on val (6 AOIs; claims R) keeps the fill gain (+0.66 to +0.72 dB). It loses to the Gaussian fill on three scenes, all in Dubai.
   - A shadow module was deliberately not built, because it could not be evaluated fairly.
 - **6 val AOIs.**
   - AOI-cluster CIs are wide, and a family of two or more claims cannot pass Holm on exact sign-flip tests.
