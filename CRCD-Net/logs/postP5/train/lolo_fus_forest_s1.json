@@ -1,0 +1,88 @@
+{
+ "name": "lolo_fus_forest_s1",
+ "config": {
+  "arch": "flex",
+  "depth": 5,
+  "base": 64,
+  "fusion": "early",
+  "sar_branch": "separate",
+  "head": "refine",
+  "loss": "l1_ssim",
+  "use_sar": true,
+  "use_optical": true,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "iters": 1500,
+  "batch": 8,
+  "patch": 128,
+  "lr": 0.002,
+  "seed": 1,
+  "split": "v2",
+  "protocol": "P2",
+  "select_aois": [
+   "telangana_rural",
+   "kolar_town",
+   "jaisalmer_desert_town",
+   "custom_25p1181_55p1333"
+  ]
+ },
+ "params": 66752680,
+ "sec_per_it": 4.9800732135772705,
+ "sec_per_it_mean": 4.984938021183014,
+ "eval_sec": 28.919553637504578,
+ "iters_done": 1500,
+ "seconds": 7653,
+ "select": {
+  "iter": 1250,
+  "psnr": 21.009694946825412,
+  "ssim": 0.39693446443776353,
+  "rmse": 0.04700535806078211,
+  "sam_deg": 6.542448025631458
+ },
+ "history": [
+  {
+   "iter": 250,
+   "psnr": 20.573738010546297,
+   "ssim": 0.3758310997567739,
+   "rmse": 0.049548978229905505,
+   "sam_deg": 7.062997081197058
+  },
+  {
+   "iter": 500,
+   "psnr": 20.5158233274841,
+   "ssim": 0.3869234222691311,
+   "rmse": 0.04987961425741865,
+   "sam_deg": 6.921953962028424
+  },
+  {
+   "iter": 750,
+   "psnr": 20.6342077046279,
+   "ssim": 0.3896830291737313,
+   "rmse": 0.04886609437691224,
+   "sam_deg": 6.967014534208908
+  },
+  {
+   "iter": 1000,
+   "psnr": 20.97264605680215,
+   "ssim": 0.39545184180963233,
+   "rmse": 0.04711706876836637,
+   "sam_deg": 6.8807609778301355
+  },
+  {
+   "iter": 1250,
+   "psnr": 21.009694946825412,
+   "ssim": 0.39693446443776353,
+   "rmse": 0.04700535806078211,
+   "sam_deg": 6.542448025631458
+  },
+  {
+   "iter": 1500,
+   "psnr": 20.946770437968187,
+   "ssim": 0.39759493226451303,
+   "rmse": 0.04728432532126734,
+   "sam_deg": 6.682530589041841
+  }
+ ],
+ "final": true,
+ "weights": "fusion\\weights\\postP5\\lolo_fus_forest_s1.pt"
+}

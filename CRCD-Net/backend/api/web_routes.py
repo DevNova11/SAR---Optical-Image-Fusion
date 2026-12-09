@@ -421,5 +421,17 @@ def spa(path: str = ""):
         # MapLibre's worker is an ES module (.mjs); Python's mimetypes may not know the extension, and browsers
         # refuse a module worker served as text/plain.
         mt = "text/javascript" if path.endswith((".mjs", ".js")) else None
-        return send_from_directory(dist, path, mimetype=mt)
-    return send_from_directory(dist, "index.html")
+        if path.startswith("assets/"):
+            # Vite names every built asset by its content hash, so a cached copy can never be stale: a year, immutable
+            resp = send_from_directory(dist, path, mimetype=mt, max_age=31536000)
+            resp.cache_control.immutable = True
+            return resp
+        return _revalidate(send_from_directory(dist, path, mimetype=mt))
+    # the page shell names the current hashes, so the browser checks it on every visit and a new build shows at once
+    return _revalidate(send_from_directory(dist, "index.html"))
+
+
+def _revalidate(resp):
+    resp.cache_control.no_cache = True
+    resp.cache_control.max_age = 0
+    return resp

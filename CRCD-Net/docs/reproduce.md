@@ -170,4 +170,21 @@ python -I evaluation/loro_seed_check.py --regions east_coast deccan_south gulf  
 python -I evaluation/loro_seed_check.py --out-stem logs/postP5/loro_seed_check_5folds   # all 5 folds
 ```
 
+**Three LORO seeds** (train + val only, 2026-12-07 to 09). The same two commands with `<seed>` = 2 for all six folds and `<seed>` = 1 for tn_coast (`--name loro_fus_s<seed>_<r>`, `--seed <seed>`, and `--name fus_s<seed>` in the eval). East_coast seed 2 ran alone with the default thread count; the other six ran two at a time with `OMP_NUM_THREADS=6 MKL_NUM_THREADS=6`, about 2.1 h each. Then:
+```
+python -I evaluation/loro_seed_check.py --three-seeds                                    # -> logs/postP5/loro_seed_check_3seeds.{json,md}
+python -I evaluation/loro.py aggregate --name fus_s<seed> --in-dir logs/postP5           # pooled out-of-region gain per LORO seed
+python -I evaluation/stats.py logs/postP5/loro_fus_s<seed>_summary.json --cluster region --per-class --json-out logs/postP5/stats/stats_loro_fus_s<seed>_region.json
+python -I make_figures.py --only loro_seed_check                                         # figures/loro_seed_check*.png
+```
+
+**Leave-one-landscape-out (LOLO) folds** (train + val only, started 2026-12-08; experiments.md has the fold rules and the expectations). For each landscape type `<t>` in water, forest, agriculture and urban, and seeds 0 and 1: train on the 31 train + val AOIs minus that type, then score on every region fold that holds one of its targets, with that region's LORO masks (forest: east_coast, western_ghats; water: east_coast, gulf; agriculture: east_coast; urban: deccan_south, northwest). Two ran at a time with `OMP_NUM_THREADS=6 MKL_NUM_THREADS=6`.
+```
+python -I evaluation/lolo.py build                     # evaluation/folds/lolo_<t>.json, lolo_<t>_select.json, lolo_types.json (refuses to overwrite different content)
+python -I -u fusion/train_flex.py --name lolo_fus_<t>_s<seed> --depth 5 --base 64 --fusion early --sar-branch separate --loss l1_ssim --head refine --iters 1500 --patch 128 --eval-every 250 --seed <seed> --splits evaluation/folds/lolo_<t>.json --select-file evaluation/folds/lolo_<t>_select.json --json-dir logs/postP5/train --weights-dir fusion/weights/postP5
+python -I -u evaluation/loro.py eval --kind fusion --ckpt fusion/weights/postP5/lolo_fus_<t>_s<seed>.pt --region <r> --name lolo_<t>_s<seed> --clf-ckpt semantics/weights/stageD/loro_clf_<r>.pt --out-dir logs/postP5
+python -I evaluation/lolo.py gap                       # -> logs/postP5/lolo_gap.{json,md}; full, LORO and LOLO are each a seed mean
+python -I make_figures.py --only lolo_gap              # figures/lolo_gap.png, figures/lolo_gap_by_aoi.png
+```
+
 **The report.** `python -I tools/build_report.py` assembles `paper/report.md` from the drafts in `paper/`, and refuses if a citation is not verified or a TODO is left.

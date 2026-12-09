@@ -1,0 +1,1159 @@
+{
+ "logs/postP5/loro_fus_s2_summary.json": [
+  {
+   "name": "model vs gaussian_fill [psnr]",
+   "metric": "psnr",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.29493729962677867,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.1278834832201674,
+     0.445530882065746
+    ],
+    "p": 0.0007999200079992001
+   },
+   "aoi": {
+    "ci": [
+     -0.05417417175937014,
+     0.49224473474456193
+    ],
+    "p": 0.08039196080391961,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.29493729962677867,
+    "median_diff": 0.357122837357263,
+    "sd_diff": 0.8618442354162159,
+    "d_z": 0.3422164789259659,
+    "n": 115,
+    "frac_scenes_improved": 0.8434782608695652,
+    "aoi_mean_diff": {
+     "deccan_south": 0.5180375740193223,
+     "east_coast": 0.537220658697928,
+     "gulf": 0.0780374969335842,
+     "northwest": -0.5096071976958636,
+     "tn_coast": 0.48306496042379204,
+     "western_ghats": 0.3353831501416644
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 0.8333333333333334,
+    "d_z_aoi": 0.5928070350665348
+   },
+   "sign_flip": {
+    "p": 0.1875,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 0.9647035296470353,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.965",
+    "83% of AOIs share the sign",
+    "|diff|=0.2949 vs MID 0.1",
+    "A better"
+   ]
+  },
+  {
+   "name": "model vs gaussian_fill [ssim]",
+   "metric": "ssim",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.027520952316044154,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.02299355560241151,
+     0.03210957923729174
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.019506756015558114,
+     0.03505863979598601
+    ],
+    "p": 0.00019998000199980003,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.027520952316044154,
+    "median_diff": 0.026892213115888686,
+    "sd_diff": 0.02529443375534852,
+    "d_z": 1.0880240523362115,
+    "n": 115,
+    "frac_scenes_improved": 0.9130434782608695,
+    "aoi_mean_diff": {
+     "deccan_south": 0.03669579985537068,
+     "east_coast": 0.01916615167991057,
+     "gulf": 0.03694376734969603,
+     "northwest": 0.011049774679173431,
+     "tn_coast": 0.030182179686024668,
+     "western_ghats": 0.03379738695901465
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 1.0,
+    "d_z_aoi": 2.6447552749196115
+   },
+   "sign_flip": {
+    "p": 0.03125,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 0.0029997000299970007,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.003",
+    "100% of AOIs share the sign",
+    "|diff|=0.02752 vs MID 0.005",
+    "A better"
+   ]
+  },
+  {
+   "name": "model vs gaussian_fill [ssim_composite]",
+   "metric": "ssim_composite",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.013125168949776764,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.010264634345447176,
+     0.01588226816209776
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.008096643541506935,
+     0.017410089624502974
+    ],
+    "p": 0.00019998000199980003,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.013125168949776764,
+    "median_diff": 0.01376493385634081,
+    "sd_diff": 0.015453511726654502,
+    "d_z": 0.849332448309353,
+    "n": 115,
+    "frac_scenes_improved": 0.8782608695652174,
+    "aoi_mean_diff": {
+     "deccan_south": 0.019142950099459172,
+     "east_coast": 0.011144223959693613,
+     "gulf": 0.01728818791436232,
+     "northwest": 0.0008990773899542268,
+     "tn_coast": 0.018661965689255943,
+     "western_ghats": 0.013518538907808984
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 1.0,
+    "d_z_aoi": 1.9518697067955242
+   },
+   "sign_flip": {
+    "p": 0.03125,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 0.0029997000299970007,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.003",
+    "100% of AOIs share the sign",
+    "|diff|=0.01313 vs MID 0.005",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [mIoU]",
+   "metric": "mIoU",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.4966088840071349,
+   "b": 0.4925541601339984,
+   "mean_diff": 0.00405472387313649,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.007216093359781112,
+     0.015489315899724675
+    ],
+    "p": 0.43555644435556445,
+    "n_valid_boot": 10000,
+    "per_class": {
+     "Forest": {
+      "diff": 0.008511528010853364,
+      "ci": [
+       -0.003246603032479497,
+       0.022018091374084926
+      ],
+      "p": 0.15858414158584141
+     },
+     "Agriculture": {
+      "diff": -0.01040430822823274,
+      "ci": [
+       -0.02605345345191404,
+       0.0044035051358366955
+      ],
+      "p": 0.1655834416558344
+     },
+     "Urban": {
+      "diff": -0.0017350941841882683,
+      "ci": [
+       -0.017733040783124866,
+       0.013715288263573606
+      ],
+      "p": 0.8639136086391361
+     },
+     "Bare Land": {
+      "diff": 0.011881473435189638,
+      "ci": [
+       -0.018947255570229422,
+       0.046516103407376615
+      ],
+      "p": 0.43755624437556245
+     },
+     "Water": {
+      "diff": 0.012020020332060177,
+      "ci": [
+       -0.008396754880196863,
+       0.0335075503892949
+      ],
+      "p": 0.21697830216978303
+     }
+    }
+   },
+   "aoi": {
+    "ci": [
+     -0.006950694384190381,
+     0.016414930763322733
+    ],
+    "p": 0.35536446355364465,
+    "n_valid_boot": 10000,
+    "n_aois": 6,
+    "per_class": {
+     "Forest": {
+      "diff": 0.008511528010853364,
+      "ci": [
+       -0.008984004390624412,
+       0.03568481848276961
+      ],
+      "p": 0.4243575642435756
+     },
+     "Agriculture": {
+      "diff": -0.01040430822823274,
+      "ci": [
+       -0.030640024345787054,
+       0.01694639252595402
+      ],
+      "p": 0.43675632436756323
+     },
+     "Urban": {
+      "diff": -0.0017350941841882683,
+      "ci": [
+       -0.01622660965659506,
+       0.024024418978626227
+      ],
+      "p": 0.9455054494550545
+     },
+     "Bare Land": {
+      "diff": 0.011881473435189638,
+      "ci": [
+       -0.044205060371747984,
+       0.05264819941795179
+      ],
+      "p": 0.6593340665933407
+     },
+     "Water": {
+      "diff": 0.012020020332060177,
+      "ci": [
+       -0.02995119167680238,
+       0.0860818977239545
+      ],
+      "p": 0.4393560643935606
+     }
+    }
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.02190458172740667,
+     "east_coast": 0.01285024788620942,
+     "gulf": 0.030516968759564778,
+     "northwest": -0.00269647662474376,
+     "tn_coast": 0.035116274709943246,
+     "western_ghats": 0.026968372368159632
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.02077666147109,
+    "frac_aois_improved": 0.8333333333333334,
+    "d_z_aoi": 1.5041942270687674,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "83% of AOIs share the sign",
+    "|diff|=0.004055 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Forest]",
+   "metric": "Forest",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.5075489229483628,
+   "b": 0.4990373949375095,
+   "mean_diff": 0.008511528010853364,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.003246603032479497,
+     0.022018091374084926
+    ],
+    "p": 0.15858414158584141,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.008984004390624412,
+     0.03568481848276961
+    ],
+    "p": 0.4243575642435756,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": -0.013745613743702756,
+     "east_coast": 0.039514494992012816,
+     "gulf": null,
+     "northwest": 0.000765183545264031,
+     "tn_coast": 0.038398560762817724,
+     "western_ghats": -0.007172728252604732
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.011551979460757417,
+    "frac_aois_improved": 0.6,
+    "d_z_aoi": 0.4522735329047215,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.4375,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "60% of AOIs share the sign",
+    "|diff|=0.008512 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Agriculture]",
+   "metric": "Agriculture",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.16206036926790296,
+   "b": 0.1724646774961357,
+   "mean_diff": -0.01040430822823274,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.02605345345191404,
+     0.0044035051358366955
+    ],
+    "p": 0.1655834416558344,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.030640024345787054,
+     0.01694639252595402
+    ],
+    "p": 0.43675632436756323,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.003653072532517454,
+     "east_coast": -0.0351012923197134,
+     "gulf": 0.0,
+     "northwest": 0.028196515827048046,
+     "tn_coast": -0.02312653736238099,
+     "western_ghats": 0.009497694739935267
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": -0.0028134244304322703,
+    "frac_aois_improved": 0.5,
+    "d_z_aoi": -0.12295101575756848,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.875,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "33% of AOIs share the sign",
+    "|diff|=0.0104 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Urban]",
+   "metric": "Urban",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.4721431228769214,
+   "b": 0.47387821706110966,
+   "mean_diff": -0.0017350941841882683,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.017733040783124866,
+     0.013715288263573606
+    ],
+    "p": 0.8639136086391361,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.01622660965659506,
+     0.024024418978626227
+    ],
+    "p": 0.9455054494550545,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": -0.025224365885177957,
+     "east_coast": 0.011094595683794006,
+     "gulf": 0.06040646220657564,
+     "northwest": 0.0104519059672043,
+     "tn_coast": 0.009985598590662365,
+     "western_ghats": -0.006043068352527714
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.010111854701755107,
+    "frac_aois_improved": 0.6666666666666666,
+    "d_z_aoi": 0.35572170374445183,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.5,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "33% of AOIs share the sign",
+    "|diff|=0.001735 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Bare Land]",
+   "metric": "Bare Land",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.641896345850331,
+   "b": 0.6300148724151413,
+   "mean_diff": 0.011881473435189638,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.018947255570229422,
+     0.046516103407376615
+    ],
+    "p": 0.43755624437556245,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.044205060371747984,
+     0.05264819941795179
+    ],
+    "p": 0.6593340665933407,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.014525181136777678,
+     "east_coast": 0.022958815412881757,
+     "gulf": 0.03944327258810437,
+     "northwest": -0.04674720105710817,
+     "tn_coast": 0.0,
+     "western_ghats": null
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.006036013616131128,
+    "frac_aois_improved": 0.6,
+    "d_z_aoi": 0.184161085306131,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.75,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "60% of AOIs share the sign",
+    "|diff|=0.01188 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream model vs gaussian_fill [IoU Water]",
+   "metric": "Water",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.6993956590921561,
+   "b": 0.6873756387600959,
+   "mean_diff": 0.012020020332060177,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.008396754880196863,
+     0.0335075503892949
+    ],
+    "p": 0.21697830216978303,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.02995119167680238,
+     0.0860818977239545
+    ],
+    "p": 0.4393560643935606,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.1303146345966189,
+     "east_coast": 0.02578462566207196,
+     "gulf": -0.008298828515985512,
+     "northwest": -0.006148787406127107,
+     "tn_coast": 0.1503237515586171,
+     "western_ghats": 0.1115915913378358
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.06726116453883853,
+    "frac_aois_improved": 0.6666666666666666,
+    "d_z_aoi": 0.9389227983486614,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.125,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "67% of AOIs share the sign",
+    "|diff|=0.01202 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream cloud_masked_sar_fallback vs gaussian_fill [mIoU]",
+   "metric": "mIoU",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.44570036621488535,
+   "b": 0.4925541601339984,
+   "mean_diff": -0.04685379391911304,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.11017405471337653,
+     0.012475012883357263
+    ],
+    "p": 0.125987401259874,
+    "n_valid_boot": 10000,
+    "per_class": {
+     "Forest": {
+      "diff": -0.05258014016052137,
+      "ci": [
+       -0.0980947778570008,
+       -0.009379143321336218
+      ],
+      "p": 0.0173982601739826
+     },
+     "Agriculture": {
+      "diff": 0.1303467688240303,
+      "ci": [
+       0.044476565299472824,
+       0.20975062068555617
+      ],
+      "p": 0.0033996600339966003
+     },
+     "Urban": {
+      "diff": 0.15344331128947442,
+      "ci": [
+       0.09232616847126877,
+       0.2155517329400422
+      ],
+      "p": 0.00019998000199980003
+     },
+     "Bare Land": {
+      "diff": -0.35270558613085307,
+      "ci": [
+       -0.5443102664244535,
+       -0.17585952425160975
+      ],
+      "p": 0.00019998000199980003
+     },
+     "Water": {
+      "diff": -0.11277332341769564,
+      "ci": [
+       -0.25364806154754765,
+       0.006938943174781567
+      ],
+      "p": 0.06919308069193081
+     }
+    }
+   },
+   "aoi": {
+    "ci": [
+     -0.1332486620875712,
+     0.06872351392048143
+    ],
+    "p": 0.5853414658534146,
+    "n_valid_boot": 10000,
+    "n_aois": 6,
+    "per_class": {
+     "Forest": {
+      "diff": -0.05258014016052137,
+      "ci": [
+       -0.12990807971677854,
+       0.0447047282413503
+      ],
+      "p": 0.20137986201379862
+     },
+     "Agriculture": {
+      "diff": 0.1303467688240303,
+      "ci": [
+       -0.07160691639434634,
+       0.24052285420374767
+      ],
+      "p": 0.17718228177182282
+     },
+     "Urban": {
+      "diff": 0.15344331128947442,
+      "ci": [
+       0.002392533465985669,
+       0.3125711500742702
+      ],
+      "p": 0.04559544045595441
+     },
+     "Bare Land": {
+      "diff": -0.35270558613085307,
+      "ci": [
+       -0.6298901494413047,
+       0.013030107515623921
+      ],
+      "p": 0.10258974102589741
+     },
+     "Water": {
+      "diff": -0.11277332341769564,
+      "ci": [
+       -0.3564109232585855,
+       0.1108496986258165
+      ],
+      "p": 0.6639336066393361
+     }
+    }
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.07523940393693945,
+     "east_coast": 0.009104486360695052,
+     "gulf": -0.07331011519595626,
+     "northwest": -0.050101680251264324,
+     "tn_coast": 0.1451230295877611,
+     "western_ghats": 0.12817755421586358
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.0390387797756731,
+    "frac_aois_improved": 0.6666666666666666,
+    "d_z_aoi": 0.426077717209877,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.28125,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "33% of AOIs share the sign",
+    "|diff|=0.04685 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Forest]",
+   "metric": "Forest",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.4464572547769881,
+   "b": 0.4990373949375095,
+   "mean_diff": -0.05258014016052137,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.0980947778570008,
+     -0.009379143321336218
+    ],
+    "p": 0.0173982601739826,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.12990807971677854,
+     0.0447047282413503
+    ],
+    "p": 0.20137986201379862,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": -0.07264392491444316,
+     "east_coast": -0.12913506490853127,
+     "gulf": null,
+     "northwest": 0.034185511105828445,
+     "tn_coast": 0.11284024346386662,
+     "western_ghats": -0.04727226380017757
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": -0.020405099810691385,
+    "frac_aois_improved": 0.4,
+    "d_z_aoi": -0.21506653181306035,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.625,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "60% of AOIs share the sign",
+    "|diff|=0.05258 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Agriculture]",
+   "metric": "Agriculture",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.302811446320166,
+   "b": 0.1724646774961357,
+   "mean_diff": 0.1303467688240303,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.044476565299472824,
+     0.20975062068555617
+    ],
+    "p": 0.0033996600339966003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.07160691639434634,
+     0.24052285420374767
+    ],
+    "p": 0.17718228177182282,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.03618385461525074,
+     "east_coast": 0.22255582472163613,
+     "gulf": 0.0,
+     "northwest": 0.2962388473585942,
+     "tn_coast": -0.08838317248516586,
+     "western_ghats": 0.005564127354766024
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.07869324692751352,
+    "frac_aois_improved": 0.6666666666666666,
+    "d_z_aoi": 0.5322834674054705,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.3125,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "67% of AOIs share the sign",
+    "|diff|=0.1303 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Urban]",
+   "metric": "Urban",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.6273215283505841,
+   "b": 0.47387821706110966,
+   "mean_diff": 0.15344331128947442,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.09232616847126877,
+     0.2155517329400422
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     0.002392533465985669,
+     0.3125711500742702
+    ],
+    "p": 0.04559544045595441,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.1240196720286072,
+     "east_coast": -0.06941962355121489,
+     "gulf": -0.17124160401402372,
+     "northwest": 0.06399893176508131,
+     "tn_coast": 0.4779555626229943,
+     "western_ghats": 0.3531662742003338
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.12974653550862966,
+    "frac_aois_improved": 0.6666666666666666,
+    "d_z_aoi": 0.5246558025267976,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.3125,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 0.5927407259274073,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.593",
+    "67% of AOIs share the sign",
+    "|diff|=0.1534 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Bare Land]",
+   "metric": "Bare Land",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.27730928628428825,
+   "b": 0.6300148724151413,
+   "mean_diff": -0.35270558613085307,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.5443102664244535,
+     -0.17585952425160975
+    ],
+    "p": 0.00019998000199980003,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.6298901494413047,
+     0.013030107515623921
+    ],
+    "p": 0.10258974102589741,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.06474097992284569,
+     "east_coast": -0.014611336110111343,
+     "gulf": -0.11163622001456852,
+     "northwest": -0.6385190170233586,
+     "tn_coast": 0.0,
+     "western_ghats": 0.0
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": -0.11667093220419879,
+    "frac_aois_improved": 0.16666666666666666,
+    "d_z_aoi": -0.4455157103861874,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.375,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "50% of AOIs share the sign",
+    "|diff|=0.3527 vs MID 0.01",
+    "B better"
+   ]
+  },
+  {
+   "name": "downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Water]",
+   "metric": "Water",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.5746023153424002,
+   "b": 0.6873756387600959,
+   "mean_diff": -0.11277332341769564,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.25364806154754765,
+     0.006938943174781567
+    ],
+    "p": 0.06919308069193081,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.3564109232585855,
+     0.1108496986258165
+    ],
+    "p": 0.6639336066393361,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "deccan_south": 0.22389643803243697,
+     "east_coast": 0.036132631651696556,
+     "gulf": 0.06294747844072346,
+     "northwest": -0.006412674462466994,
+     "tn_coast": 0.22320251433711058,
+     "western_ghats": 0.20125207910853227
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.1235030778513388,
+    "frac_aois_improved": 0.8333333333333334,
+    "d_z_aoi": 1.1857506610386142,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 5,
+     "Urban": 6,
+     "Bare Land": 4,
+     "Water": 5
+    }
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "cluster": "region",
+   "p_aoi_adj": 1.0,
+   "p_adjust_method": "holm",
+   "family_size": 15,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=1",
+    "17% of AOIs share the sign",
+    "|diff|=0.1128 vs MID 0.01",
+    "B better"
+   ]
+  }
+ ]
+}

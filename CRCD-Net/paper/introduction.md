@@ -45,10 +45,11 @@ We ask this with the evaluation designed first and the models second:
 On 38 AOIs in India and the UAE:
 - **The fusion fill reconstructs better.** A fusion network chosen by a 63-architecture search beats the Gaussian
   fill by +0.67 to +0.72 dB PSNR on validation and by +0.68 to +0.78 dB on test, real for all three seeds. Out of
-  region the gain shrinks to +0.19 dB and is only suggestive.
+  region the gain shrinks to +0.19 dB and is only suggestive (+0.17 to +0.29 over three seeds of the
+  out-of-region model, none real).
 - **The out-of-region gap is training coverage (post hoc).** On identical pixels of AOIs that neither model trained
-  on, a model that saw no AOI from the target region gains about 0.3 dB less; the evaluation masks make no
-  difference.
+  on, a model that saw no AOI from the target region gains about 0.2 dB less (three seeds of each model); the
+  evaluation masks make no difference.
 - **It survives real clouds (post hoc, validation only).** On real cloudy scenes scored against the nearest clear
   date, the gain over the Gaussian fill is +0.66 to +0.72 dB, real for all three seeds.
 - **Little of it reaches the map.** With an untuned classifier, the better fill buys about +0.05 mIoU on validation

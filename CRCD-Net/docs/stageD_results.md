@@ -51,8 +51,10 @@ Models:
 - **Reading:**
   - On val the Stage A winner beat the Gaussian fill by **+0.69 dB** (real, 6/6 AOIs). Out of region the gain is **+0.19 dB pooled, +0.12 ± 0.51 over folds**, no longer "real".
   - It is **worse than the Gaussian fill in the two arid regions** (northwest −0.79, gulf −0.18). Four of the six folds keep +0.37 to +0.47 dB.
+  - *Added 2026-12-09 (post hoc): LORO seeds 1 and 2 pool to +0.17 (noise) and +0.29 dB (suggestive), region clusters. Northwest is negative for all three seeds (−0.51 to −1.14); gulf is −0.18, −0.14 and +0.08, so around zero. See `docs/claims.md` Q.2.*
   - On the **same 6 val AOIs**, LORO still gives +0.41 dB (val protocol +0.67 to +0.72); on the 25 train AOIs it gives +0.13. So of the ~0.50 dB drop, about 0.28 is same-AOI and 0.22 is the different AOI mix. One AOI, Nagarjuna Sagar (+1.86 → +0.59), makes up most of the same-AOI part; the other five average +0.45 (val) vs +0.37 (LORO). Dubai hardly changes (+0.30 → +0.27). The two runs also use different cloud masks, so this is indicative only.
   - *Added 2026-12-05 (post hoc, train + val only): on identical pixels the same-AOI part is a model effect, not a mask effect. The full Stage A model beats the LORO fold models by +0.27 to +0.34 dB on AOIs neither trained on (real, 3 seeds); the masks change its gain by −0.11 to −0.02 dB (noise). Against a second LORO seed (the 5 folds with unseen AOIs) it is +0.23 to +0.30 dB, real for all 3 seeds. See `docs/claims.md` sections Q and Q.2.*
+  - *Added 2026-12-09: with a third LORO seed for every fold, the margin against the mean of the three LORO seeds is +0.18 to +0.25 dB (real, 3 seeds). The third seed alone is about 0.2 dB better than the first two (suggestive), so the effect is about 0.2 dB, not 0.3 (`docs/claims.md` Q.2).*
   - Only Dubai is near training data (3 km); the other five val AOIs are 61–259 km from the nearest train AOI. The earlier explanation "val AOIs neighbour training AOIs" was wrong. The northwest and gulf AOI CIs include 0 (`figures/loro_fus_regions.png`).
   - The SSIM gain does transfer: composite +0.013 is real under both clusterings.
 - **Land cover out of region:**

@@ -179,8 +179,8 @@ configuration, 1500 iterations, seed 0) and a land-cover classifier (default rec
 other five regions. Checkpoints are chosen on the fold's own 4-AOI selection slice (P2 per fold), so each model fits
 20–24 AOIs. Each model is scored once on the held-out region at the same cloud levels as val, with masks from the
 same generator. Because the seed follows a scene's position in the evaluated list, a val scene gets a different mask
-in its fold, so LORO and val are compared on identical pixels only post hoc (`docs/claims.md` section Q). A second
-fusion seed was trained post hoc for the 5 folds that hold unseen AOIs (section Q.2).
+in its fold, so LORO and val are compared on identical pixels only post hoc (`docs/claims.md` section Q). Post hoc,
+fusion seeds 1 and 2 were trained for every fold with the same recipe (section Q.2).
 
 **Paired comparisons** (`evaluation/stats.py`). For methods A and B on the same scenes and masks, we bootstrap
 the mean per-scene difference (scalar metrics). For confusion-matrix metrics, we bootstrap the difference of
@@ -203,7 +203,8 @@ val Bare Land. Otherwise the difference is **suggestive** if any unadjusted p < 
 **Compute.** One laptop CPU (no GPU), so all models are small.
 - About 75 h of job wall time up to Phase 5 and 2.7 h for the Phase 5 test run (`logs/program/status.tsv`);
   the post-hoc LORO checks (`docs/claims.md` sections Q and Q.2) add about 1 h of inference and about 6 h for 5
-  extra LORO fusion models.
+  extra LORO fusion models, then 7 more (seed 2 for all six folds, seed 1 for tn_coast) at about 2.1 h each when
+  two ran at a time.
 - One Stage A rung-2 run (66.8 M parameters, 1500 iterations) takes about 1.2 h; one classifier (1.1 M
   parameters, 3000 iterations) takes 0.17–0.23 h.
 - Fusion evals take 4–6 min each on 24 val scenes.
@@ -212,8 +213,8 @@ val Bare Land. Otherwise the difference is **suggestive** if any unadjusted p < 
 
 | claim | metric | value | AOI 95 % CI | verdict | out of region (LORO) |
 |---|---|---|---|---|---|
-| Stage A fusion vs Gaussian fill (seeds 0 / 1 / 2) | PSNR (dB) | +0.67 / +0.72 / +0.68 | s0 [+0.32, +1.23] | real ×3 | +0.19, suggestive (negative in 2/6 regions) |
-| Stage A fusion vs Gaussian fill | composite SSIM | +0.020 / +0.017 / +0.018 | s0 [+0.015, +0.025] | real ×3 | +0.013, real |
+| Stage A fusion vs Gaussian fill (seeds 0 / 1 / 2) | PSNR (dB) | +0.67 / +0.72 / +0.68 | s0 [+0.32, +1.23] | real ×3 | +0.19, suggestive (negative in 2/6 regions); post hoc, LORO seeds 1 / 2: +0.17 noise / +0.29 suggestive |
+| Stage A fusion vs Gaussian fill | composite SSIM | +0.020 / +0.017 / +0.018 | s0 [+0.015, +0.025] | real ×3 | +0.013, real (post hoc, LORO seeds 1 / 2: suggestive / real) |
 | Stage A fusion vs P2 CRCDNet (s0 vs s0) | PSNR (dB) | +0.36 | [+0.08, +0.72] | real | – |
 | fusion + clf vs Gaussian + clf (Stage A fill, c01 s0) | mIoU vs DW | +0.052 / +0.064 / +0.061 | s1 [+0.024, +0.086] | suggestive / real / suggestive | −0.007, noise |
 | no-fill clf vs Gaussian + clf (c01 × 3; P2 CRCDNet fill) | mIoU vs DW | +0.044 | [−0.037, +0.123] | noise | −0.047, noise |

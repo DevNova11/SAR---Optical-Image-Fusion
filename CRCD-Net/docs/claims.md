@@ -24,8 +24,8 @@ Default setting: 25% synthetic cloud, hidden pixels, val, P2 protocol.
 
 | # | claim | diff | AOI 95% CI | verdict (6 AOIs) | without Dubai | out of region (LORO, 6 regions) | source |
 |---|---|---|---|---|---|---|---|
-| A1 | Stage A winner beats the Gaussian fill, PSNR (seeds 0 / 1 / 2) | +0.67 / +0.72 / +0.68 dB | s0 [+0.32, +1.23] | **real** ×3 (6/6 AOIs) | +0.75 / +0.80 / +0.74, real ×3 | **+0.19 dB, suggestive** (region CI [−0.24, +0.42]); northwest −0.79, gulf −0.18 | `logs/stageA/stats/stats_winner_s*.md`, `logs/stageD/stats/stats_loro_fus_region.md` |
-| A2 | Stage A winner, composite SSIM | +0.020 / +0.017 / +0.018 | s0 [+0.015, +0.025] | **real** ×3 | real ×3 | **+0.013, real** | same |
+| A1 | Stage A winner beats the Gaussian fill, PSNR (seeds 0 / 1 / 2) | +0.67 / +0.72 / +0.68 dB | s0 [+0.32, +1.23] | **real** ×3 (6/6 AOIs) | +0.75 / +0.80 / +0.74, real ×3 | **+0.19 dB, suggestive** (region CI [−0.24, +0.42]); northwest −0.79, gulf −0.18. Over three LORO seeds (Q.2, post hoc): +0.19 / +0.17 / +0.29, none real; northwest negative for all, gulf −0.18 to +0.08 | `logs/stageA/stats/stats_winner_s*.md`, `logs/stageD/stats/stats_loro_fus_region.md` |
+| A2 | Stage A winner, composite SSIM | +0.020 / +0.017 / +0.018 | s0 [+0.015, +0.025] | **real** ×3 | real ×3 | **+0.013, real** (post hoc, LORO seeds 1 / 2: +0.012 suggestive / +0.013 real; Q.2) | same |
 | A3 | Stage A winner vs P2 CRCDNet, PSNR (s0 vs s0, same scenes) | +0.36 dB | [+0.08, +0.72] | **real** | (not run) | – | `stats_winner_s0_vs_p2crcdnet_s0.md` |
 | A4 | P2 CRCDNet beats the Gaussian fill, PSNR (s0–s3) | +0.30 / +0.12 / +0.21 / +0.35 | s0 [+0.08, +0.57] | real / noise / suggestive / suggestive | real / noise / real / suggestive | – | `logs/stageE/stats_eval_E{,_nodubai}.md` |
 | A5 | P2 CRCDNet, composite SSIM (s0–s3) | +0.007 / +0.006 / +0.005 / +0.005 | s0 [+0.001, +0.013] | real / suggestive ×3 | real / suggestive ×3 | – | same |
@@ -81,7 +81,7 @@ Default setting: 25% synthetic cloud, hidden pixels, val, P2 protocol.
 | D9 | Fusion seed std flags the top-10% errors (descriptive) | AUROC 0.82–0.91, vs 0.73–0.76 distance-to-visible and 0.81–0.84 Gaussian disagreement | – | not tested | – | `logs/stageD/uncertainty_*.md` |
 
 ## What survives (real on all AOIs and without Dubai)
-- The Stage A fusion model beats the Gaussian fill on val: PSNR and composite SSIM, all 3 seeds (A1, A2). In LORO only the SSIM gain is real. **On test both are real for all 3 seeds, at val size (+0.68 to +0.78 dB; T1, T2), and it beats P2 CRCDNet (T3).**
+- The Stage A fusion model beats the Gaussian fill on val: PSNR and composite SSIM, all 3 seeds (A1, A2). In LORO only the SSIM gain is real (LORO seed 0; post hoc, seeds 1 and 2: composite SSIM suggestive and real, PSNR never real; Q.2). **On test both are real for all 3 seeds, at val size (+0.68 to +0.78 dB; T1, T2), and it beats P2 CRCDNet (T3).**
 - Classifiers fine-tuned on fills depend on the fill (B6). **Holds on test (T9).**
 - Zeroing SAR at inference is the worst stress tested (D1–D4). **Holds on test (T11).**
 
@@ -184,7 +184,7 @@ The A1 comparison ("LORO vs val" above) was indicative only, because LORO and th
 - `evaluation/loro_gap.py` then compares it with each fold's LORO model on the same pixels, and the full model with itself under val vs LORO masks.
 - Not pre-registered. The test split is not read.
 - "Unseen" means the 6 val AOIs plus the 4 selection-slice AOIs; neither model trained on them. The slice did pick the full model's checkpoint, so the val-only row is the cleanest.
-- The LORO fold models existed for seed 0 only, so the seeds vary only the full side. A second LORO seed was trained later for the 5 folds that hold the unseen AOIs (Q.2): against it the effect is +0.23 to +0.30 dB, real for all three full seeds.
+- The LORO fold models existed for seed 0 only, so the seeds vary only the full side. A second LORO seed was trained later for the 5 folds that hold the unseen AOIs (Q.2): against it the effect is +0.23 to +0.30 dB, real for all three full seeds. **A third LORO seed for all 6 folds (Q.2, 2026-12-09) brings the size down:** against the mean of the three LORO seeds the effect is +0.18 to +0.25 dB, real for all three full seeds; against seed 2 alone +0.04 to +0.11.
 - Files: `logs/postP5/loro_gap_fullA_s<N>[_without_<aoi>].{json,md}`. Figures: `figures/loro_gap_fullA_s<N>.png` and `figures/loro_gap_fullA_s<N>_by_aoi.png`.
 
 | claim (PSNR, dB, unless stated; AOI 95 % CI) | s0 | s1 | s2 |
@@ -208,16 +208,16 @@ The A1 comparison ("LORO vs val" above) was indicative only, because LORO and th
 - **The effect is broad but uneven.**
   - It is positive in 9 / 10 / 9 of the 10 unseen AOIs (median +0.23 / +0.30 / +0.15).
   - Nagarjuna Sagar is the largest (+1.47 / +1.17 / +1.07). Without it the effect is +0.18 to +0.24, still real for all seeds.
-  - Much of Nagarjuna Sagar's effect is the seed-0 LORO model: against a second LORO seed it is +0.64 / +0.34 / +0.24 (Q.2). At `jaisalmer_desert_town` it is the other way round: +1.08 to +1.20 against the second seed.
+  - Much of Nagarjuna Sagar's effect is the seed-0 LORO model: against a second LORO seed it is +0.64 / +0.34 / +0.24 (Q.2). At `jaisalmer_desert_town` it is the other way round: +1.08 to +1.20 against the second seed. Against the mean of three LORO seeds the two are the largest effects: `jaisalmer_desert_town` +0.58, Nagarjuna Sagar +0.51 (mean of full seeds; Q.2).
 - **Distance does not predict the per-AOI size (exploratory).** The Spearman correlation with the extra distance to the LORO model's nearest training AOI is +0.37 / −0.14 / +0.12 (10 AOIs, p ≥ 0.29).
   - Hypothesis: what matters is landscape type within the region. For example, the full model trained on `chilika_lagoon` (east coast), and the east-coast LORO model did not; that could help on the reservoir Nagarjuna Sagar. Tested later (Q.1, exploratory): it leans the predicted way across AOIs, but not for Nagarjuna Sagar.
-- **Seed spread is small.** The full model's gain on unseen AOIs ranges over 0.06 dB across seeds (+0.64 to +0.71), far less than the 0.27–0.34 dB effect.
-  - LORO's own seed spread was not measured here (one model per fold). Measured later for the 5 folds with unseen AOIs (Q.2): per AOI it looks larger than the full model's (two seeds against three, so only roughly), but over the 10 unseen AOIs the two LORO seeds agree on average (+0.04 dB, noise), and against the second seed the effect is +0.23 to +0.30 dB.
+- **Seed spread is small.** The full model's gain on unseen AOIs ranges over 0.06 dB across seeds (+0.64 to +0.71), far less than the effect (0.27–0.34 dB here; about 0.2 dB against the mean of three LORO seeds, Q.2).
+  - LORO's own seed spread was not measured here (one model per fold). Measured later for the 5 folds with unseen AOIs (Q.2): per AOI it looks larger than the full model's (two seeds against three, so only roughly), but over the 10 unseen AOIs the two LORO seeds agree on average (+0.04 dB, noise), and against the second seed the effect is +0.23 to +0.30 dB. A third LORO seed (2026-12-09) is better than both by about 0.2 dB on these AOIs (suggestive), so the LORO side's seed spread is larger than two seeds showed.
 - **Sanity check:** on the 21 train AOIs, which only the full model trained on, the difference is +0.61 to +0.66 dB, about twice the unseen-AOI effect.
 - **The PSNR advantage does not reach land cover.** Downstream mIoU is noise or suggestive for every seed, as in A vs B.
 - **What this means for "why test agrees with val".**
   - Val and test are scored with a model whose training set covers all six regions. LORO measures transfer to a region with no training data.
-  - On identical pixels that difference alone is worth about 0.3 dB on the same AOIs: +0.27 to +0.34 against the seed-0 LORO models and +0.23 to +0.30 against a second LORO seed (Q.2). The rest of the pooled LORO drop is the AOI mix: LORO pools 25 train AOIs, where its gain is +0.13.
+  - On identical pixels that difference alone is worth about 0.2 dB on the same AOIs: +0.18 to +0.25 against the mean of three LORO seeds (Q.2, revised 2026-12-09 from "about 0.3 dB", which came from +0.27 to +0.34 against the seed-0 LORO models and +0.23 to +0.30 against seed 1). The rest of the pooled LORO drop is the AOI mix: LORO pools 25 train AOIs, where its gain is +0.13.
   - This is the most likely reason the test gains are val-sized. It cannot be checked on test, which is spent.
 
 ### Q.1 Post hoc on post hoc (2026-12-05): does landscape similarity explain the per-AOI effect? (exploratory)
@@ -243,9 +243,9 @@ The A1 comparison ("LORO vs val" above) was indicative only, because LORO and th
   - By band medians, both models' nearest is `bandipur_dry_forest`.
   - So the `chilika_lagoon` hypothesis in Q is not supported. Whatever helps the full model there is not captured by class fractions or band medians.
 - **Reading.** This is consistent with landscape coverage rather than distance, but two measures were tried on 10 AOIs. Do not report it as a finding. A real test needs several AOIs per landscape type, or folds held out by landscape type instead of by region.
-- **It weakens with a second LORO seed (Q.2; added after seeing Q.2's per-AOI table).** With the LORO side averaged over seeds 0 and 1 (8 of the 10 AOIs in Q.2's first run, all 10 after its second, with the same correlations), class mix gives +0.35 (p 0.32) and band medians +0.52 (p 0.12); without Nagarjuna Sagar +0.43 and +0.60. Both stay positive, but part of the lean above was the seed-0 LORO models' per-AOI noise.
+- **It weakens with a second LORO seed (Q.2; added after seeing Q.2's per-AOI table).** With the LORO side averaged over seeds 0 and 1 (8 of the 10 AOIs in Q.2's first run, all 10 after its second, with the same correlations), class mix gives +0.35 (p 0.32) and band medians +0.52 (p 0.12); without Nagarjuna Sagar +0.43 and +0.60. Both stay positive, but part of the lean above was the seed-0 LORO models' per-AOI noise. With three LORO seeds (Q.2, 2026-12-09): +0.38 (p 0.28) and +0.57 (p 0.09); without Nagarjuna Sagar +0.44 and +0.60. Little change.
 
-### Q.2 Post hoc (2026-12-05): is the Q model effect robust to the LORO model's seed?
+### Q.2 Post hoc (2026-12-05; third LORO seed added 2026-12-09): is the Q model effect robust to the LORO model's seed?
 
 - Question: Q compared the full model (3 seeds) with one LORO model per fold (seed 0), so the LORO side's seed spread was unknown. Is the effect partly an unlucky LORO seed?
 - Seed-1 LORO fusion models were trained in two runs, for the 5 folds that hold Q's 10 unseen AOIs:
@@ -275,7 +275,7 @@ The A1 comparison ("LORO vs val" above) was indicative only, because LORO and th
   - Against the second LORO seed the full model wins for all three of its seeds, on 9 of 10 AOIs each, and all three are real.
   - The margin is +0.23 to +0.30 dB (mean 0.28) against LORO s1 and +0.27 to +0.34 (mean 0.31) against LORO s0, about 12 % smaller.
   - Over the six seed pairs it is +0.23 to +0.34 dB, mean +0.30 (arithmetic on the point estimates, not tested).
-  - So Q's "about 0.3 dB" stands.
+  - So Q's "about 0.3 dB" stands. (Revised to about 0.2 dB on 2026-12-09, when a third LORO seed was added; see "Three LORO seeds" below.)
 - **The first run gave a smaller margin, and this section said so at 20:45.** On its 8 AOIs the margin against LORO s1 was +0.13 to +0.23 (real for 1 of 3 full seeds), and Q's size was revised to 0.2–0.3 dB here, in the paper drafts, the model card and the Stage D notes. That revision is withdrawn (23:19).
   - The two added AOIs explain the difference. At `jaisalmer_desert_town` the second LORO seed is much worse than the first (gain over the Gaussian fill −0.59 against +0.03), so the effect there is +1.08 to +1.20 dB against s1 and +0.46 to +0.58 against s0. At `madikeri_forest_town` the two seeds agree (+0.39 both).
   - So the first run's shrinkage came from which AOIs had a second seed, not from a smaller effect. Over the 10 AOIs the two LORO seeds are equal on average.
@@ -287,10 +287,55 @@ The A1 comparison ("LORO vs val" above) was indicative only, because LORO and th
   - So a per-AOI effect read from one LORO seed is unreliable. That includes Q's per-AOI table and Q.1.
 - **Nagarjuna Sagar's large effect was mostly the seed-0 LORO model.** Against LORO s1 it is +0.64 / +0.34 / +0.24 (Q: +1.47 / +1.17 / +1.07). Averaged over both LORO seeds it is +0.82, level with `jaisalmer_desert_town` (+0.81).
 - **Q.1 weakens (exploratory, added after seeing the first run's per-AOI table).** With the LORO side averaged over seeds 0 and 1 for all 10 AOIs: class mix +0.35 (p 0.32), band medians +0.52 (p 0.12), down from +0.55 and +0.64. These equal the first run's values (8 AOIs with two seeds) because no AOI changes rank. See Q.1.
-- **What this changes.**
-  - Q stands in direction and size: on identical pixels, a model trained without the AOI's region gains about 0.3 dB less (+0.23 to +0.34 over two LORO seeds and three full seeds), and the masks do not matter.
+- **What this changed (2026-12-05).**
+  - Q stood in direction and size: on identical pixels, a model trained without the AOI's region gains about 0.3 dB less (+0.23 to +0.34 over two LORO seeds and three full seeds), and the masks do not matter. **The size is revised to about 0.2 dB below.**
   - Per-AOI readings, including Nagarjuna Sagar's and Q.1's, need more than one LORO seed.
-  - Not covered: seed 1 for tn_coast (it would change only the all-held-out row) and a third LORO seed for any fold (about 70 min each).
+  - Not covered then: seed 1 for tn_coast and a third LORO seed for any fold. Both were run later (below).
+
+#### Three LORO seeds (2026-12-09)
+
+- Seed-2 LORO models for all 6 folds and seed 1 for tn_coast were trained from 2026-12-07 21:42 to 2026-12-09 04:56. Same recipe: the logged configs are identical except `seed`. They ran 6 threads each, 2 at a time.
+- Expectations were written at 21:42, before any of these runs finished (experiments.md, "the remaining LORO fusion seeds").
+- `evaluation/loro_seed_check.py --three-seeds` (8 tests in the file) uses LORO seeds 0–2 for all 6 regions, identical pixels, and Holm over 10 claims. Not pre-registered; the test split is not read. Files: `logs/postP5/loro_seed_check_3seeds.{json,md}`. Figures: `figures/loro_seed_check_3seeds.png` (the claims) and `figures/loro_seed_check_3seeds_by_aoi.png` (per-AOI gain of each LORO seed and the full model).
+
+| claim (PSNR, dB, 10 unseen AOIs, 38 scenes; AOI 95 % CI) | full s0 | full s1 | full s2 |
+|---|---|---|---|
+| **full − LORO mean of seeds 0–2** (per scene, the mean PSNR of the 3 LORO models) | +0.25 [+0.10, +0.41], real | +0.25 [+0.14, +0.35], real | +0.18 [+0.06, +0.32], real |
+| full − LORO s2 | +0.11 [+0.03, +0.18], suggestive | +0.11 [+0.01, +0.20], suggestive | +0.04 [−0.06, +0.13], noise |
+
+| claim (PSNR, dB; AOI 95 % CI) | result |
+|---|---|
+| LORO s2 − LORO s0, 10 unseen AOIs | +0.23 [+0.03, +0.52], suggestive; 6 of 10 AOIs higher |
+| LORO s2 − LORO s1, 10 unseen AOIs | +0.19 [+0.003, +0.43], suggestive; 6 of 10 higher |
+| LORO s2 − LORO s0 and − LORO s1, all 31 held-out AOIs of the 6 regions (115 scenes) | +0.10 [−0.01, +0.24] and +0.13 [−0.005, +0.30], both suggestive |
+
+- **Q's direction holds; its size is about 0.2 dB, not 0.3.**
+  - Against the mean of three LORO seeds, the full model wins for all three of its seeds (all real), on 9 / 10 / 9 of the 10 unseen AOIs.
+  - The margin is +0.18 to +0.25 dB, mean +0.23. Expected was about 0.3 (0.2 to 0.4); one of the three falls below that range.
+- **Against the third LORO seed alone the effect is small: +0.04 to +0.11 dB** (two suggestive, one noise). Expected was +0.15 to +0.40.
+  - Over the nine seed pairs it runs from +0.04 to +0.34 dB, mean +0.23 (arithmetic, not tested).
+  - Seeds 0 and 1, which gave "about 0.3 dB", are the two weaker LORO seeds on these AOIs.
+- **LORO seed 2 beats seeds 0 and 1 by about 0.2 dB on the unseen AOIs (suggestive). The expectation was noise.**
+  - Its config matches theirs except `seed`, and on the selection slice it was not consistently better: highest in 2 of 6 regions, by 0.003 and 0.03 dB, and up to 0.19 dB below the best elsewhere (experiments.md).
+  - So this reads as seed-to-seed variation that two seeds understated. "The two LORO seeds agree on average" (above) holds for seeds 0 and 1, not for the LORO model in general.
+  - From the spread of the three seeds, a 3-seed mean is still uncertain by roughly 0.07 dB (its standard error; rough).
+- **Per AOI, LORO's seed spread is larger than the full model's at some AOIs, not all.** With 3 seeds on both sides:
+  - As expected, it is much larger at Nagarjuna Sagar (1.36 against 0.40 dB), `jaisalmer_desert_town` (1.00 against 0.11) and `thar_dunes` (1.72 against 0.05).
+  - Over the 10 unseen AOIs it is larger at only 4 (median 0.19 against 0.15 dB), and at 18 of the 31 held-out AOIs (median 0.21 against 0.13).
+- **Per AOI against the LORO seed mean:** `jaisalmer_desert_town` (+0.58) and Nagarjuna Sagar (+0.51) are the largest (mean of the full seeds). `mandya_city` is the one AOI below zero (−0.03).
+- **Q.1 barely moves** with the LORO side averaged over 3 seeds: class mix +0.38 (p 0.28), band medians +0.57 (p 0.09).
+- **The pooled out-of-region gain (A1's LORO column) per LORO seed.** Added after seeing the result above, with no expectation written; reported as it came out.
+  - Seeds 1 and 2 were pooled over all 31 held-out AOIs exactly as Stage D pooled seed 0: `python -I evaluation/loro.py aggregate --name fus_s<N> --in-dir logs/postP5`, then `python -I evaluation/stats.py logs/postP5/loro_fus_s<N>_summary.json --cluster region --per-class` (6 region clusters, the same 15-claim family as Stage D). Files: `logs/postP5/loro_fus_s{1,2}_summary.{json,md}`, `logs/postP5/stats/stats_loro_fus_s{1,2}_region.{json,md}`.
+
+| LORO model, all 31 held-out AOIs (115 scenes), region CI | PSNR gain over the Gaussian fill | composite SSIM gain | downstream mIoU, model fill − Gaussian fill |
+|---|---|---|---|
+| seed 0 (Stage D, claim A1) | +0.19 [−0.24, +0.42], suggestive | +0.013, real | −0.007, noise |
+| seed 1 | +0.17 [−0.39, +0.45], noise | +0.012, suggestive | −0.006, noise |
+| seed 2 | +0.29 [−0.05, +0.49], suggestive | +0.013, real | +0.004, noise |
+
+  - **A1's out-of-region reading holds for every LORO seed:** the gain is about +0.2 dB (+0.17 to +0.29, mean +0.22, arithmetic) and is not established for any seed.
+  - Per region (PSNR gain, seeds 0 / 1 / 2): northwest −0.79 / −1.14 / −0.51, negative for all three; gulf −0.18 / −0.14 / +0.08, so around zero rather than clearly negative; the other four regions +0.34 to +0.54 for every seed.
+- **What this changes.** Q now reads: on identical pixels, a model trained without the AOI's region gains **about 0.2 dB less** (+0.18 to +0.25 against the mean of three LORO seeds, real for all three full seeds), and the masks do not matter. One LORO seed cannot size the effect: per seed it ranges from +0.04 to +0.34 dB.
 
 ## R. Post hoc (2026-12-08): real clouds on val, rc1 (val only, 6 AOIs; details in experiments.md, "real clouds on val, rc1")
 

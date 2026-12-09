@@ -116,6 +116,9 @@
   color: #ececef !important;
   border-color: #c3c3cb !important;
   font-family: var(--mono) !important;
+  /* MapLibre sets 10px; the scale is a reading, so it keeps the 12px floor */
+  font-size: 12px !important;
+  line-height: 1.4 !important;
 }
 
 .maplibregl-cooperative-gesture-screen {

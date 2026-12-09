@@ -4,6 +4,8 @@ Why. Claims Q / Q.2: on AOIs that neither model trained on, the full Stage A mod
 (LORO) model by about 0.3 dB on the same pixels. Q.1 (exploratory) found the per-AOI size leans with landscape
 similarity, not distance. Both readings asked for folds held out by landscape type instead of by region. This module
 builds them and compares the models on identical pixels.
+(Added 2026-12-09: with a third LORO seed for every fold, Q.2 revised the 0.3 dB to about 0.2 dB. The LORO side
+here is already the mean of every LORO seed on file, see loro_files.)
 
 Landscape type (fixed rule, chosen before any LOLO result): an AOI's dominant Dynamic World class in
 evaluation/folds/aoi_meta.json (class order Forest, Agriculture, Urban, Bare Land, Water). Over the 31 train + val AOIs
@@ -28,7 +30,8 @@ target scene then gets exactly the LORO mask the full and LORO models were score
     python -I evaluation/lolo.py check     # partition, sizes and test-AOI checks (reads only)
     python -I evaluation/lolo.py gap       # -> logs/postP5/lolo_gap.{json,md} (reads saved eval files; no compute)
 
-Train + val only. Statistics as everywhere else (evaluation/stats.py: AOI-cluster bootstrap, Holm per family).
+Train + val only. Statistics as everywhere else (evaluation/stats.py: AOI-cluster bootstrap, Holm per family). A
+claim with fewer than MIN_AOIS (3) target AOIs (agriculture per type: 1) is 'insufficient' and not tested.
 """
 from __future__ import annotations
 
@@ -53,6 +56,7 @@ TYPE_NAMES = ("forest", "agriculture", "urban", "bare", "water")  # aoi_meta cla
 FOLD_TYPES = ("forest", "water", "agriculture", "urban")
 SIZE_MATCHED = ("forest", "water", "agriculture")  # training-set size inside the LORO range (20-24 AOIs)
 LEVEL = "headline_25"
+MIN_AOIS = 3  # as stats.MIN_AOIS_WITH_CLASS and CLF_BENCH_MIN_AOIS: fewer target AOIs -> "insufficient", no test
 POST_DIR = os.path.join(ROOT, "logs", "postP5")
 STAGED_DIR = os.path.join(ROOT, "logs", "stageD")
 TYPES_PATH = os.path.join(L.FOLD_DIR, "lolo_types.json")
@@ -211,6 +215,21 @@ def collect(types_summary: Dict, post_dir: str = POST_DIR, staged_dir: str = STA
     return rows
 
 
+def family_verdicts(recs: List[Dict], min_aois: int = MIN_AOIS) -> List[Dict]:
+    """stats.family_verdicts over the claims with >= min_aois target AOIs; the others are 'insufficient' and leave the
+    Holm family. With one AOI the AOI-cluster bootstrap resamples the same AOI every time: a zero-width interval and the
+    smallest possible p, which the plain rule would call real (added 2026-12-09, before any LOLO result was computed)."""
+    testable = [r for r in recs if r.get("aoi", {}).get("n_aois", 0) >= min_aois]
+    S.family_verdicts(testable)
+    for r in recs:
+        if not any(r is t for t in testable):
+            n = r.get("aoi", {}).get("n_aois", 0)
+            r["verdict"] = "insufficient"
+            r["verdict_reasons"] = [f"only {n} target AOI(s) (< {min_aois}): no test, not in the Holm family"]
+            r.pop("p_aoi_adj", None)
+    return recs
+
+
 def analyse(rows: List[Dict], n_boot: int = S.DEFAULT_N_BOOT, seed: int = S.DEFAULT_SEED) -> Dict:
     def recs_for(sub, label):
         g = [r["aoi"] for r in sub]
@@ -224,13 +243,13 @@ def analyse(rows: List[Dict], n_boot: int = S.DEFAULT_N_BOOT, seed: int = S.DEFA
 
     primary = [r for r in rows if r["type"] in SIZE_MATCHED]
     fam1 = recs_for(primary, "size-matched folds (forest + water + agriculture)") if primary else []
-    S.family_verdicts(fam1)
+    family_verdicts(fam1)
     fam2 = []
     for t in FOLD_TYPES:
         sub = [r for r in rows if r["type"] == t]
         if sub:
             fam2 += recs_for(sub, t + (" (NOT size-matched: 13 training AOIs)" if t not in SIZE_MATCHED else ""))[:1]
-    S.family_verdicts(fam2)
+    family_verdicts(fam2)
     per_aoi = OrderedDict()
     for r in rows:
         a = per_aoi.setdefault(r["aoi"], {"type": r["type"], "region": r["region"], "scenes": 0,
@@ -250,6 +269,16 @@ def markdown(rep: Dict) -> str:
            f"Level {rep['level']}, {rep['n_scenes']} target scenes. Fill quality on synthetic clouds over cloud-free "
            "scenes, not ground truth. Positive LORO − LOLO = the model that never saw the landscape type does worse than "
            "the one that never saw the region.", ""]
+    if "n_boot" in rep:
+        out += [f"AOI-cluster bootstrap: {rep['n_boot']} draws, seed {rep['seed']}; claims with fewer than "
+                f"{rep.get('min_aois', MIN_AOIS)} target AOIs are 'insufficient' (no test). Inputs: "
+                f"{len(rep.get('inputs', []))} eval files (listed in the JSON).", ""]
+    if rep.get("types_not_evaluated") or rep.get("missing_targets"):
+        out += ["**Incomplete:** " + "; ".join(
+            [f"no LOLO eval yet for {', '.join(rep['types_not_evaluated'])}"] * bool(rep.get("types_not_evaluated"))
+            + [f"{t} lacks {', '.join(m)}" for t, m in rep.get("missing_targets", {}).items()]) + ".", ""]
+    if len(rep.get("seed_counts", [])) > 1:
+        out += ["Seed counts differ between AOIs (see the per-AOI table).", ""]
     for title, recs in (("Primary family (size-matched folds)", rep["primary"]), ("By landscape type", rep["by_type"])):
         if not recs:
             continue
@@ -261,19 +290,52 @@ def markdown(rep: Dict) -> str:
                        f"**{r.get('verdict', '')}** |")
         out.append("")
     out += ["## Per AOI (gain over the Gaussian fill, dB; seed means)", "",
-            "| AOI | type | region | scenes | full | LORO | LOLO | LORO − LOLO |", "|---|---|---|---|---|---|---|---|"]
+            "| AOI | type | region | scenes | full | LORO | LOLO | LORO − LOLO | seeds (full / LORO / LOLO) |",
+            "|---|---|---|---|---|---|---|---|---|"]
     for a, d in rep["per_aoi"].items():
         out.append(f"| {a} | {d['type']} | {d['region']} | {d['scenes']} | {d['full']:+.2f} | {d['loro']:+.2f} | "
-                   f"{d['lolo']:+.2f} | {d['loro_minus_lolo']:+.2f} |")
+                   f"{d['lolo']:+.2f} | {d['loro_minus_lolo']:+.2f} | "
+                   f"{' / '.join(str(d['n_seeds'].get(k, '?')) for k in ('full', 'loro', 'lolo'))} |")
     return "\n".join(out) + "\n"
+
+
+def input_files(types_summary: Dict, post_dir: str = POST_DIR, staged_dir: str = STAGED_DIR,
+                fold_types: Sequence[str] = FOLD_TYPES) -> List[str]:
+    """The eval files collect() reads (full, LORO and LOLO, every seed) for the types that have a LOLO eval, relative
+    to the project root where possible, for the report's provenance."""
+    out = set()
+    for t in fold_types:
+        for region in types_summary["folds"][t]["eval_regions"]:
+            lolo = lolo_files(t, region, post_dir)
+            if lolo:
+                out.update(lolo + full_files(region, post_dir) + loro_files(region, staged_dir, post_dir))
+    rel = []
+    for p in out:
+        r = os.path.relpath(p, ROOT) if os.path.splitdrive(p)[0] == os.path.splitdrive(ROOT)[0] else p
+        rel.append((p if r.startswith("..") else r).replace(os.sep, "/"))
+    return sorted(rel)
+
+
+def coverage(types_summary: Dict, rows: List[Dict], fold_types: Sequence[str] = FOLD_TYPES) -> Dict:
+    """What the analysis does not cover yet: types with no LOLO eval, target AOIs missing from an evaluated type, and
+    the seed counts in use (a partial run must say so, not silently analyse fewer AOIs)."""
+    seen = {t: {r["aoi"] for r in rows if r["type"] == t} for t in fold_types}
+    seeds = sorted({tuple(sorted(r["n_seeds"].items())) for r in rows})
+    return {"types_not_evaluated": [t for t in fold_types if not seen[t]],
+            "missing_targets": {t: sorted(set(types_summary["folds"][t]["targets"]) - seen[t])
+                                for t in fold_types if seen[t] and set(types_summary["folds"][t]["targets"]) - seen[t]},
+            "seed_counts": [dict(s) for s in seeds]}
 
 
 def run_gap(types_path: str = TYPES_PATH, post_dir: str = POST_DIR, staged_dir: str = STAGED_DIR,
             out_stem: Optional[str] = None, n_boot: int = S.DEFAULT_N_BOOT, seed: int = S.DEFAULT_SEED) -> Dict:
-    rows = collect(L.load_json(types_path), post_dir, staged_dir)
+    summary = L.load_json(types_path)
+    rows = collect(summary, post_dir, staged_dir)
     if not rows:
         raise SystemExit("no LOLO eval files yet (logs/postP5/loro_lolo_<type>_s<N>_<region>.json)")
     rep = analyse(rows, n_boot, seed)
+    rep.update(n_boot=n_boot, seed=seed, min_aois=MIN_AOIS, inputs=input_files(summary, post_dir, staged_dir),
+               **coverage(summary, rows))
     stem = out_stem or os.path.join(post_dir, "lolo_gap")
     with open(stem + ".json", "w", encoding="utf-8") as f:
         json.dump(rep, f, indent=1, default=float)

@@ -25,11 +25,15 @@ already seen P1's val numbers. So val is not perfectly clean. The leak is small 
 choices, not checkpoint selection for any P2 run), but it is real. The test split, used once in Phase 5,
 is the clean estimate: there the gain is +0.68 to +0.78 dB, as on val. Leave-one-region-out CV, which never selects on its held-out region, gives a
 smaller reconstruction gain than val: +0.19 dB against +0.69 dB (+0.41 dB on the same 6 AOIs; part of the gap is
-the different AOI mix). It is negative in the two arid regions, with confidence intervals that include 0.
+the different AOI mix). It is negative in the two arid regions, with confidence intervals that include 0. Post hoc,
+with three LORO seeds, the pooled gain is +0.17 to +0.29 dB (none real), northwest is negative for every seed, and
+gulf is around zero (−0.18 to +0.08).
 A post-hoc check on identical pixels (`docs/claims.md` section Q) shows that the same-AOI part is a model effect, not a
 cloud-mask artefact. On the 10 AOIs that neither model trained on, the full model (trained on AOIs from all six regions)
 beats each LORO fold model by +0.27 to +0.34 dB (real, 3 seeds), and a second LORO seed by +0.23 to +0.30 dB (real,
-3 seeds; section Q.2). The LORO models fit as many AOIs (20–24 vs 21).
+3 seeds; section Q.2). A third LORO seed came out about 0.2 dB better than the first two, so averaged over the three
+LORO seeds the margin is +0.18 to +0.25 dB (real, 3 seeds): about 0.2 dB, and one LORO seed cannot size it.
+The LORO models fit as many AOIs (20–24 vs 21).
 So LORO and val measure different things: transfer to a region with no training data, and transfer to new AOIs in
 regions the training set covers. A user mapping a new region should expect the LORO figure.
 
@@ -83,9 +87,11 @@ Everything was trained on one laptop CPU:
 - loss presets were swept only on the top-3 architectures (we assume no strong architecture × loss
   interaction outside them);
 - only rung-2 configurations have 3 seeds; earlier rungs are single-seed;
-- the LORO fold models have one seed in Stage D. A second seed, trained post hoc for the 5 folds that hold unseen
-  AOIs, agrees on average over their 28 held-out AOIs (−0.03 dB, noise) but moves single AOIs' gains by up to 1.7 dB
-  (`docs/claims.md` section Q.2);
+- the LORO fold models have one seed in Stage D. Two more seeds were trained post hoc for every fold. Seed 1 agrees
+  with seed 0 on average (−0.03 dB over 28 held-out AOIs, noise), but seed 2 is better than both by 0.10 to 0.13 dB on
+  all held-out AOIs and about 0.2 dB on the unseen ones (suggestive), and single AOIs' gains move by up to 1.7 dB
+  between seeds (`docs/claims.md` section Q.2). So a pooled LORO number from one seed can be off by 0.1–0.2 dB, and a
+  per-AOI one by much more;
 - there is no perceptual loss (it would need a large pretrained download, and covers RGB only).
 
 A GPU would let the same code train larger models for longer. The conclusions are about **small models on
@@ -106,11 +112,12 @@ this data**, not about SAR–optical fusion in general.
   report.
 - **Dashboard illustrations** run on one scene and one mask. They show behaviour, not evidence.
 ## Phase 5: what the one test run changed (2026-12-02; `docs/claims.md` section P)
-- The reconstruction gain is val-sized on test (+0.68 to +0.78 dB, real for all 3 seeds), not LORO-sized (+0.19).
+- The reconstruction gain is val-sized on test (+0.68 to +0.78 dB, real for all 3 seeds), not LORO-sized (+0.19;
+  +0.17 to +0.29 over three LORO seeds).
   Why test agrees with val and not with held-out regions cannot be tested on test (spent). It is not proximity: test AOIs
   are as far from the training AOIs as val's or farther (centre to centre, 3 km for the Dubai crop and 26–489 km for the
   rest; val 3 and 61–259 km). The post-hoc check above (`docs/claims.md` section Q) points to training coverage: on identical train + val pixels
-  a model trained without the AOI's region gains about 0.3 dB less, and val and test are both scored by a model trained
+  a model trained without the AOI's region gains about 0.2 dB less, and val and test are both scored by a model trained
   on all six regions.
 - **Land cover depends on the split.** The Stage A fill beats the Gaussian fill on test mIoU (+0.046 to +0.049, real
   for 2 of 3 seeds) as on val, but not in LORO. No fill trails both fills on test, the opposite of val's lean without Dubai.

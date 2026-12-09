@@ -533,3 +533,9 @@
   white-space: normal;
   line-height: 1.35;
 }
+
+/* hint text in every field: the muted ink (6.2:1 dark, 5.5:1 light), not the browser default grey (4.0:1 on a panel) */
+::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}

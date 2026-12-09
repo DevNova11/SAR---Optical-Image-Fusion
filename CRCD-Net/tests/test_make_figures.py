@@ -905,3 +905,159 @@ def test_loro_gap_is_val_only(tmp_path):
     (tmp_path / "postP5").mkdir()
     (tmp_path / "postP5" / "loro_gap_fullX.json").write_text("{}")
     assert "loro_gap" in MF.VAL_ONLY_SOURCES and MF.discover(src, str(tmp_path), "test") == []
+
+
+# ================================================================ post-Phase 5 LORO seed checks (train + val only)
+def _loro_seed_check_report(three=True):
+    """A real evaluation/loro_seed_check.py report on synthetic rows: 2 val AOIs, 1 selection AOI, 1 train AOI."""
+    K = _load_eval("loro_seed_check")
+    groups = {"v1": "val", "v2": "val", "s1": "selection", "t1": "train"}
+
+    def rows(shift):
+        out = []
+        for i, a in enumerate(sorted(groups)):
+            for d in ("2018", "2020", "2022"):
+                gp, bump = 20.0 + i, 0.01 * (zlib.crc32(f"{a}{d}{shift}".encode()) % 5)
+                out.append({"aoi": a, "date": d, "level": "headline_25", "hidden_frac": 0.25, "region": "r",
+                            "model": {"psnr": gp + shift + bump}, "gaussian_fill": {"psnr": gp}})
+        return out
+
+    fulls = {n: rows(0.6 + 0.05 * k) for k, n in enumerate(K.FULL_NAMES)}
+    if three:
+        rep = K.analyse_seeds({"loro_s0": rows(0.2), "loro_s1": rows(0.3), "loro_s2": rows(0.5)}, fulls, groups,
+                              n_boot=100, seed=0)
+    else:
+        rep = K.analyse(rows(0.2), rows(0.3), fulls, groups, n_boot=100, seed=0)
+    rep["regions"] = ["r"]
+    return rep
+
+
+def test_loro_seed_check_figures_replot_the_saved_records(tmp_path):
+    rep3, rep2 = _loro_seed_check_report(), _loro_seed_check_report(three=False)
+    post = tmp_path / "logs" / "postP5"
+    _dump(post / "loro_seed_check_3seeds.json", rep3, default=float)
+    _dump(post / "loro_seed_check.json", rep2, default=float)
+    out = tmp_path / "out"
+    res = MF.run(str(tmp_path / "logs"), str(out), only=["loro_seed_check"], n_boot=100)
+    src = res["sources"]["loro_seed_check"]
+    assert src["status"] == "ok" and len(src["inputs"]) == 2, src
+    # the two-seed file has no per-seed report, so only its forest plot is drawn
+    assert sorted(_figs(res, "loro_seed_check")) == ["loro_seed_check", "loro_seed_check_3seeds",
+                                                     "loro_seed_check_3seeds_by_aoi"]
+    by = {r["name"]: r for r in rep3["records"]}
+    rows = _rows(out / "loro_seed_check_3seeds.csv")
+    assert {r["claim"] for r in rows} == set(by)
+    for r in rows:
+        assert float(r["diff"]) == pytest.approx(by[r["claim"]]["mean_diff"], abs=1e-5)  # the CSV keeps 6 decimals
+        assert r["verdict"] == by[r["claim"]]["verdict"]
+    aoi_rows = _rows(out / "loro_seed_check_3seeds_by_aoi.csv")
+    assert [r["aoi"] for r in aoi_rows] == ["v1", "v2", "s1"]  # val first, then selection; train AOIs are not drawn
+    v1 = rep3["per_aoi"]["v1"]
+    assert float(aoi_rows[0]["loro_s2"]) == pytest.approx(v1["loro_s2"], abs=1e-5)
+    assert float(aoi_rows[0]["loro_range"]) == pytest.approx(v1["loro_spread"]["range"], abs=1e-5)
+
+
+def test_loro_seed_check_is_val_only(tmp_path):
+    src = {s.name: s for s in MF.SOURCES}["loro_seed_check"]
+    (tmp_path / "postP5").mkdir()
+    (tmp_path / "postP5" / "loro_seed_check_3seeds.json").write_text("{}")
+    assert "loro_seed_check" in MF.VAL_ONLY_SOURCES and MF.discover(src, str(tmp_path), "test") == []
+    assert [os.path.basename(p) for p in MF.discover(src, str(tmp_path))] == ["loro_seed_check_3seeds.json"]
+
+
+def test_only_keeps_the_other_sources_in_the_manifest_and_index(tmp_path):
+    post = tmp_path / "logs" / "postP5"
+    _dump(post / "loro_gap_fullX.json", _loro_gap_report(), default=float)
+    _dump(post / "loro_seed_check_3seeds.json", _loro_seed_check_report(), default=float)
+    logs, out = str(tmp_path / "logs"), tmp_path / "out"
+    full = MF.run(logs, str(out), n_boot=100)
+    assert full["sources"]["loro_gap"]["status"] == "ok" and "merged" not in full
+    part = MF.run(logs, str(out), only=["loro_seed_check"], n_boot=50)
+    man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert man["sources"]["loro_gap"]["figures"] == ["loro_gap_fullX", "loro_gap_fullX_by_aoi"]  # kept, not dropped
+    assert man["sources"]["loro_gap"]["n_boot"] == 100 and man["sources"]["loro_seed_check"]["n_boot"] == 50
+    assert {w["name"] for w in man["figures"]} == {w["name"] for w in full["figures"]}
+    assert man["merged"]["redrawn_sources"] == ["loro_seed_check"] and "loro_gap" in man["merged"]["kept_sources"]
+    assert part["merged"] == man["merged"]
+    index = (out / "README.md").read_text(encoding="utf-8")
+    assert "## loro_gap_fullX_by_aoi" in index and "## loro_seed_check_3seeds_by_aoi" in index
+    assert "only loro_seed_check redrawn" in index
+    # a manifest of another split is not merged into
+    m = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    (out / "manifest.json").write_text(json.dumps(dict(m, split="test")), encoding="utf-8")
+    again = MF.run(logs, str(out), only=["loro_seed_check"], n_boot=50)
+    assert "merged" not in again and list(again["sources"]) == ["loro_seed_check"]
+
+
+def test_merge_with_an_older_manifest_keeps_its_notes_once(tmp_path):
+    old = {"created": "2026-12-05T08:50:04", "logs": "logs", "split": "val", "n_boot": 2000, "seed": 0,
+           "sources": {"loro_gap": {"inputs": ["a"], "status": "ok", "figures": ["g1"]},
+                       "loro_seed_check": {"inputs": ["b"], "status": "ok", "figures": ["old_s"]}},
+           "figures": [{"name": "g1", "files": [], "caption": ""}, {"name": "old_s", "files": [], "caption": ""}],
+           "notes": ["old note", "shared note"]}
+    p = tmp_path / "manifest.json"
+    p.write_text(json.dumps(old), encoding="utf-8")
+    new = {"created": "2026-12-09T07:30:00", "logs": "logs", "split": "val", "n_boot": 100, "seed": 0,
+           "sources": {"loro_seed_check": {"inputs": ["b"], "status": "ok", "figures": ["new_s"], "notes": ["shared note"]}},
+           "figures": [{"name": "new_s", "files": [], "caption": ""}], "notes": ["shared note"]}
+    m = MF.merge_manifest(new, str(p))
+    assert [w["name"] for w in m["figures"]] == ["g1", "new_s"]  # SOURCES order: loro_gap, then loro_seed_check
+    assert m["sources"]["loro_gap"]["n_boot"] == 2000 and m["sources"]["loro_gap"]["created"] == old["created"]
+    assert m["notes"] == ["shared note", "old note"]
+    assert MF.merge_manifest(new, str(tmp_path / "missing.json")) is new
+
+
+# ================================================================ post-Phase 5 LOLO (train + val only)
+def _lolo_gap_report():
+    """A real evaluation/lolo.py report (analyse) on synthetic rows with the real target counts per landscape type
+    (forest 3, water 3, agriculture 1, urban 3), 3 scenes each."""
+    LO = _load_eval("lolo")
+    rows = []
+    for i, t in enumerate(LO.FOLD_TYPES):
+        for j in range(1 if t == "agriculture" else 3):
+            a = f"{t}_{j}"
+            for d in ("2018", "2020", "2022"):
+                g, bump = 20.0 + i + j, 0.01 * (zlib.crc32(f"{a}{d}".encode()) % 5)
+                rows.append({"type": t, "region": f"r{j}", "aoi": a, "date": d, "gauss": g, "full": g + 0.6 + bump,
+                             "loro": g + 0.3 + bump, "lolo": g + 0.1 + 2 * bump,
+                             "n_seeds": {"full": 3, "loro": 3, "lolo": 1}})
+    return LO.analyse(rows, n_boot=100, seed=0)
+
+
+def test_lolo_gap_figures_replot_the_saved_records(tmp_path):
+    rep = _lolo_gap_report()
+    post = tmp_path / "logs" / "postP5"
+    post.mkdir(parents=True)
+    _dump(post / "lolo_gap.json", rep, default=float)
+    out = tmp_path / "out"
+    res = MF.run(str(tmp_path / "logs"), str(out), only=["lolo_gap"], n_boot=100)
+    src = res["sources"]["lolo_gap"]
+    assert src["status"] == "ok" and len(src["inputs"]) == 1, src
+    assert _figs(res, "lolo_gap") == ["lolo_gap", "lolo_gap_by_aoi"]
+    recs = rep["primary"] + rep["by_type"]
+    rows = _rows(out / "lolo_gap.csv")
+    assert [r["claim"] for r in rows] == [r["name"] for r in recs]
+    assert [r["family"] for r in rows] == ["primary"] * len(rep["primary"]) + ["by type"] * len(rep["by_type"])
+    for r, rec in zip(rows, recs):
+        assert float(r["diff"]) == pytest.approx(rec["mean_diff"], abs=1e-5)
+        assert r["verdict"] == rec["verdict"]
+    aoi_rows = _rows(out / "lolo_gap_by_aoi.csv")
+    assert {r["aoi"] for r in aoi_rows} == set(rep["per_aoi"])
+    a = next(r for r in aoi_rows if r["aoi"] == "urban_1")
+    want = rep["per_aoi"]["urban_1"]
+    assert a["type"] == "urban" and float(a["lolo"]) == pytest.approx(want["lolo"], abs=1e-5)
+    assert float(a["loro_minus_lolo"]) == pytest.approx(want["loro_minus_lolo"], abs=1e-5)
+    assert a["n_seeds_lolo"] == "1" and a["n_seeds_full"] == "3"
+    assert MF._lolo_label(rep["by_type"][0]["name"]) == "LORO − LOLO, forest"
+    agri = next(r for r in rows if r["family"] == "by type" and "agriculture" in r["claim"])
+    assert agri["verdict"] == "insufficient" and agri["n_aois"] == "1"  # one AOI: described, not tested
+    assert MF._lolo_label(rep["by_type"][-1]["name"]) == "LORO − LOLO, urban (13 training AOIs, not size-matched)"
+
+
+def test_lolo_gap_is_val_only_and_skips_without_files(tmp_path):
+    src = {s.name: s for s in MF.SOURCES}["lolo_gap"]
+    (tmp_path / "postP5").mkdir()
+    assert MF.discover(src, str(tmp_path)) == []
+    (tmp_path / "postP5" / "lolo_gap.json").write_text("{}")
+    assert "lolo_gap" in MF.VAL_ONLY_SOURCES and MF.discover(src, str(tmp_path), "test") == []
+    assert [os.path.basename(p) for p in MF.discover(src, str(tmp_path))] == ["lolo_gap.json"]

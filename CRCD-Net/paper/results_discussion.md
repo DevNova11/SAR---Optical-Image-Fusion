@@ -11,8 +11,8 @@ change detection, using 38 AOIs in India and the UAE and CPU-sized models. A fus
 63-architecture search on training AOIs beats a Gaussian gap fill by +0.67 to +0.72 dB PSNR on validation and, in a
 single pre-registered test run, by +0.68 to +0.78 dB, real for all three seeds. A post-hoc check with real clouds on
 the validation AOIs keeps the gain (+0.66 to +0.72 dB). Out of region (leave-one-region-out)
-the gain shrinks to +0.19 dB and is only suggestive. A post-hoc check on identical pixels traces this to training
-coverage: a model trained without the AOI's region gains about 0.3 dB less, while the evaluation masks make no
+the gain shrinks to +0.19 dB and is only suggestive (+0.17 to +0.29 over three LORO seeds, none real). A post-hoc check on identical pixels traces this to training
+coverage: a model trained without the AOI's region gains about 0.2 dB less, while the evaluation masks make no
 difference. A better fill transfers only partly to land cover: about +0.05 mIoU on validation and test, but noise out
 of region. Change-detection F1 rises by 0.01 to 0.03, but no change claim is real over all AOIs of either split. SAR is what keeps
 cloudy land cover usable (removing it costs a classifier 0.25 to 0.28 mIoU), and losing the current SAR image is the
@@ -27,15 +27,22 @@ fill gain would vanish without SAR and that the land-cover gain would be real fo
   composite SSIM, real ×3 (A1, A2). It beats the P2 CRCDNet baseline by +0.36 dB, real (A3). Without Dubai the gains
   rise to +0.74 to +0.80 dB. Figures: `figures/fusion_gain_psnr.png`, `figures/stageA_leaderboard.png`.
 - **Out of region (LORO, 6 regions).** +0.19 dB, suggestive (region CI [−0.24, +0.42]); composite SSIM +0.013, real.
+  Post hoc, the LORO models of seeds 1 and 2 give +0.17 (noise) and +0.29 dB (suggestive), so the gain is about
+  +0.2 dB and not established for any seed; their composite SSIM gains are suggestive (+0.012) and real (+0.013)
+  (section Q.2).
   On the same 6 val AOIs LORO still gives +0.41 dB, so roughly half the drop comes from the AOIs themselves and half from
   the different AOI mix. Post hoc, on identical pixels (section Q):
   - On the 10 AOIs neither model trained on, the full model beats the LORO fold models by +0.27 to +0.34 dB, real for all
     3 seeds; on the 6 val AOIs alone the margin is +0.29 to +0.37.
   - Against a second LORO seed, trained later for the 5 folds that hold these AOIs, the margin is +0.23 to +0.30 dB
-    (real for all 3 full seeds, positive on 9 of 10 AOIs), so the size holds (section Q.2).
+    (real for all 3 full seeds, positive on 9 of 10 AOIs).
+  - A third LORO seed for every fold came out about 0.2 dB better than the first two (suggestive). Averaged over the
+    three LORO seeds the margin is +0.18 to +0.25 dB, real for all 3 full seeds; against the third seed alone it is
+    +0.04 to +0.11. So the effect is real and about 0.2 dB, and one LORO seed cannot size it (section Q.2).
   - The cloud masks change the full model's val gain by only −0.11 to −0.02 dB (noise).
   - So the same-AOI part of the drop is a model effect.
-  Figures: `figures/loro_fus_regions.png`, `figures/loro_gap_fullA_s0.png`.
+  Figures: `figures/loro_fus_regions.png`, `figures/loro_gap_fullA_s0.png`, `figures/loro_seed_check_3seeds.png`,
+  `figures/loro_seed_check_3seeds_by_aoi.png`.
 - **Test (7 AOIs, one run).** +0.78 / +0.68 / +0.72 dB, real ×3 (s0 CI [+0.33, +1.40]); composite SSIM +0.017 to
   +0.022, real ×3; +0.38 dB over P2 CRCDNet, real (T1–T3). The gain is val-sized, not LORO-sized. Per AOI the median
   gain is about +0.55 dB; KRS reservoir gains +1.9 to +2.4 dB, as the reservoir Nagarjuna Sagar does on val (+1.86).
@@ -128,13 +135,14 @@ protocols, the cloud masks and the model:
   models by +0.27 to +0.34 dB (real for all 3 seeds; +0.18 to +0.24 without Nagarjuna Sagar). The full model fits 21
   training AOIs from all six regions (4 more are held out to choose checkpoints); each LORO model fits 20–24 AOIs from
   the other five regions. Against a second LORO seed for the same folds the margin is +0.23 to +0.30 dB, still real
-  for all 3 full seeds (section Q.2).
+  for all 3 full seeds. Averaged over three LORO seeds it is +0.18 to +0.25 dB, real for all 3 full seeds; the third
+  LORO seed alone trails the full model by only +0.04 to +0.11 (section Q.2).
 - *Distance does not explain it.* The per-AOI effect does not grow with the extra distance to training (Spearman −0.14
   to +0.37, 10 AOIs).
 - *Landscape similarity may (exploratory; section Q.1).* The effect tends to be larger where only the full model
   trained on a closer landscape: Spearman +0.55 by class mix and +0.64 by band medians (mean of seeds, 10 AOIs; Holm p
   0.09 and 0.10 over the two measures, the second chosen after the first). With the LORO side averaged over two seeds
-  both weaken (+0.35 and +0.52; section Q.2). The largest single effect, Nagarjuna Sagar, is explained by neither, and
+  both weaken (+0.35 and +0.52), and over three seeds they stay there (+0.38 and +0.57; section Q.2). The largest single effect, Nagarjuna Sagar, is explained by neither, and
   much of it was the seed-0 LORO model.
 
 Val and test are both scored by the full model, so they measure transfer to new AOIs in regions the training set
@@ -177,6 +185,6 @@ PSNR, confirmed on a pre-registered test split and, post hoc, on real clouds ove
 that gain does not reach land-cover maps or change
 detection. SAR availability, not reconstruction quality, decides how usable cloudy scenes are. The out-of-region gap
 (+0.19 dB in LORO vs +0.7 dB on val and test) is a training-coverage effect: on identical pixels, a model that saw no
-AOI from the target region gains about 0.3 dB less (post hoc; checked against two LORO seeds). Which regions or
+AOI from the target region gains about 0.2 dB less (post hoc; averaged over three LORO seeds). Which regions or
 landscape types close that gap is the main question for follow-up work; a first exploratory check leans towards
 landscape similarity but cannot settle it with 10 AOIs, and it weakens with a second LORO seed.

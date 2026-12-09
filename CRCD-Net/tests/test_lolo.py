@@ -134,3 +134,56 @@ def test_collect_skips_types_not_yet_evaluated(fake_logs):
     summary = {"folds": dict(summary["folds"], water={"targets": ["nagarjuna_sagar"], "eval_regions": ["east_coast"]})}
     rows = LO.collect(summary, post, staged, fold_types=("forest", "water"))
     assert {r["type"] for r in rows} == {"forest"}
+
+
+def test_a_type_with_one_target_aoi_is_insufficient_and_leaves_the_holm_family():
+    """Agriculture has one target AOI (telangana_rural): its bootstrap has no spread, so no verdict is drawn from it."""
+    rows = []
+    for t, aois in (("forest", ("f1", "f2", "f3")), ("water", ("w1", "w2", "w3")), ("agriculture", ("a1",))):
+        for i, a in enumerate(aois):
+            for j, d in enumerate(("2019", "2020", "2021")):
+                bump = 0.05 * ((i + j) % 3)
+                rows.append({"type": t, "region": "r", "aoi": a, "date": d, "gauss": 20.0, "full": 20.8 + bump,
+                             "loro": 20.5 + bump, "lolo": 20.1 + 2 * bump, "n_seeds": {"full": 3, "loro": 3, "lolo": 2}})
+    rep = LO.analyse(rows, n_boot=500, seed=0)
+    by = {r["name"].split("@ ")[1].split(" ")[0]: r for r in rep["by_type"]}
+    agri = by["agriculture"]
+    assert agri["aoi"]["n_aois"] == 1 and agri["verdict"] == "insufficient"
+    assert "p_aoi_adj" not in agri and "no test" in agri["verdict_reasons"][0]
+    for t in ("forest", "water"):
+        assert by[t]["verdict"] != "insufficient" and by[t]["family_size"] == 2  # Holm over the two testable types
+    assert all(r["family_size"] == 3 for r in rep["primary"])  # the pooled family has 7 AOIs: all tested
+    assert "insufficient" in LO.markdown(rep)
+
+
+def test_run_gap_records_its_inputs_and_bootstrap(fake_logs, tmp_path):
+    summary, post, staged = fake_logs
+    later = {"targets": ["nagarjuna_sagar"], "eval_regions": ["east_coast"]}  # no LOLO eval yet: not read
+    summary = {"folds": dict(summary["folds"], water=later, agriculture=later, urban=later)}
+    types_path = tmp_path / "types.json"
+    types_path.write_text(json.dumps(summary))
+    stem = str(tmp_path / "gap")
+    rep = LO.run_gap(str(types_path), post, staged, out_stem=stem, n_boot=100, seed=0)
+    assert rep["n_boot"] == 100 and rep["seed"] == 0 and rep["min_aois"] == 3
+    names = sorted(os.path.basename(p) for p in rep["inputs"])
+    assert names == sorted(f"{k}_{r}.json" for k in ("loro_fullA_s0", "loro_fus", "loro_fus_s1", "loro_lolo_forest_s0")
+                           for r in ("east_coast", "western_ghats"))
+    saved = json.load(open(stem + ".json", encoding="utf-8"))
+    md = open(stem + ".md", encoding="utf-8").read()
+    assert saved["inputs"] == rep["inputs"] and "100 draws, seed 0" in md
+    assert rep["types_not_evaluated"] == ["water", "agriculture", "urban"] and rep["missing_targets"] == {}
+    assert rep["seed_counts"] == [{"full": 1, "lolo": 1, "loro": 2}]
+    assert "**Incomplete:** no LOLO eval yet for water, agriculture, urban." in md and "| 1 / 2 / 1 |" in md
+
+
+def test_run_gap_names_a_target_missing_from_the_lolo_eval(fake_logs, tmp_path):
+    summary, post, staged = fake_logs
+    _write(os.path.join(post, "loro_lolo_forest_s0_east_coast.json"),
+           [_scene("custom_18p6600_81p2000", "2020-01-01", 21.2)], "east_coast")  # godavari_delta not scored
+    later = {"targets": ["nagarjuna_sagar"], "eval_regions": ["east_coast"]}
+    summary = {"folds": dict(summary["folds"], water=later, agriculture=later, urban=later)}
+    types_path = tmp_path / "types.json"
+    types_path.write_text(json.dumps(summary))
+    rep = LO.run_gap(str(types_path), post, staged, out_stem=str(tmp_path / "gap"), n_boot=50, seed=0)
+    assert rep["missing_targets"] == {"forest": ["godavari_delta"]}
+    assert "forest lacks godavari_delta" in LO.markdown(rep)

@@ -56,6 +56,10 @@ Claude Code's `.claude/launch.json` (in `IDP/`) has two entries: `crcd-web-api` 
 
 JSON responses of 2 kB or more are gzipped when the client sends `Accept-Encoding: gzip`.
 
+The built app at `/app/` is cached by name: files under `assets/` carry a content hash in their name, so they are
+served with `max-age` of one year and `immutable`. `index.html`, the page routes and the other root files
+(favicon) are sent with `no-cache` and `max-age=0`, so a new build shows on the next load.
+
 The comparison reuses `dashboard/methods.py` unchanged: the same checkpoint discovery and preference order, the
 same env vars (`CRCD_FUSION_CKPT`, `CRCD_CLASSIFIER_CKPT`), `run_methods` / `score` (fills pasted into hidden
 pixels only) and `make_cloud_mask`. Change types and transition counts come from
@@ -105,7 +109,9 @@ from the true optical for every optical panel, so a dark fill looks dark.
   lifted for the same). Every chart has a hover tooltip and a table with the same numbers. Segmented controls,
   the Provenance tabs and the date scrubber are keyboard groups whose focus follows the arrow keys; the
   before/after swipe is a keyboard slider. Collapsed content is `inert`. Each page sets the document title and
-  moves focus to the page on navigation.
+  moves focus to the page on navigation. No text is below 12 px, the MapLibre scale bar included (it ships at
+  10 px), and placeholder text uses the muted ink (6.2:1 dark, 5.5:1 light) instead of the browser's grey. The
+  impeccable detector finds nothing on any of the six pages, Provenance with a run shown included.
 - **Responsive.** At 900 px and below the rail becomes a bar across the top with the pages in a scrolling row
   (the current one scrolled into view); grids stack at 720 px. Checked at 390, 768 and 1440 px with no sideways
   scrolling.
@@ -121,7 +127,7 @@ from the true optical for every optical panel, so a dark fill looks dark.
 
 ### Tests
 
-    python -I -m pytest -q tests/test_web_api.py     # 40 tests, synthetic GeoTIFFs + fake models + synthetic logs
+    python -I -m pytest -q tests/test_web_api.py     # 41 tests, synthetic GeoTIFFs + fake models + synthetic logs
     cd web && npm test                                # 57 vitest tests in 9 files (formatting, router, colours, results
                                                       # selectors, live-area parsing, provenance wording, Segmented,
                                                       # the shared site header and picker, page preloading)
@@ -145,5 +151,5 @@ from the true optical for every optical panel, so a dark fill looks dark.
 6. A client can choose only checkpoints that discovery found, never arbitrary paths.
 7. Inference runs one scene at a time with 2 torch threads (`CRCD_WEB_THREADS`); nothing trains or evaluates dataset-wide.
 8. Results read `logs/` (eval, landcover/classifier benchmarks, p2/e0 runs, stageA, stories) and degrade per file when one is missing or broken.
-9. Verified (2026-12-08): 40 pytest API tests and 57 vitest tests pass, the type-check and build pass, and all six pages were captured at 1440 and 390 px on real data.
+9. Verified (2026-12-09): 41 pytest API tests and 57 vitest tests pass, the type-check and build pass, and all six pages were captured at 1440 and 390 px on real data.
 10. To run: `python -m flask --app app run --port 5000`, then `cd web && npm run dev`; or `npm run build` and open http://127.0.0.1:5000/app/.

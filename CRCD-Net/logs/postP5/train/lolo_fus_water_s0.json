@@ -1,0 +1,88 @@
+{
+ "name": "lolo_fus_water_s0",
+ "config": {
+  "arch": "flex",
+  "depth": 5,
+  "base": 64,
+  "fusion": "early",
+  "sar_branch": "separate",
+  "head": "refine",
+  "loss": "l1_ssim",
+  "use_sar": true,
+  "use_optical": true,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "iters": 1500,
+  "batch": 8,
+  "patch": 128,
+  "lr": 0.002,
+  "seed": 0,
+  "split": "v2",
+  "protocol": "P2",
+  "select_aois": [
+   "godavari_delta",
+   "kolar_town",
+   "jaisalmer_desert_town",
+   "anantapur_city"
+  ]
+ },
+ "params": 66752680,
+ "sec_per_it": 4.981277585029602,
+ "sec_per_it_mean": 4.96486374727885,
+ "eval_sec": 36.60221588611603,
+ "iters_done": 1500,
+ "seconds": 7669,
+ "select": {
+  "iter": 1500,
+  "psnr": 21.4394904991244,
+  "ssim": 0.4240850037396784,
+  "rmse": 0.043614176513668855,
+  "sam_deg": 6.973318637702757
+ },
+ "history": [
+  {
+   "iter": 250,
+   "psnr": 21.09362573300422,
+   "ssim": 0.41207560842786417,
+   "rmse": 0.04550541780619401,
+   "sam_deg": 7.001824318250108
+  },
+  {
+   "iter": 500,
+   "psnr": 21.23625087758344,
+   "ssim": 0.4157302228912375,
+   "rmse": 0.04479895441151292,
+   "sam_deg": 6.835788535542782
+  },
+  {
+   "iter": 750,
+   "psnr": 21.230327993576914,
+   "ssim": 0.4199674756777976,
+   "rmse": 0.044778843981635154,
+   "sam_deg": 7.160939682227175
+  },
+  {
+   "iter": 1000,
+   "psnr": 21.34930008173707,
+   "ssim": 0.4222989922977708,
+   "rmse": 0.04417993580607653,
+   "sam_deg": 6.8773604338539
+  },
+  {
+   "iter": 1250,
+   "psnr": 21.409966965190527,
+   "ssim": 0.4231216369442029,
+   "rmse": 0.04375963719756627,
+   "sam_deg": 6.806474437875133
+  },
+  {
+   "iter": 1500,
+   "psnr": 21.4394904991244,
+   "ssim": 0.4240850037396784,
+   "rmse": 0.043614176513668855,
+   "sam_deg": 6.973318637702757
+  }
+ ],
+ "final": true,
+ "weights": "fusion\\weights\\postP5\\lolo_fus_water_s0.pt"
+}

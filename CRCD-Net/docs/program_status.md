@@ -1,6 +1,6 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-08 23:28. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2026-12-09 12:32. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
 > **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints still match.
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
@@ -44,6 +44,7 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
+- **9 Dec 12:32:** the LORO seeds are all done (04:56; stage summary "three LORO seeds" below). 6 of the 8 LOLO models are trained and scored: water, forest, agriculture and urban s0 (by 09:40), water and forest s1 (by 12:01). The last two train now: agriculture s1 from 11:44 (iteration 500 of 1500 at 12:29) and urban s1 from 12:01 (iteration 350). At 4.7–5.2 s/it they should end, with scoring, around 14:10. A loading check at 12:32 (counts only, no result computed) found all 10 target AOIs (38 scenes) and the full, LORO and LOLO files on identical pixels. The app holds the laptop awake while this session's workers run. Then `python -I evaluation/lolo.py gap`.
 - **8 Dec 17:10, changed 17:24:** parallel workers with 6 threads each (user: "do multiple process at the same time"). All post hoc, train + val only.
   - 17:24: down from 3 workers to 2. With 3, two of the jobs averaged about 13.5 s/it and were still slowing, which would have run past the 6 h timeout. The stopped northwest run was put back in the queue (experiments.md, run log).
   - **First, the remaining LORO fusion seeds** (6 left; this line said 5 until 17:24, which was a miscount): seed 2 for deccan_south, gulf, northwest and western_ghats, then seeds 1 and 2 for tn_coast. The east_coast seed-2 run is done.
@@ -54,8 +55,8 @@ python -I -u program/run_jobs.py
     - Each model is scored on the region folds that hold its targets.
     - Expectations were written before the runs (experiments.md, "leave-one-landscape-out").
     - Log: `logs/postP5/lolo_runs.log`. Analysis afterwards: `python -I evaluation/lolo.py gap`.
-  - **22:33:** the laptop was in Modern Standby 18:24:47–22:07:23 (Windows System log), which would have let the 6 h timeouts kill deccan_south and gulf at about 22:56. Their timeout wrappers and worker loops were stopped by hand; the two trainings were not touched and run on without a timeout (adopted by `loro_adopt.sh`, which then resumes the queue). At 23:15: deccan_south at iteration 1050 of 1500, gulf at 900.
-  - 14 runs are left (6 LORO, 8 LOLO). At 2 at a time and the 17:33 speed, that is roughly 18–20 h. The 15–20 h estimate written at 17:10 assumed 3 workers at full speed. The laptop must stay on and awake with the app open; a closed app stops the workers. The scripts skip finished work, so restarting resumes.
+  - **22:33:** the laptop was in Modern Standby 18:24:47–22:07:23 (Windows System log), which would have let the 6 h timeouts kill deccan_south and gulf at about 22:56. Their timeout wrappers and worker loops were stopped by hand; the two trainings were not touched and run on without a timeout (adopted by `loro_adopt.sh`, which then resumes the queue). At 23:15: deccan_south at iteration 1050 of 1500, gulf at 900. At 00:19 on 9 Dec: deccan_south finished training at 00:16:56 (`.done` written) and its evaluation is running; gulf is at iteration 1300.
+  - 14 runs were left at 22:33 (6 LORO, 8 LOLO). At 2 at a time and the 17:33 speed, that is roughly 18–20 h. The 15–20 h estimate written at 17:10 assumed 3 workers at full speed. The laptop must stay on and awake with the app open; a closed app stops the workers. The scripts skip finished work, so restarting resumes.
 - **8 Dec 16:35:** post hoc, val only: **real clouds, rc1** (claims R; stage summary below).
 - **5 Dec 23:19:** post hoc, train + val only: **the LORO seed check on all 10 unseen AOIs** (claims Q.2).
   - Seed-1 LORO fusion models for northwest and western_ghats (20:51–23:12, both exit 0), decided after seeing the 8-AOI result. `evaluation/loro_seed_check.py` gained `--regions`/`--out-stem` (5 tests); the 8-AOI files are kept and reproduce byte for byte.
@@ -133,6 +134,18 @@ python -I -u program/run_jobs.py
   - Their job plans are queued here once reviewed.
 
 
+## Stage summary: three LORO seeds (2026-12-09 07:15; post hoc, train + val only; details in claims.md Q.2 and experiments.md)
+1. Question: is Q's model effect (the full model beats leave-one-region-out models by "about 0.3 dB" on identical unseen-AOI pixels) still that size with a third LORO seed? Expectations were written at 2026-12-07 21:42, before the runs finished.
+2. Runs: LORO seed 2 for all 6 regions and seed 1 for tn_coast, same recipe (configs identical except seed), 2 workers × 6 threads, done 2026-12-09 04:56; all exit 0.
+3. New: `evaluation/loro_seed_check.py --three-seeds` (3 new tests, 8 in the file); output `logs/postP5/loro_seed_check_3seeds.{json,md}`. Holm over 10 claims, AOI-cluster bootstrap.
+4. Result: against the mean of three LORO seeds the full model wins by +0.18 to +0.25 dB, real for all 3 full seeds, on 9–10 of 10 unseen AOIs. The direction holds.
+5. **The size drops to about 0.2 dB, not 0.3.** Expectation 2 (0.2 to 0.4) is met for 2 of 3 full seeds; full s2 is just below.
+6. **Missed:** against LORO s2 alone the margin is only +0.04 to +0.11 (expected +0.15 to +0.40), and LORO s2 beats LORO s0 and s1 by +0.23 and +0.19 on the unseen AOIs (suggestive; expected noise).
+7. No recipe or selection difference explains seed 2's lead, so the LORO seeds simply vary more than two seeds showed; seeds 0 and 1, which gave 0.3 dB, are the weaker two. The 2026-12-05 "Next" note said a third seed would only refine per-AOI readings; it changed the headline size.
+8. Per AOI, the LORO spread over 3 seeds is much larger than the full model's at `thar_dunes`, Nagarjuna Sagar and `jaisalmer_desert_town` (as expected), but larger at only 4 of 10 unseen AOIs overall. Q.1's correlations barely move (+0.38, +0.57). Added afterwards: A1's pooled out-of-region gain per LORO seed is +0.19 / +0.17 / +0.29 dB (region clusters, none real), so "about +0.2 dB, not established" holds; northwest is negative for every seed, gulf around zero (−0.18 to +0.08).
+9. Updated to "about 0.2 dB": claims Q, Q.1, Q.2; experiments.md; paper drafts (introduction, results_discussion, limitations) and the rebuilt `paper/report.md`; MODEL_CARD; stageD_results; the `evaluation/lolo.py` docstring. The whole Python suite passes (412 tests in 24 files, run 07:30–07:36). New figures `figures/loro_seed_check_3seeds{,_by_aoi}.png` (new `make_figures.py` source). A first `--only` draw overwrote the untracked figure index; it was restored by a full redraw (281 figures, all 14 sources ok), and `--only` now merges instead (experiments.md).
+10. Not committed yet. The LOLO analysis (`evaluation/lolo.py`) already averages all LORO seeds on file, so it will use all three.
+
 ## Stage summary: web app cleanup (2026-12-08 23:28; front end and API only, no model or score changed; details in docs/webapp.md)
 1. Asked: "optimise everything", "clean and structure it out", keep every function. Six pages, one cleanup agent per page plus shared files, then an independent finish review.
 2. Structure: the rail groups Home / Study sites / Evidence / Outside the study; each page leads with its answer, one caveat, numbered figures, detail collapsed. Explorer, Change and Provenance share one header and site picker (`components/SiteHeader.tsx`).
@@ -143,7 +156,7 @@ python -I -u program/run_jobs.py
 7. Provenance no longer serves the August per-hotspot prose (API and cached manifests); a test checks it.
 8. Accessibility: 12 px text floor, 65-character prose, focus moves with arrow keys in segmented controls, tabs and the scrubber, collapsed content is inert, page titles and focus follow navigation.
 9. Tests: 64 pytest (web API + dashboard) and 57 vitest pass, type-check and build pass; pages captured at 1440, 768 and 390 px. Afterwards (user: "yes do both"): three unused components deleted, `web/DESIGN.md` rewritten from the shipped app, accent tokens renamed `--amber*` → `--accent*`, unused font packages and the italic font dropped, page code preloaded from the menu on hover or focus, light theme and 768 px checked.
-10. Committed and pushed on 2026-12-09 (see git log). The Flask server on port 5000 (started by another session) needs a restart to pick up the API changes.
+10. Committed and pushed on 2026-12-09 (see git log). The Flask server on port 5000 (started by another session) needs a restart to pick up the API changes. Then (2026-12-09 00:19, user: "do more"; not committed yet): the built app at `/app/` sends hashed `assets/` as cached for a year and `immutable`, and `index.html` with `no-cache` (1 new test, 65 pytest pass); the MapLibre scale text went from 10 to 12 px and placeholder text to the muted ink (6.2:1); the impeccable detector finds nothing on all six pages.
 
 ## Stage summary: real clouds on val, rc1 (2026-12-08 16:35; post hoc, val only; details in claims.md section R)
 1. Question: does the fill gain survive real clouds? Until now every number used synthetic masks on cloud-free scenes.
@@ -326,13 +339,18 @@ python -I -u program/run_jobs.py
 9. Lost time: Windows Update restart (~6 h), battery suspend (~15 h), idle at the barrier (~2.5 h).
 10. Stage A relaunched 04:33 on 25 Nov: rung 0, then Stage B, then the rest of Stage A.
 
-## Next (as of 2026-12-05 23:19)
-- The user: review the results; merge `helper/dashboard-docs` into `master` if wanted (nothing has been pushed); commit the web UI files (theirs); decide whether the web Results tab shows composite SSIM.
+## Next (as of 2026-12-09 07:31)
+- **When the LOLO runs finish (about 14:00–14:30 if the laptop stays awake):** `python -I evaluation/lolo.py gap` and `python -I make_figures.py --only lolo_gap` (figure source ready since 07:44; since 07:47 a claim with fewer than 3 target AOIs, i.e. agriculture per type, is 'insufficient', see experiments.md), check it against the expectations written 2026-12-08 17:08 (experiments.md), then claims, the paper drafts, the report and a stage summary here. The LORO side there is already the mean of all three LORO seeds.
+- **Tests (2026-12-09 07:59):** 417 Python tests pass: the full suite at 07:44–07:52 (414), then the changed files again on the final code (test_lolo 12, test_make_figures 28, test_loro_seed_check 8, test_build_report 5). Web: tsc clean, 57 vitest, build passes (no web change since 00:19).
+- **Not committed yet (2026-12-09):** the three-LORO-seed revision (code, tests, docs, paper, figures source), the LOLO figure source and the LOLO single-AOI fix and the web round of 00:19 (built-app caching, text floor). The branch was last pushed to GitHub `ml-change-detection` at `3dbe3f2`.
+- The Flask server on port 5000 (started by another session) needs a restart to serve the current API.
+- For the user to decide (found 2026-12-09 07:47): `stats.verdict` has no minimum-AOI floor for scalar metrics, so a claim on 1 AOI gets a zero-width interval and p about 0.0002 and could be called real. No saved verdict is affected (every one in `logs/` has at least 3 AOIs). The floor was added only in `lolo.py`, where agriculture has 1 target AOI; the frozen rule in `stats.py` and `docs/final_protocol.md` is unchanged.
+- Earlier (2026-12-05), still open: the user reviews the results; merge `helper/dashboard-docs` into `master` if wanted; decide whether the web Results tab shows composite SSIM.
 - Report: a first full draft is assembled (`paper/report.md`, built by `python -I tools/build_report.py`). The user should read it; edit the drafts, not the report.
 - Never committed, reason not recorded: 11 older Stage B/C val logs in `logs/` (`change_benchmark_*_val.json`, `classifier_benchmark_stageB*_val.json`, about 28 MB). The user's call.
 - Optional, not needed for the current claims:
-  - the remaining LORO fusion seeds: seed 1 for tn_coast and seed 2 for all six (7 runs, about 70 min each, about 8 h of CPU). The unseen-AOI claims already have two LORO seeds (claims Q.2); only per-AOI readings and the all-held-out row would gain;
-  - a real test of the landscape-type explanation needs folds held out by landscape type, not region (claims Q.1 and Q.2);
+  - ~~the remaining LORO fusion seeds~~: done 2026-12-09 04:56. Contrary to this note, they changed the headline: Q's size is about 0.2 dB, not 0.3 (claims Q.2, "Three LORO seeds");
+  - a real test of the landscape-type explanation needs folds held out by landscape type, not region (claims Q.1 and Q.2): running now as LOLO (see Running);
   - ~~the real-cloud export~~: done for val on 7 Dec (claims R). Train AOIs were not exported.
 
 ## Plan as of 23 Nov (all done; kept for the record)

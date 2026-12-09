@@ -1,7 +1,8 @@
 """Make every report figure from result files already saved in logs/ (no training, no inference, no data/ reads).
 
     python -I make_figures.py                       # all sources found in logs/ -> figures/
-    python -I make_figures.py --only fusion_eval landcover_benchmark --n-boot 4000
+    python -I make_figures.py --only fusion_eval landcover_benchmark --n-boot 4000   # the other sources stay in
+                                                    # manifest.json and README.md as they were
     python -I make_figures.py --list                # show which sources exist and what each one makes
     python -I make_figures.py --logs results --out figures/test --split test --allow-test   # Phase 5 test figures
 
@@ -27,6 +28,10 @@ Sources (add new result formats by appending to SOURCES):
     stageD_stress         logs/stageD/stress_<name>.json       Stage D stress curves + paired deltas vs baseline
     stageD_uncertainty    logs/stageD/uncertainty_<name>.json  Stage D binned std vs error, risk-coverage, AUROC
     loro_gap              logs/postP5/loro_gap_<full>.json     post-Phase 5: full model vs LORO models, same pixels
+    loro_seed_check       logs/postP5/loro_seed_check*.json    post-Phase 5: the same against LORO models of several
+                          seeds; the three-seed file also gets per-AOI gains per seed
+    lolo_gap              logs/postP5/lolo_gap*.json           post-Phase 5: LORO vs leave-one-landscape-out models,
+                          same pixels, and per-AOI gains of the full, LORO and LOLO models
 
 All land-cover numbers are agreement with Dynamic World weak labels; all reconstruction numbers are on synthetic
 clouds over cloud-free scenes. Captions in figures/README.md say so.
@@ -1586,6 +1591,14 @@ def fig_loro(paths: List[str], ctx: Ctx):
                      "when AOIs of a region are correlated). Verdicts per evaluation/stats.py, Holm within each.", [p])
 
 
+def _claim_rows(recs: List[Dict]) -> List[Dict]:
+    """CSV rows of saved stats records, as the post-Phase 5 LORO figures write them (one row per claim)."""
+    return [{"claim": r["name"], "metric": r["metric"], "diff": r["mean_diff"], "aoi_ci_lo": r["aoi"]["ci"][0],
+             "aoi_ci_hi": r["aoi"]["ci"][1], "aoi_p_holm": r.get("p_aoi_adj"),
+             "frac_aois_improved": r.get("effect", {}).get("frac_aois_improved"), "verdict": r.get("verdict"),
+             "n_aois": r["aoi"].get("n_aois")} for r in recs]
+
+
 def fig_loro_gap(paths: List[str], ctx: Ctx):
     """Post-Phase 5 LORO-gap analysis (evaluation/loro_gap.py, logs/postP5/loro_gap_<full>.json): the full Stage A model
     vs the LORO fold models on identical pixels, and the mask effect. Re-plots the saved records (no new statistics)."""
@@ -1600,10 +1613,7 @@ def fig_loro_gap(paths: List[str], ctx: Ctx):
         if not recs:
             ctx.notes.append(f"{os.path.basename(p)}: no records, skipped")
             continue
-        rows = [{"claim": r["name"], "metric": r["metric"], "diff": r["mean_diff"], "aoi_ci_lo": r["aoi"]["ci"][0],
-                 "aoi_ci_hi": r["aoi"]["ci"][1], "aoi_p_holm": r.get("p_aoi_adj"),
-                 "frac_aois_improved": r.get("effect", {}).get("frac_aois_improved"), "verdict": r.get("verdict"),
-                 "n_aois": r["aoi"].get("n_aois")} for r in recs]
+        rows = _claim_rows(recs)
         ps = [r for r in recs if r["metric"] == "psnr"]
         fig = charts.forest_plot([{"name": r["name"].replace(" [psnr]", ""), "diff": r["mean_diff"], "ci": r["aoi"]["ci"],
                                    "verdict": r.get("verdict")} for r in ps],
@@ -1629,6 +1639,106 @@ def fig_loro_gap(paths: List[str], ctx: Ctx):
                        "nearest_train_km_loro": pa[a].get("nearest_train_km_loro")} for a in aois],
                      "Per-AOI mean PSNR gain over the Gaussian fill (25% cloud). Val AOIs first, then the 4 selection-slice "
                      "AOIs (no val-protocol run, so no first bar). Missing bars are gaps, not zeros.", [p])
+
+
+def fig_loro_seed_check(paths: List[str], ctx: Ctx):
+    """Post-Phase 5 LORO seed checks (evaluation/loro_seed_check.py, logs/postP5/loro_seed_check*.json): the full Stage A
+    model against LORO models of several seeds on identical pixels. Re-plots the saved records (no new statistics). A
+    file with three LORO seeds ('loro_seeds' in the report) also gets a per-AOI chart: each LORO seed's gain and the full
+    model's mean gain, with the full model's min-max over its seeds as the error bar."""
+    loaded = load_guarded(paths, ctx)
+    if not loaded:
+        raise Skip("no loro_seed_check files")
+    for p, d in loaded:
+        name = stem_of(p)
+        recs = [r for r in d.get("records", []) if r.get("metric") == "psnr"]
+        if not recs:
+            ctx.notes.append(f"{os.path.basename(p)}: no records, skipped")
+            continue
+        rows = _claim_rows(recs)
+        fig = charts.forest_plot([{"name": r["name"].replace(", same pixels", "").replace(" [psnr]", ""),
+                                   "diff": r["mean_diff"], "ci": r["aoi"]["ci"], "verdict": r.get("verdict")} for r in recs],
+                                 title=f"Full model vs LORO models of several seeds, same pixels ({name})",
+                                 xlabel="PSNR difference, dB (AOI-cluster 95% CI)", figsize=(10.5, 0.42 * len(recs) + 1.4))
+        ctx.save(fig, name, rows,
+                 "Post hoc, train + val only. The full Stage A model and the LORO fold models of each seed scored on the "
+                 "SAME hidden pixels (25% cloud); 'unseen' = AOIs neither model trained on (6 val + 4 selection-slice). "
+                 f"Regions: {', '.join(d.get('regions', []))}. Verdicts: evaluation/stats.py, Holm over the file's claims.",
+                 [p])
+        seeds, fulls, pa = d.get("loro_seeds"), d.get("full_models", []), d.get("per_aoi", {})
+        aois = sorted((a for a, r in pa.items() if r.get("group") in ("val", "selection")),
+                      key=lambda a: (pa[a]["group"] != "val", a))
+        if not (seeds and fulls and aois):
+            continue
+        full_vals = {a: [pa[a][f] for f in fulls if _fin(pa[a].get(f))] for a in aois}
+        full_label = f"full model, mean of {len(fulls)} seeds"
+        vals = {full_label: [float(np.mean(full_vals[a])) if full_vals[a] else None for a in aois]}
+        vals.update({k.replace("loro_s", "LORO seed "): [pa[a].get(k) for a in aois] for k in seeds})
+        errs = {full_label: [(min(full_vals[a]), max(full_vals[a])) if full_vals[a] else (None, None) for a in aois]}
+        fig = charts.grouped_bars(vals, aois, ylabel="PSNR gain over Gaussian fill (dB)", errors=errs,
+                                  title=f"Gain over the Gaussian fill per LORO seed, AOIs neither model trained on ({name})",
+                                  figsize=(10.5, 3.8))
+        ctx.save(fig, f"{name}_by_aoi",
+                 [{"aoi": a, "group": pa[a]["group"], "region": pa[a].get("region"),
+                   **{k: pa[a].get(k) for k in list(seeds) + list(fulls)},
+                   "loro_range": (pa[a].get("loro_spread") or {}).get("range"),
+                   "full_range": (pa[a].get("full_spread") or {}).get("range")} for a in aois],
+                 "Per-AOI mean PSNR gain over the Gaussian fill (25% cloud), val AOIs first, then the 4 selection-slice "
+                 "AOIs. The first bar is the full model's mean over its seeds, with its min-max over those seeds; the "
+                 "others are one LORO model each. Reconstruction of synthetic-cloud pixels, not ground truth.", [p])
+
+
+def _lolo_label(name: str) -> str:
+    """A short plot label for an evaluation/lolo.py claim name (the CSV keeps the full name)."""
+    for a, b in ((" model vs ", " − "), (" model, same pixels @ ", ", "), (" [psnr]", ""),
+                 ("size-matched folds (forest + water + agriculture)", "size-matched folds"),
+                 ("(reference: claims Q)", "(reference, claims Q)"),
+                 ("(NOT size-matched: 13 training AOIs)", "(13 training AOIs, not size-matched)")):
+        name = name.replace(a, b)
+    return name
+
+
+def fig_lolo_gap(paths: List[str], ctx: Ctx):
+    """Post-Phase 5 leave-one-landscape-out analysis (evaluation/lolo.py gap, logs/postP5/lolo_gap*.json): the LORO,
+    LOLO and full models on identical pixels of each target scene. Re-plots the saved records (no new statistics): one
+    forest plot of the primary (size-matched) family and the per-type family, and the per-AOI gain of each model."""
+    loaded = load_guarded(paths, ctx)
+    if not loaded:
+        raise Skip("no lolo_gap files")
+    series = (("full model", "full"), ("LORO model (never saw the region)", "loro"),
+              ("LOLO model (never saw the landscape type)", "lolo"))
+    for p, d in loaded:
+        name = stem_of(p)
+        fams = [("primary", r) for r in d.get("primary", [])] + [("by type", r) for r in d.get("by_type", [])]
+        fams = [(f, r) for f, r in fams if r.get("metric") == "psnr" and _fin(r.get("mean_diff"))]
+        if not fams:
+            ctx.notes.append(f"{os.path.basename(p)}: no records, skipped")
+            continue
+        fig = charts.forest_plot([{"name": _lolo_label(r["name"]), "diff": r["mean_diff"], "ci": r.get("aoi", {}).get("ci", [np.nan, np.nan]),
+                                   "verdict": r.get("verdict")} for f, r in fams],
+                                 title=f"Never saw the landscape type vs never saw the region, same pixels ({name})",
+                                 xlabel="PSNR difference, dB (AOI-cluster 95% CI)", figsize=(10.5, 0.42 * len(fams) + 1.4))
+        ctx.save(fig, name, [{"family": f, **row} for (f, _), row in zip(fams, _claim_rows([r for _, r in fams]))],
+                 "Post hoc, train + val only. Each target scene scored by the full Stage A model, the LORO model that "
+                 "never saw its region and the LOLO model that never saw its landscape type, on the SAME hidden pixels "
+                 "(25% cloud); each model is its seed mean. Positive LORO - LOLO = the model without the landscape type "
+                 "does worse. Holm within each family: 'primary' = the size-matched folds (forest, water, agriculture) "
+                 "pooled, 'per type' = LORO vs LOLO for each type (urban trains on fewer AOIs). Synthetic clouds, not "
+                 "ground truth.", [p])
+        pa = d.get("per_aoi", {})
+        aois = sorted(pa, key=lambda a: (pa[a].get("type", ""), pa[a].get("region", ""), a))
+        if not aois:
+            continue
+        fig = charts.grouped_bars({lab: [pa[a].get(k) for a in aois] for lab, k in series},
+                                  [f"{a} ({pa[a].get('type', '?')})" for a in aois],
+                                  ylabel="PSNR gain over Gaussian fill (dB)",
+                                  title=f"Gain over the Gaussian fill per target AOI ({name})", figsize=(10.5, 3.8))
+        ctx.save(fig, f"{name}_by_aoi",
+                 [{"aoi": a, "type": pa[a].get("type"), "region": pa[a].get("region"), "scenes": pa[a].get("scenes"),
+                   **{k: pa[a].get(k) for _, k in series}, "loro_minus_lolo": pa[a].get("loro_minus_lolo"),
+                   **{f"n_seeds_{k}": (pa[a].get("n_seeds") or {}).get(k) for _, k in series}} for a in aois],
+                 "Per target AOI, the mean PSNR gain over the Gaussian fill (25% cloud) of each model's seed mean, "
+                 "grouped by landscape type. Synthetic-cloud pixels, not ground truth.", [p])
 
 
 def fig_stress(paths: List[str], ctx: Ctx):
@@ -2146,12 +2256,14 @@ SOURCES = [
     Source("stageD_stress", ["stageD/stress_*.json"], fig_stress),
     Source("stageD_uncertainty", ["stageD/uncertainty_*.json"], fig_uncertainty),
     Source("loro_gap", ["postP5/loro_gap_*.json"], fig_loro_gap, exclude=["*_without_*"]),
+    Source("loro_seed_check", ["postP5/loro_seed_check*.json"], fig_loro_seed_check),
+    Source("lolo_gap", ["postP5/lolo_gap*.json"], fig_lolo_gap),
 ]
 
 
 # Sources that a test run never produces (training logs, Stage A search, LORO, held-out stories). With --split test
 # they find nothing, so the catch-all "training" pattern (*.json) cannot pick up Phase 5 or stats files.
-VAL_ONLY_SOURCES = ("training", "stageA", "stageD_loro", "story", "change_stories", "loro_gap")
+VAL_ONLY_SOURCES = ("training", "stageA", "stageD_loro", "story", "change_stories", "loro_gap", "loro_seed_check", "lolo_gap")
 
 
 def patterns_for(src: Source, split: str = "val") -> List[str]:
@@ -2183,14 +2295,16 @@ def discover(src: Source, logs: str, split: str = "val") -> List[str]:
 def run(logs: str, out: str, only: Optional[Sequence[str]] = None, n_boot: int = 2000, seed: int = 0,
         formats: Sequence[str] = ("png",), allow_test: bool = False, split: str = "val") -> Dict:
     ctx = Ctx(logs, out, n_boot, seed, formats, allow_test, split=split)
-    report = {"created": datetime.datetime.now().isoformat(timespec="seconds"), "logs": os.path.relpath(logs, ROOT),
+    created = datetime.datetime.now().isoformat(timespec="seconds")
+    report = {"created": created, "logs": os.path.relpath(logs, ROOT),
               "split": split, "n_boot": n_boot, "seed": seed, "sources": {}}
     for src in SOURCES:
         if only and src.name not in only:
             continue
         paths = discover(src, logs, split)
-        entry = {"inputs": [os.path.relpath(p, ROOT).replace(os.sep, "/") for p in paths]}
-        before = len(ctx.written)
+        entry = {"inputs": [os.path.relpath(p, ROOT).replace(os.sep, "/") for p in paths],
+                 "created": created, "n_boot": n_boot, "seed": seed}
+        before, notes_before = len(ctx.written), len(ctx.notes)
         if not paths:
             entry["status"] = "skipped: no input files"
         else:
@@ -2203,9 +2317,12 @@ def run(logs: str, out: str, only: Optional[Sequence[str]] = None, n_boot: int =
                 entry["status"] = f"error: {type(exc).__name__}: {exc}"
                 entry["traceback"] = traceback.format_exc(limit=4)
         entry["figures"] = [w["name"] for w in ctx.written[before:]]
+        entry["notes"] = ctx.notes[notes_before:]
         report["sources"][src.name] = entry
     report["figures"] = ctx.written
     report["notes"] = ctx.notes
+    if only:
+        report = merge_manifest(report, os.path.join(out, "manifest.json"))
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
@@ -2213,9 +2330,47 @@ def run(logs: str, out: str, only: Optional[Sequence[str]] = None, n_boot: int =
     return report
 
 
+def merge_manifest(report: Dict, path: str) -> Dict:
+    """A partial run (--only) must not drop the other sources from figures/manifest.json and README.md: keep the
+    previous manifest's entries, figures and notes for every source this run did not redraw. A previous manifest of
+    another split or logs folder is not merged (this run's sources are then all it lists)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return report
+    if old.get("split", "val") != report["split"] or old.get("logs") != report["logs"]:
+        return report
+    old_figs = {w["name"]: w for w in old.get("figures", [])}
+    legacy = not all("notes" in e for e in old.get("sources", {}).values())
+    sources, figures, notes, kept = {}, [], [], []
+    for src in SOURCES:
+        if src.name in report["sources"]:
+            e = report["sources"][src.name]
+            figures += [w for w in report["figures"] if w["name"] in e["figures"]]
+        elif src.name in old.get("sources", {}):
+            e = dict(old["sources"][src.name])
+            e.setdefault("created", old.get("created"))
+            e.setdefault("n_boot", old.get("n_boot"))
+            e.setdefault("seed", old.get("seed"))
+            figures += [old_figs[n] for n in e.get("figures", []) if n in old_figs]
+            kept.append(src.name)
+        else:
+            continue
+        sources[src.name] = e
+        notes += e.get("notes", [])
+    if legacy:  # a manifest written before notes were kept per source: its notes cannot be split by source
+        notes = report["notes"] + [n for n in old.get("notes", []) if n not in report["notes"]]
+    return dict(report, sources=sources, figures=figures, notes=notes,
+                merged={"previous_created": old.get("created"), "kept_sources": kept,
+                        "redrawn_sources": [n for n in sources if n not in kept]})
+
+
 def write_index(report: Dict, out: str):
     lines = ["# Figures (generated by `make_figures.py` -- do not edit by hand)", "",
-             f"Generated {report['created']} from `{report['logs']}/` (bootstrap n={report['n_boot']}, seed={report['seed']}).",
+             f"Generated {report['created']} from `{report['logs']}/` (bootstrap n={report['n_boot']}, seed={report['seed']})"
+             + (f"; only {', '.join(report['merged']['redrawn_sources'])} redrawn, the other sources kept from "
+                f"{report['merged']['previous_created']}." if report.get("merged") else "."),
              "", ("**Test split (Phase 5):** figures from the one signed-off test run. Verdicts and CIs for the "
                   "pre-registered claims are in `docs/claims.md`, section P. "
                   if report.get("split") == "test" else

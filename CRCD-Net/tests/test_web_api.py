@@ -421,6 +421,22 @@ def test_spa_route_and_app_registration(env):
     assert r.status_code == 200 and r.mimetype == "text/javascript"  # module workers need a JS MIME type
 
 
+def test_built_app_caching(env):
+    """Hashed build assets are cached for a year as immutable; the page shell is revalidated on every visit."""
+    c = env["client"]
+    dist = env["tmp"] / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>CRCD-Net</title>")
+    (dist / "assets" / "index-AbC123.js").write_text("console.log(1)")
+    (dist / "favicon.svg").write_text("<svg/>")
+    a = c.get("/app/assets/index-AbC123.js")
+    assert a.cache_control.max_age == 31536000 and a.cache_control.immutable
+    for url in ("/app/", "/app/explorer", "/app/favicon.svg"):
+        r = c.get(url)
+        assert r.status_code == 200 and r.cache_control.no_cache and r.cache_control.max_age == 0, url
+        assert not r.cache_control.immutable, url
+
+
 def test_main_app_registers_web_blueprints():
     import app as main_app
 
