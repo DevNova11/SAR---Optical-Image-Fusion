@@ -416,4 +416,4 @@ After the one test run, three recipe changes were tried on the Stage A winner (D
   - Means over the 3 seeds: val +0.12; real clouds +0.03; radar missing +0.25 over Stage A and +0.23 over the Gaussian fill; land cover +0.002 mIoU.
   - The radar-missing lead over the Stage A model shrinks seed by seed (+0.44 real, +0.20 suggestive, +0.11 noise); I had expected +0.15 to +0.50 for seed 2. What holds on all 3 seeds: with the current radar missing, v2 stays above the Gaussian fill (+0.16 to +0.29 dB) and the Stage A model does not (−0.15 to +0.05).
   - Changes no decision.
-- **Not covered.** The test split (spent), change detection with v2, land cover under real clouds and with the radar missing, train AOIs, and a LORO check of seed 2 (it was scored on val, the real cloudy val pairs and radar missing only).
+- **Not covered.** The test split (spent), change detection with v2, land cover under real clouds and with the radar missing, train AOIs, and a LORO check of seed 2 (it was scored on val, the real cloudy val pairs and radar missing only). A third LORO seed of the v2 recipe is training since 2026-12-28 15:01 (descriptive; it cannot change S8's decision).

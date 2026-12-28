@@ -119,7 +119,7 @@ fill gain would vanish without SAR and that the land-cover gain would be real fo
   The seeds disagree in sign on two of these three, so we read none of them as an improvement. A third seed, trained
   after the decision and descriptive only, gives +0.16 dB on val (suggestive), +0.10 dB on real clouds (noise) and
   −0.005 mIoU (noise): over three seeds, +0.12 dB on val and +0.03 dB on real clouds.
-- **Its one clear gain is the worst failure in 1.5.** With the current SAR missing, v2 stays above the Gaussian fill
+- **Its clearest gain is in the worst failure of 1.5.** With the current SAR missing, v2 stays above the Gaussian fill
   (+0.29 dB real and +0.25 dB suggestive; S4), where the Stage A model ends no better than it (−0.15 to +0.05 dB, noise
   for all three seeds). That is +0.44 (real) and +0.20 dB (suggestive) over the Stage A model (S5). The third seed
   shrinks it: +0.16 dB over the Gaussian fill (suggestive) and +0.11 dB over the Stage A model (noise), below the

@@ -1,6 +1,6 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-28 11:55. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2026-12-28 23:26. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
 > **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints still match.
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
@@ -55,7 +55,8 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
-- **28 Dec 11:55: nothing is running; every queued job is done (71 of 71, none failed).** v2 seed 2 (descriptive) is in and logged (stage summary below); program M is complete. The workers wait idle and exit after 30 h with nothing to do.
+- **28 Dec 15:02: a third LORO seed of the v2 recipe is training (descriptive; changes no decision).** `train_loro_v2_<region>_s2`, two at a time from 15:01 (east_coast, gulf), then northwest + deccan_south, then tn_coast + western_ghats; about 4.5–5.3 h each, so all 6 by about 06:00–07:00 on 29 Dec, then evals, `agg`, `stats` and `loro_vs_v2_s2` (about 30 min). State at 23:26: east_coast (19:41) and gulf (19:49) done; northwest and deccan_south past iteration 1700 of 3000, slower (about 7 s/it against 5.5; the CPU ran at 74 % of its rated speed at 21:20, results unaffected), so now expected about 07:30. Expectation written 15:00 (experiments.md section M): v2 s2 − Stage A recipe −0.10 to +0.20 dB, most likely about +0.05. The web app reads LORO seeds 0 and 1 only, so its decision and default cannot move. Keep-awake hold and the throttling opt-out run until about 13:00 on 29 Dec; on the charger.
+- (superseded 28 Dec 15:02) **28 Dec 11:55: nothing is running; every queued job is done (71 of 71, none failed).** v2 seed 2 (descriptive) is in and logged (stage summary below); program M is complete. The workers wait idle and exit after 30 h with nothing to do.
 - (superseded 28 Dec 11:55) **28 Dec 08:53: program M is decided. v2 was kept and is the web app's default fill. v2 seed 2 (descriptive only) is training.** LORO seed 1, v2 − Stage A recipe: −0.027 dB [−0.105, +0.086], noise; seed mean with seed 0 +0.049 dB ≥ −0.10, kept (claims.md S8, experiments.md section M; stage summary below).
   - `WEB_DEFAULT_FUSION` = `fusion/weights/postP5/m3_long3k_sardrop_s0.pt`: the Explorer and real-clouds default, labelled post hoc and never scored on test. Checked in the browser.
   - Left in the queue: `train_m3_long3k_sardrop_s2` (from 08:40, about 4 s/it, so done about 12:15), then its val eval and stats, real-cloud and stress runs. They are logged against the 21 Dec 17:57 expectation and change no decision.
@@ -196,7 +197,7 @@ python -I -u program/run_jobs.py
 5. Evaluation Fig. 3 "How far the gain carries" reads the saved robustness stats (real clouds, unseen regions, unseen landscape types, missing radar; radar now one dot per seed with its interval). A new fold shows program M (each candidate against the Stage A model, the rule's choice, the LORO check as it lands), and the Explorer offers v2 as a non-default, labelled option.
 6. Accuracy fixes: the live-area notes said "synthetic clouds" on every page (wrong on Change and in real-cloud mode); each page now says what its scores are. Each Explorer comparison and its ZIP README now name the fill model and classifier used, marking any fill model that is not the study's; the Explorer lists a program M weights file only after its training finished.
 7. Bug fix: two identical requests at once could fail with "Access is denied" on Windows (seen as an HTTP 500 on the Change page); the second now keeps the first's identical result.
-8. Tests: the full Python suite, 473 passed, none failed (last run 2026-12-28 08:51–08:56, after the v2 default switch was set; before that 472 on 27 Dec, after the checkpoint labels, Fig. 3 radar rows, stress_vs one-file mode, the v2 option, the program M panel, stats.py --downstream, the keep switch, the model names in results, the job-list checker and the LORO region breakdown); web pytest 45 API + 12 real-cloud + 4 cache + 4 robustness among them; vitest 77 pass (28 Dec: + the Home page's short fill-model name); type-check passes; pages checked at desktop width and 375 px.
+8. Tests: the full Python suite, 473 passed, none failed (last run 2026-12-28 14:59–15:05, after the seed-2 docs; the run before, 08:51–08:56, was after the v2 default switch was set; before that 472 on 27 Dec, after the checkpoint labels, Fig. 3 radar rows, stress_vs one-file mode, the v2 option, the program M panel, stats.py --downstream, the keep switch, the model names in results, the job-list checker and the LORO region breakdown); web pytest 45 API + 12 real-cloud + 4 cache + 4 robustness among them; vitest 77 pass (28 Dec: + the Home page's short fill-model name); type-check passes; pages checked at desktop width and 375 px.
 9. Nothing about the models changed; live areas stay outside the study and their pairs go to data/live/real_clouds/ (untracked).
 10. Two temp folders from the failed requests remain in web_cache/change/ (`*.tmp`); they are harmless cache leftovers, kept because deleting files is the user's call.
 
@@ -429,7 +430,12 @@ python -I -u program/run_jobs.py
 9. Lost time: Windows Update restart (~6 h), battery suspend (~15 h), idle at the barrier (~2.5 h).
 10. Stage A relaunched 04:33 on 25 Nov: rung 0, then Stage B, then the rest of Stage A.
 
-## Next (as of 2026-12-21 09:03)
+## Next (as of 2026-12-28 14:59)
+- Program M is complete: v2 chosen (21 Dec), kept by the LORO rule and made the web default (28 Dec 08:47), seed 2 logged (28 Dec 11:55). Since 15:01 a third LORO seed of the v2 recipe is training (Running, above).
+- **Committed and pushed 2026-12-28** (user: "push till now", twice): 11:21, local `d256bec9` = GitHub `ml-change-detection` `5853f2a` (program M decision, web default, queue tools); 12:28, local `0b2d4b15` = GitHub `02000bf` (v2 seed 2 logged, claims softened; 47 files, checked file by file against the local commit). Weights, `data/`, `web_cache/` and `figures/` stay local. Third push, 23:26 (user: "push till now"): the edits since then, the 15 queued LORO seed-2 jobs and the logs of its two finished trainings; the logs of runs still training are left out.
+- Still the user's call: the `stats.verdict` minimum-AOI floor (below); Windows Update and Defender (left alone); the power mode while plugged in (changed for the runs; it was Best power efficiency); two `.tmp` folders in `web_cache/change/` and `web_cache/` not being git-ignored; two near-duplicate live areas; about 534 MB of `.stopped_*` weight copies; merging `helper/dashboard-docs`.
+
+## Next (as of 2026-12-21 09:03; superseded 2026-12-28)
 - **Program M, automatic from here** (experiments.md section M, "Decision and LORO check automated"): seed-1 trainings of `m1_long3k` and `m3_long3k_sardrop` (until about 12:30 and 13:15), their evals and stats, the m1 stress, then `m2_sardrop` s0 and s1, then `decide_v2` applies the fixed rule (`logs/postP5/m_decision.md`). With a winner, its recipe is trained on the 6 LORO folds, seed 0 then seed 1 (about 4.5 h per fold at 3000 iterations, 2 at a time), and `loro_vs_v2_s<N>` states the keep rule. Without one, the LORO jobs are skipped.
 - After that, by hand: log the decision and the LORO result; if v2 is kept, add it to the web app's fill options labelled post hoc (not tested on the test split) and decide whether it becomes the default; update claims (a new post-hoc section), MODEL_CARD and the paper drafts.
 - Web, done 20–21 Dec: real-cloud mode (Explorer) and Fig. 3 (Evaluation). Both read saved files; neither shows a test site.

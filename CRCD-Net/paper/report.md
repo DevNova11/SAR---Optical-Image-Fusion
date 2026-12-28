@@ -498,7 +498,7 @@ val Bare Land. Otherwise the difference is **suggestive** if any unadjusted p < 
   The seeds disagree in sign on two of these three, so we read none of them as an improvement. A third seed, trained
   after the decision and descriptive only, gives +0.16 dB on val (suggestive), +0.10 dB on real clouds (noise) and
   −0.005 mIoU (noise): over three seeds, +0.12 dB on val and +0.03 dB on real clouds.
-- **Its one clear gain is the worst failure in 1.5.** With the current SAR missing, v2 stays above the Gaussian fill
+- **Its clearest gain is in the worst failure of 1.5.** With the current SAR missing, v2 stays above the Gaussian fill
   (+0.29 dB real and +0.25 dB suggestive; S4), where the Stage A model ends no better than it (−0.15 to +0.05 dB, noise
   for all three seeds). That is +0.44 (real) and +0.20 dB (suggestive) over the Stage A model (S5). The third seed
   shrinks it: +0.16 dB over the Gaussian fill (suggestive) and +0.11 dB over the Stage A model (noise), below the
@@ -715,7 +715,9 @@ this data**, not about SAR–optical fusion in general.
   val. Its only check on held-out ground is LORO on train + val. Every claim in this report is the Stage A model's.
   That LORO check kept it as the web app's default fill (2026-12-28: seed mean +0.05 dB against the Stage A recipe,
   within the 0.10 dB tolerance), which is a check that it does no worse out of region, not evidence that it does
-  better. A user of the web app therefore sees, by default, a fill model with no test score.
+  better. A user of the web app therefore sees, by default, a fill model with no test score. A third seed, trained after
+  the decision, shrinks v2's one apparent advantage (the current radar missing) to noise against the Stage A model
+  (+0.11 dB); what holds on all three seeds is only that v2 stays above the Gaussian fill there.
 
 ### 6.8 Phase 5: what the one test run changed (2026-12-02; `docs/claims.md` section P)
 - The reconstruction gain is val-sized on test (+0.68 to +0.78 dB, real for all 3 seeds), not LORO-sized (+0.19;
