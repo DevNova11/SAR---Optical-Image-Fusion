@@ -1,6 +1,6 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-28 08:53. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2026-12-28 11:55. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
 > **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints still match.
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
@@ -55,7 +55,8 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
-- **28 Dec 08:53: program M is decided. v2 was kept and is the web app's default fill. v2 seed 2 (descriptive only) is training.** LORO seed 1, v2 − Stage A recipe: −0.027 dB [−0.105, +0.086], noise; seed mean with seed 0 +0.049 dB ≥ −0.10, kept (claims.md S8, experiments.md section M; stage summary below).
+- **28 Dec 11:55: nothing is running; every queued job is done (71 of 71, none failed).** v2 seed 2 (descriptive) is in and logged (stage summary below); program M is complete. The workers wait idle and exit after 30 h with nothing to do.
+- (superseded 28 Dec 11:55) **28 Dec 08:53: program M is decided. v2 was kept and is the web app's default fill. v2 seed 2 (descriptive only) is training.** LORO seed 1, v2 − Stage A recipe: −0.027 dB [−0.105, +0.086], noise; seed mean with seed 0 +0.049 dB ≥ −0.10, kept (claims.md S8, experiments.md section M; stage summary below).
   - `WEB_DEFAULT_FUSION` = `fusion/weights/postP5/m3_long3k_sardrop_s0.pt`: the Explorer and real-clouds default, labelled post hoc and never scored on test. Checked in the browser.
   - Left in the queue: `train_m3_long3k_sardrop_s2` (from 08:40, about 4 s/it, so done about 12:15), then its val eval and stats, real-cloud and stress runs. They are logged against the 21 Dec 17:57 expectation and change no decision.
 - (superseded 28 Dec) **27 Dec 17:55: the LORO check of v2 is on seed 1; seed 0 is in (interim, changes nothing).** Seed 0, v2 − Stage A recipe, pooled out of region: **+0.126 dB** [−0.079, +0.387], suggestive, inside the expected −0.15 to +0.15. It is ahead in 3 of 6 regions, and most of the gain is northwest (about +0.02 dB without it; claims.md S8, experiments.md section M). The laptop was powered off on 22 Dec 09:39 and stayed off until 27 Dec 17:51. That killed both seed-1 trainings at iteration ~2700 of 3000, and the queue falsely marked one of them done. The partial files are kept as copies (`*.stopped_20261222_0939.*`), the job runs again under a new name, and every remaining training and eval now checks the trainer's own finish marker. Workers restarted 17:55; at first 8–9 s/it (a Defender scan, and Windows throttling of the hidden worker processes; opted out per process from 18:50, now about 6 s/it, experiments.md section M); seed-1 comparison expected about 10:00 on 28 Dec, then the keep decision (mean of both seeds ≥ −0.10 dB), then v2 seed 2 (descriptive). Keep-awake hold restarted for 72 h. It cannot stop a shutdown from the Start menu: please leave the laptop on and plugged in until the queue log says it is done.
@@ -150,6 +151,18 @@ python -I -u program/run_jobs.py
   - Stage D: leave-one-region-out folds and evaluator, stress tests, ensemble uncertainty.
   - Their job plans are queued here once reviewed.
 
+
+## Stage summary: v2 seed 2, descriptive (2026-12-28 11:55; post hoc, val only; details in experiments.md section M, claims.md section S)
+1. Question: does a third seed of v2 confirm seeds 0 and 1? Trained after the keep decision, so it changes no decision; expectation written 21 Dec 17:57.
+2. Val, v2 s2 − Stage A s2: +0.156 dB [−0.046, +0.431], suggestive (expected −0.05 to +0.20). Over 3 seeds +0.17 / +0.03 / +0.16, mean +0.12.
+3. Real clouds (24 val pairs): +0.099 dB, noise (expected ±0.15). Over 3 seeds −0.04 / +0.03 / +0.10.
+4. Current radar missing, v2 − Stage A: +0.112 dB, noise, **below the expected +0.15 to +0.50**. Over 3 seeds +0.44 / +0.20 / +0.11: established for seed 0 only.
+5. Current radar missing, v2 − Gaussian fill: +0.159 dB, suggestive (expected +0.05 to +0.40). v2 stays above the Gaussian fill on all 3 seeds; the Stage A model does not (−0.15 / +0.05 / +0.05).
+6. Land cover on its fill: −0.005 mIoU, noise (expected ±0.010). Over 3 seeds +0.017 / −0.006 / −0.005.
+7. Claims S4/S5 are softened: "established for one seed, the same sign on all three". Docs updated: claims, paper §1.7, MODEL_CARD, README.
+8. Web app: the program M panel shows seed 2 marked s2* (descriptive) with no code change; checked in the browser.
+9. Compute: 3 h training (about 3.5 s/it, one run alone) and 12 min of scoring; the throttling helper was on for every job.
+10. The test split was not used; the web default (v2 seed 0, kept by the LORO rule) is unchanged.
 
 ## Stage summary: program M, the LORO keep decision (2026-12-28 08:53; post hoc, train + val only; details in experiments.md section M, claims.md S8)
 1. Question: does v2 (3000 iterations + radar dropout) hold up in regions it never trained on? It was trained on the 6 LORO folds for seeds 0 and 1 and compared with the Stage A recipe's 3 LORO seeds on the same 115 held-out scenes.

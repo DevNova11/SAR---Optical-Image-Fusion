@@ -1,0 +1,7 @@
+### logs/postP5/real_clouds/realcloud_eval_pairs_rcm_m3_long3k_sardrop_s2_val.json vs logs/real_clouds/realcloud_eval_pairs_rc1_r2_d5_w64_early__l1_ssim__refine_s2_val.json (real)
+| claim (A vs B) | diff A-B | scene 95% CI | AOI 95% CI | AOI p | AOI p adj | sign-flip p | AOIs improved | d_z | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| realcloud_eval_pairs_rcm_m3_long3k_sardrop_s2_val vs realcloud_eval_pairs_rc1_r2_d5_w64_early__l1_ssim__refine_s2_val [psnr] | +0.0994 | [-0.0444, +0.3064] | [-0.0808, +0.3144] | 0.322 | 0.644 | 0.5 | 83% | +0.22 | **noise** |
+| realcloud_eval_pairs_rcm_m3_long3k_sardrop_s2_val vs realcloud_eval_pairs_rc1_r2_d5_w64_early__l1_ssim__refine_s2_val [ssim] | +0.0018 | [-0.0012, +0.0062] | [-0.0023, +0.0069] | 0.483 | 0.644 | 0.562 | 67% | +0.19 | **noise** |
+
+Rule: see `evaluation/stats.py` (RULE). Scores are agreement with Dynamic World weak labels or reconstruction of synthetic-cloud pixels, not ground truth.

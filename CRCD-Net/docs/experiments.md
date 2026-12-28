@@ -1544,3 +1544,24 @@ User, 2026-12-20: "make the final model perfect … test and train multiple time
     - The Home page's facts row showed the raw run name for the new default ("Run, m3, long3k, sardrop, seed 0"). It now reads "Program M v2, post hoc" (`fusionShortName` in `web/src/lib/checkpoints.ts`, 1 new vitest test).
     - Tests after the change: pytest 473 passed (08:51–08:56), vitest 77, type-check and build pass.
   - Not changed: no model was scored on test, the val claims S1–S7 and S9 (docs/claims.md section S) are as they were, and v2 seed 2 (training since 08:40) stays descriptive only.
+- **v2 seed 2, land cover on its fill: expectation (written 2026-12-28 11:50, after the seed-2 val eval finished, before any seed-2 number was read).** Not queued with the other seed-2 jobs; computed from the val eval file with no new compute, as for seeds 0 and 1: `stats.py logs/postP5/eval_m3_long3k_sardrop_s2_val.json --vs logs/eval_r2_d5_w64_early__l1_ssim__refine_s2_val.json --downstream`. Expected v2 s2 − Stage A s2: −0.010 to +0.010 mIoU (noise or negligible; seeds 0 and 1 were +0.017 and −0.006). Agreement with Dynamic World, not ground truth. Descriptive only.
+  - **Result (computed 2026-12-28 11:50:38–11:50:39, exit 0; `logs/postP5/stats/stats_m3_long3k_sardrop_s2_vs_base_landcover.{json,md}`; its reconstruction claims equal the queue's `stats_m3_long3k_sardrop_s2_vs_base.json` exactly).** v2 s2 − Stage A s2, downstream mIoU on the hidden pixels (c01 s0, headline 25 %, 24 scenes): **−0.005** [−0.008, +0.004], noise. Inside the expected −0.010 to +0.010. Per class: Forest +0.007, Agriculture −0.019 (suggestive), Urban −0.006, Bare Land −0.016 (insufficient: one AOI), Water +0.010 (negligible). Over the 3 seeds: +0.017 / −0.006 / −0.005, mean +0.002: v2 does not change land cover.
+- **v2 seed 2 result (written 2026-12-28 11:54; descriptive only, after the keep decision; expectation written 2026-12-21 17:57).**
+  - Runs: `train_m3_long3k_sardrop_s2` (08:40–11:40, 3000 iterations, seed 2, same flags as s0/s1; best selection PSNR 21.010 at iteration 2750; trainer marker present), then the queue's eval, stats, real-cloud, stress and stress_vs jobs (11:40–11:52, all exit 0). The real-cloud benchmark file was checked equal to its seed-1 copy before the run (the job's `cmp`), and the new one was copied to `realcloud_benchmark_pairs_rcm_s2_val.{json,md}`.
+  - v2 s2 − Stage A s2, PSNR on the hidden pixels, AOI bootstrap (6 val AOIs), against the expectation:
+    - Val, synthetic 25 %: **+0.156** [−0.046, +0.431], suggestive (`stats_m3_long3k_sardrop_s2_vs_base.json`). Expected −0.05 to +0.20, most likely about +0.08: inside, above the likely value. Composite SSIM +0.0051 [+0.0019, +0.0101], real by a hair: the minimum that matters is 0.005; seeds 0 and 1 were negligible at +0.0038 and +0.0049.
+    - Real clouds (24 pairs, scored against the nearest clear date): **+0.099** [−0.081, +0.314], noise (`rcm_pairs_m3_long3k_sardrop_s2_vs_base.json`). Expected −0.15 to +0.15, noise: inside. v2 s2 vs the Gaussian fill on real clouds: +0.82 [+0.26, +1.52], real.
+    - Current radar missing: v2 s2 − Stage A s2 **+0.112** [−0.082, +0.338], noise. Expected +0.15 to +0.50: **below the range.** v2 s2 − Gaussian fill +0.159 [−0.112, +0.430], suggestive: inside the expected +0.05 to +0.40. Stage A s2 − Gaussian +0.047, noise (`stress_vs_m3_long3k_sardrop_s2_base.json`).
+  - Over the 3 seeds of v2 (s0 / s1 / s2, mean; seed 2 descriptive):
+    - Val: +0.174 / +0.032 / +0.156, mean +0.120.
+    - Real clouds: −0.039 / +0.030 / +0.099, mean +0.030.
+    - Radar missing vs Stage A: +0.437 / +0.196 / +0.112, mean +0.248, real for 1 of 3.
+    - Radar missing vs Gaussian: +0.286 / +0.249 / +0.159, mean +0.231. Stage A: −0.152 / +0.054 / +0.047.
+    - Land cover: +0.017 / −0.006 / −0.005 mIoU.
+  - Reading:
+    - v2's val gain over the Stage A model is small but positive on all 3 seeds (two of them +0.16 to +0.17).
+    - On real clouds it is zero within about ±0.1 dB.
+    - Its radar-missing advantage over the Stage A model shrinks seed by seed (+0.44, +0.20, +0.11) and is real only for seed 0. What holds on all 3 seeds is weaker: with the current radar missing, v2 stays above the Gaussian fill (+0.16 to +0.29 dB), while the Stage A model does not (−0.15 to +0.05).
+    - So claims S4/S5 are softened in docs/claims.md: "established for one seed, the same sign on all three".
+  - What I got wrong: I expected seed 2 to show +0.15 to +0.50 over Stage A with the radar missing; it shows +0.11, noise.
+  - Changes nothing: the keep decision is the LORO rule (applied 08:47) and does not use seed 2. No test scoring. The web app's program M panel already shows seed 2, marked descriptive (`s2*`; checked in the browser at 11:53).

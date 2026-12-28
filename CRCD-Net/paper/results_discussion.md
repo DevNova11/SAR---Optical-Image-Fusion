@@ -116,10 +116,15 @@ fill gain would vanish without SAR and that the land-cover gain would be real fo
 - **v2 is barely better where the Stage A model is already good.** Against the Stage A model of the same seed it gains
   +0.17 dB (real) and +0.03 dB (noise) on val (S1). On the 24 real cloudy val pairs the difference is −0.04 and
   +0.03 dB (noise, negligible; S3). Land cover on its fill moves by +0.017 (suggestive) and −0.006 mIoU (noise; S9).
-  The seeds disagree in sign on two of these three, so we read none of them as an improvement.
+  The seeds disagree in sign on two of these three, so we read none of them as an improvement. A third seed, trained
+  after the decision and descriptive only, gives +0.16 dB on val (suggestive), +0.10 dB on real clouds (noise) and
+  −0.005 mIoU (noise): over three seeds, +0.12 dB on val and +0.03 dB on real clouds.
 - **Its one clear gain is the worst failure in 1.5.** With the current SAR missing, v2 stays above the Gaussian fill
   (+0.29 dB real and +0.25 dB suggestive; S4), where the Stage A model ends no better than it (−0.15 to +0.05 dB, noise
-  for all three seeds). That is +0.44 (real) and +0.20 dB (suggestive) over the Stage A model (S5).
+  for all three seeds). That is +0.44 (real) and +0.20 dB (suggestive) over the Stage A model (S5). The third seed
+  shrinks it: +0.16 dB over the Gaussian fill (suggestive) and +0.11 dB over the Stage A model (noise), below the
+  +0.15 to +0.50 we expected. So the gain over the Stage A model is established for one seed only; what holds on all
+  three is that v2 stays above the Gaussian fill without the current radar and the Stage A model does not.
 - Dropout alone, at 1500 iterations, costs −0.25 and −0.17 dB on val (real for both seeds; S7). With twice the
   iterations it costs nothing measurable (S1), so the recipe needs both changes.
 - **Out of region (S8):** the v2 recipe was trained on the six LORO folds for two seeds and compared with the Stage A
