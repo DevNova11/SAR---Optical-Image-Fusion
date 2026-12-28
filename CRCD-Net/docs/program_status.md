@@ -1,6 +1,6 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-09 12:32. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2026-12-28 08:53. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
 > **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints still match.
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
@@ -23,6 +23,17 @@ Compute: one laptop CPU (no CUDA). Every job runs through `program/run_jobs.py`:
     - Both scripts were stopped at 23:17 and verified gone. From now on, every stop is checked with a process listing.
   - 25 Nov: OneDrive locked one result file for a moment, and Stage A config `r0_d3_w48_mid_separate` crashed writing its summary. Its result was intact and has been recovered (see experiments.md), and result writes now retry. The project sits inside OneDrive, so pausing OneDrive sync while the program runs would remove this risk (tray icon → Pause syncing); that is left to the user.
 
+**Restart the post-P5 queue (program M, LOLO / LORO reruns) after a shutdown or reboot** (added 2026-12-28; the runner below is for the finished program only):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\start_queue_workers.ps1
+```
+
+- It refuses if queue workers are still running, and if `tools/check_jobs.py` finds a problem in `logs/postP5/queue/jobs.tsv`.
+- Otherwise it starts 2 workers × 6 threads, detached, with a fresh locks folder in %TEMP%, plus `tools/qos_optout.ps1` (Windows throttles hidden processes; experiments.md section M, 27 Dec).
+- Jobs with a `.done` or `.failed` marker in `logs/postP5/queue/` are skipped. A training that was cut off has no trainer marker (`logs/postP5/train/<name>.done`), so its partial files should first be copied aside (`*.stopped_<date>_<time>.*`, as on 16 and 22 Dec) and the job given a new name, with its dependents pointed at the new name: it restarts from iteration 0 (no resume). `check_jobs.py` reports any job that still depends on a failed one, and the start script then refuses.
+- `-DryRun` prints the commands without starting anything. Progress: `logs/postP5/queue/queue.log`.
+
 Restart after a reboot or sleep (resumes where it stopped):
 
 ```
@@ -44,7 +55,13 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
-- **9 Dec 12:32:** the LORO seeds are all done (04:56; stage summary "three LORO seeds" below). 6 of the 8 LOLO models are trained and scored: water, forest, agriculture and urban s0 (by 09:40), water and forest s1 (by 12:01). The last two train now: agriculture s1 from 11:44 (iteration 500 of 1500 at 12:29) and urban s1 from 12:01 (iteration 350). At 4.7–5.2 s/it they should end, with scoring, around 14:10. A loading check at 12:32 (counts only, no result computed) found all 10 target AOIs (38 scenes) and the full, LORO and LOLO files on identical pixels. The app holds the laptop awake while this session's workers run. Then `python -I evaluation/lolo.py gap`.
+- **28 Dec 08:53: program M is decided. v2 was kept and is the web app's default fill. v2 seed 2 (descriptive only) is training.** LORO seed 1, v2 − Stage A recipe: −0.027 dB [−0.105, +0.086], noise; seed mean with seed 0 +0.049 dB ≥ −0.10, kept (claims.md S8, experiments.md section M; stage summary below).
+  - `WEB_DEFAULT_FUSION` = `fusion/weights/postP5/m3_long3k_sardrop_s0.pt`: the Explorer and real-clouds default, labelled post hoc and never scored on test. Checked in the browser.
+  - Left in the queue: `train_m3_long3k_sardrop_s2` (from 08:40, about 4 s/it, so done about 12:15), then its val eval and stats, real-cloud and stress runs. They are logged against the 21 Dec 17:57 expectation and change no decision.
+- (superseded 28 Dec) **27 Dec 17:55: the LORO check of v2 is on seed 1; seed 0 is in (interim, changes nothing).** Seed 0, v2 − Stage A recipe, pooled out of region: **+0.126 dB** [−0.079, +0.387], suggestive, inside the expected −0.15 to +0.15. It is ahead in 3 of 6 regions, and most of the gain is northwest (about +0.02 dB without it; claims.md S8, experiments.md section M). The laptop was powered off on 22 Dec 09:39 and stayed off until 27 Dec 17:51. That killed both seed-1 trainings at iteration ~2700 of 3000, and the queue falsely marked one of them done. The partial files are kept as copies (`*.stopped_20261222_0939.*`), the job runs again under a new name, and every remaining training and eval now checks the trainer's own finish marker. Workers restarted 17:55; at first 8–9 s/it (a Defender scan, and Windows throttling of the hidden worker processes; opted out per process from 18:50, now about 6 s/it, experiments.md section M); seed-1 comparison expected about 10:00 on 28 Dec, then the keep decision (mean of both seeds ≥ −0.10 dB), then v2 seed 2 (descriptive). Keep-awake hold restarted for 72 h. It cannot stop a shutdown from the Start menu: please leave the laptop on and plugged in until the queue log says it is done.
+- (superseded 27 Dec) **21 Dec 16:11: program M has picked v2 = `m3_long3k_sardrop` (stage summary below); its LORO check is training.** `train_loro_v2_<region>_s0`, two at a time from 16:08, about 4.5–5 h each: seed 0 scored around 07:00–09:00 on 22 Dec, then seed 1 (about 14 h more), then `loro_vs_v2_s0/s1` apply the 20 Dec keep rule. Expectation written before any result (experiments.md section M). Queue: `tools/job_queue.sh`, log `logs/postP5/queue/queue.log`. Power: plugged-in mode Best performance (was Best power efficiency), keep-awake hold for 72 h; pausing Windows Update is left to the user. Web (20–21 Dec, stage summary below).
+- 20 Dec 22:21 (superseded): the third LOLO seed (s2) was running again, and program M is queued behind it.** The 15 Dec attempt died at iteration 1350 of 1500 when Windows Update restarted the laptop (16 Dec 04:04) after Modern Standby; its partial files are kept as copies (`*.stopped_20261216_0405.*`) and not counted (experiments.md, "Third LOLO seed", Outcome and Restart). Restarted 21:46 from iteration 0 through `tools/job_queue.sh` (2 workers; jobs `logs/postP5/queue/jobs.tsv`, log `logs/postP5/queue/queue.log`): water and forest now, at about 11 s/it each, then their evals, then agriculture and urban. Program M (pre-registered in experiments.md section M: longer training, SAR dropout, both; seeds 0 and 1; val + val stress + LORO only) follows in the same queue. Power: plugged-in mode set to Best performance (was Best power efficiency), Energy Saver off (user), and a keep-awake hold on for 72 h. Pausing Windows Update is left to the user. Also on 20 Dec: the web Explorer can now fill a real cloud at the 6 validation sites (`docs/webapp.md`).
+- **9 Dec 23:53: nothing was running.** All 8 LOLO models are trained and scored (last at 23:48, all exit 0); results in the stage summary "leave-one-landscape-out" below. The two s1 runs paused while the laptop slept from 13:12 to 21:29 (Windows power log), about 8 h 17 min; their logged run times include the pause, the computation is unaffected, and the 6 h `timeout` did not fire.
 - **8 Dec 17:10, changed 17:24:** parallel workers with 6 threads each (user: "do multiple process at the same time"). All post hoc, train + val only.
   - 17:24: down from 3 workers to 2. With 3, two of the jobs averaged about 13.5 s/it and were still slowing, which would have run past the 6 h timeout. The stopped northwest run was put back in the queue (experiments.md, run log).
   - **First, the remaining LORO fusion seeds** (6 left; this line said 5 until 17:24, which was a miscount): seed 2 for deccan_south, gulf, northwest and western_ghats, then seeds 1 and 2 for tn_coast. The east_coast seed-2 run is done.
@@ -133,6 +150,66 @@ python -I -u program/run_jobs.py
   - Stage D: leave-one-region-out folds and evaluator, stress tests, ensemble uncertainty.
   - Their job plans are queued here once reviewed.
 
+
+## Stage summary: program M, the LORO keep decision (2026-12-28 08:53; post hoc, train + val only; details in experiments.md section M, claims.md S8)
+1. Question: does v2 (3000 iterations + radar dropout) hold up in regions it never trained on? It was trained on the 6 LORO folds for seeds 0 and 1 and compared with the Stage A recipe's 3 LORO seeds on the same 115 held-out scenes.
+2. Rule, fixed 20–21 Dec before any LORO v2 result: kept as the web app's default fill if the mean over the two seeds of v2 − Stage A recipe is ≥ −0.10 dB.
+3. Seed 0: +0.126 dB [−0.079, +0.387], suggestive; ahead in 3 of 6 regions, mostly northwest (+0.78).
+4. Seed 1: −0.027 dB [−0.105, +0.086], noise; ahead in 2 of 6. Inside the expectation written at 07:20 before it (−0.15 to +0.20).
+5. Seed 0's northwest lead did not repeat: seed 1 is 0.76 dB below the Gaussian fill there, as the Stage A recipe is. The 27 Dec reading "v2 avoids the Stage A recipe's bad region" is withdrawn.
+6. Seed mean +0.049 dB, so v2 is kept. Meaning: it does no worse out of region, within 0.10 dB. It is not shown better there.
+7. Web app: v2 seed 0 is the default fill in the Explorer and real-clouds comparisons, labelled post hoc and never scored on test. The Stage A winner stays in the picker and is still the Streamlit dashboard's default. Checked in the browser (one validation run: 27.56 dB against the Gaussian fill's 27.25, one scene).
+8. Docs updated: claims S8, paper §1.7 and limitations, MODEL_CARD section 3 and changelog, README, webapp.md. Every test score stays the Stage A winner's.
+9. Practical: the 22 Dec shutdown cost 5 days. A job checker (`tools/check_jobs.py`) and a restart script (`tools/start_queue_workers.ps1`) now catch a false "done" and restart the queue. A per-process throttling opt-out (`tools/qos_optout.ps1`) brought the hidden worker processes from about 8.4 back to 5–6 s/it.
+10. The test split was not used; no pre-registered claim changed.
+
+## Stage summary: program M, the v2 choice (2026-12-21 16:11; post hoc, train + val only; details in experiments.md section M and logs/postP5/m_decision.md)
+1. Question: can a training change beat the Stage A fusion model (D5 W64 early fusion) on val? Three recipes, two seeds each, against the same-seed baseline; rule fixed on 20 Dec before any run.
+2. `m1_long3k` (3000 iterations): +0.13 dB val PSNR for s0 (real), +0.05 for s1 (noise).
+3. `m3_long3k_sardrop` (3000 iterations + radar dropout 0.2): +0.17 for s0 (real), +0.03 for s1 (noise); composite SSIM +0.004 / +0.005 (negligible).
+4. `m2_sardrop` (radar dropout at 1500 iterations): −0.25 and −0.17 dB (both real, worse). It fails the rule.
+5. With the current radar missing: m3 +0.29 dB over the Gaussian fill and +0.44 over the current model for s0 (both real); for s1 (run 16:59) +0.25 and +0.20 (both suggestive). The current model is no better than the Gaussian fill there (s0 −0.15, s1 +0.05, s2 +0.05; noise for every seed; claims note under D2, model card section 3). v2's one gain, real for one seed and suggestive for the other.
+6. On the 24 real cloudy val pairs (descriptive): m3 −0.04 / +0.03 dB against the current model, m1 +0.03 / +0.12; none real. The synthetic gains do not carry to real clouds.
+7. Decision by the rule (`evaluation/m_decide.py`, 16:08): v2 = `m3_long3k_sardrop`; m1 also qualified and lost the tie-break by 0.011 dB of mean val PSNR, a margin inside the noise.
+8. Honest size of it: v2 is at best a small gain on synthetic clouds and none on real ones, with somewhat better behaviour when radar is missing (established for one of two seeds). It is not a new headline result.
+9. Next: v2 on the 6 LORO folds (seed 0, then seed 1), kept for the web app only if its pooled LORO gain over the Gaussian fill is within 0.10 dB of the current model's; otherwise the Stage A model stays.
+10. The test split was not used; nothing here changes a pre-registered claim.
+
+## Stage summary: web app, practical outputs (2026-12-21 14:33; front end and API only, no model or score changed; details in docs/webapp.md)
+1. Explorer download: the comparison ZIP now has GeoTIFFs on the input's grid and CRS (each fill, each land-cover map, the hidden-pixel mask); checked on a real Mandya download: grid equal, visible pixels untouched, hidden share as in the manifest.
+2. Change download (new): a ZIP with both class maps, a change-type map and a from-to transition map as GeoTIFFs, plus transitions and class shares as CSV with km²; both maps equal the Dynamic World labels on all 157,381 pixels at Madikeri.
+3. The Change readout gives areas (km² from the source pixel size) beside the shares.
+4. Any area: "Fill a real cloud here" searches a pulled area for real cloudy dates with the study's real-cloud export rules and opens them in the Explorer's real-cloud mode; first run near Hyderabad found 2 pairs in 62 s, and the fill there scored 18.43 dB against the Gaussian fill's 16.95 (one live scene, an illustration).
+5. Evaluation Fig. 3 "How far the gain carries" reads the saved robustness stats (real clouds, unseen regions, unseen landscape types, missing radar; radar now one dot per seed with its interval). A new fold shows program M (each candidate against the Stage A model, the rule's choice, the LORO check as it lands), and the Explorer offers v2 as a non-default, labelled option.
+6. Accuracy fixes: the live-area notes said "synthetic clouds" on every page (wrong on Change and in real-cloud mode); each page now says what its scores are. Each Explorer comparison and its ZIP README now name the fill model and classifier used, marking any fill model that is not the study's; the Explorer lists a program M weights file only after its training finished.
+7. Bug fix: two identical requests at once could fail with "Access is denied" on Windows (seen as an HTTP 500 on the Change page); the second now keeps the first's identical result.
+8. Tests: the full Python suite, 473 passed, none failed (last run 2026-12-28 08:51–08:56, after the v2 default switch was set; before that 472 on 27 Dec, after the checkpoint labels, Fig. 3 radar rows, stress_vs one-file mode, the v2 option, the program M panel, stats.py --downstream, the keep switch, the model names in results, the job-list checker and the LORO region breakdown); web pytest 45 API + 12 real-cloud + 4 cache + 4 robustness among them; vitest 77 pass (28 Dec: + the Home page's short fill-model name); type-check passes; pages checked at desktop width and 375 px.
+9. Nothing about the models changed; live areas stay outside the study and their pairs go to data/live/real_clouds/ (untracked).
+10. Two temp folders from the failed requests remain in web_cache/change/ (`*.tmp`); they are harmless cache leftovers, kept because deleting files is the user's call.
+
+## Stage summary: third LOLO seed (2026-12-21 08:54; post hoc, train + val only; details in claims.md Q.3 and experiments.md)
+1. Why: with 2 LOLO seeds the per-type spread (up to 0.31 dB) was as large as the effects, and LORO had 3 seeds. The analysis was fixed before s2 ran.
+2. First attempt (15 Dec) died at iteration 1350 when Windows Update restarted the laptop; its partial files are kept as copies and not counted.
+3. Restart 20 Dec 21:46 from iteration 0 via `tools/job_queue.sh`; 4 trainings and 7 evals ended by 21 Dec 03:33, all exit 0.
+4. `python -I evaluation/lolo.py gap` at 08:49: 51 eval files, seed means full 3 / LORO 3 / LOLO 3, same bootstrap and Holm families.
+5. **Primary, LORO − LOLO on 7 size-matched targets: +0.17 dB [−0.03, +0.36], noise** (2 seeds: +0.14, noise).
+6. full − LOLO +0.38 [+0.15, +0.65] real (was +0.36); full − LORO +0.21 real (unchanged; it uses no LOLO model).
+7. By type: water +0.39 real (3 AOIs, fragile), forest +0.08 noise, agriculture −0.15 insufficient (1 AOI), urban +0.10 noise.
+8. **No verdict changed.** The s2 LOLO models land near s1 (pooled +0.31 vs +0.33 and +0.43), so seed 0 was the high one.
+9. Updated: experiments.md, claims Q.3, MODEL_CARD, paper drafts (results_discussion, limitations), rebuilt report. The 9 Dec bullet's urban s0 mean (+0.39) is +0.385, given as +0.38 now.
+10. Not committed. Reading unchanged: losing the landscape type and losing the region cost about the same on these 7 AOIs.
+
+## Stage summary: leave-one-landscape-out (LOLO) folds (2026-12-09 23:53; post hoc, train + val only; details in claims.md Q.3 and experiments.md)
+1. Question: does a model that never saw an AOI's landscape type (its dominant Dynamic World class) do worse on it than one that never saw its region? Expectations were written 2026-12-08 17:08, before any run.
+2. Runs: 8 models, forest / water / agriculture (20–23 training AOIs, size-matched to LORO) and urban (13, not size-matched), seeds 0 and 1, the LORO recipe. Done 2026-12-09 23:48, all exit 0; the s1 runs paused 8 h 17 min while the laptop slept.
+3. Analysis: `python -I evaluation/lolo.py gap` on identical pixels, full / LORO / LOLO seed means (3 / 3 / 2), AOI-cluster bootstrap, Holm per family; agriculture (1 target AOI) is "insufficient". Figures via `make_figures.py --only lolo_gap`.
+4. **Primary, LORO − LOLO on 7 size-matched targets: +0.14 dB [−0.03, +0.31], noise.** Expected positive (+0.1 to +0.8): not shown. The refuting result (≤ 0) is not seen either.
+5. Both models trail the full model on those 7: full − LOLO +0.36, full − LORO +0.21, both real. Losing the landscape type and losing the region cost about the same here.
+6. By type: water +0.34 (real, 3 AOIs; largest, as expected), forest +0.08 (noise), agriculture −0.16 (1 AOI), urban +0.09 (noise; expected larger than the size-matched value: missed).
+7. Water's "real" is fragile: all 3 AOIs share the sign, which alone puts p at its floor; one is +0.02; the two LOLO water seeds differ by 0.27 dB in mean gain.
+8. LOLO seed spread per type is up to 0.31 dB (urban), 0.10 dB pooled over the 7 size-matched targets. LOLO beats LORO at 3 of 10 targets; only `jaisalmer_desert_town` has a same-region match to point to (`thar_dunes`).
+9. Updated: experiments.md, claims Q.3, paper drafts (results_discussion, limitations) and the rebuilt report. `lolo.py gap` crashed printing to a cp1252 pipe after writing its files; fixed, 1 new test (13 in test_lolo.py).
+10. Not committed yet. Q.1's landscape lean stays a lean: these 7 AOIs cannot tell type from region apart.
 
 ## Stage summary: three LORO seeds (2026-12-09 07:15; post hoc, train + val only; details in claims.md Q.2 and experiments.md)
 1. Question: is Q's model effect (the full model beats leave-one-region-out models by "about 0.3 dB" on identical unseen-AOI pixels) still that size with a third LORO seed? Expectations were written at 2026-12-07 21:42, before the runs finished.
@@ -339,10 +416,16 @@ python -I -u program/run_jobs.py
 9. Lost time: Windows Update restart (~6 h), battery suspend (~15 h), idle at the barrier (~2.5 h).
 10. Stage A relaunched 04:33 on 25 Nov: rung 0, then Stage B, then the rest of Stage A.
 
-## Next (as of 2026-12-09 07:31)
-- **When the LOLO runs finish (about 14:00–14:30 if the laptop stays awake):** `python -I evaluation/lolo.py gap` and `python -I make_figures.py --only lolo_gap` (figure source ready since 07:44; since 07:47 a claim with fewer than 3 target AOIs, i.e. agriculture per type, is 'insufficient', see experiments.md), check it against the expectations written 2026-12-08 17:08 (experiments.md), then claims, the paper drafts, the report and a stage summary here. The LORO side there is already the mean of all three LORO seeds.
-- **Tests (2026-12-09 07:59):** 417 Python tests pass: the full suite at 07:44–07:52 (414), then the changed files again on the final code (test_lolo 12, test_make_figures 28, test_loro_seed_check 8, test_build_report 5). Web: tsc clean, 57 vitest, build passes (no web change since 00:19).
-- **Not committed yet (2026-12-09):** the three-LORO-seed revision (code, tests, docs, paper, figures source), the LOLO figure source and the LOLO single-AOI fix and the web round of 00:19 (built-app caching, text floor). The branch was last pushed to GitHub `ml-change-detection` at `3dbe3f2`.
+## Next (as of 2026-12-21 09:03)
+- **Program M, automatic from here** (experiments.md section M, "Decision and LORO check automated"): seed-1 trainings of `m1_long3k` and `m3_long3k_sardrop` (until about 12:30 and 13:15), their evals and stats, the m1 stress, then `m2_sardrop` s0 and s1, then `decide_v2` applies the fixed rule (`logs/postP5/m_decision.md`). With a winner, its recipe is trained on the 6 LORO folds, seed 0 then seed 1 (about 4.5 h per fold at 3000 iterations, 2 at a time), and `loro_vs_v2_s<N>` states the keep rule. Without one, the LORO jobs are skipped.
+- After that, by hand: log the decision and the LORO result; if v2 is kept, add it to the web app's fill options labelled post hoc (not tested on the test split) and decide whether it becomes the default; update claims (a new post-hoc section), MODEL_CARD and the paper drafts.
+- Web, done 20–21 Dec: real-cloud mode (Explorer) and Fig. 3 (Evaluation). Both read saved files; neither shows a test site.
+- Still the user's call: pausing Windows Update while runs go on overnight (a restart killed the 15 Dec runs); the `stats.verdict` minimum-AOI floor below; committing and pushing (nothing since 9 Dec 13:04).
+
+## Next (as of 2026-12-09 23:53)
+- ~~When the LOLO runs finish~~: done 2026-12-09 23:48, analysed 23:51 (stage summary "leave-one-landscape-out"; claims Q.3). Not committed yet.
+- **Tests (2026-12-09 23:56):** the whole Python suite passes, 418 tests (run 23:53–23:56; 417 at 07:59 plus the new cp1252 print test in test_lolo.py). Web: tsc clean, 57 vitest, build passes (no web change since 00:19).
+- **Committed and pushed 2026-12-09 13:04** (user: "push till now"): local `f627c1c2`, GitHub `ml-change-detection` at `26ea166`. 103 files: the three-LORO-seed revision (code, tests, docs, paper, figures source), the LOLO figure source and single-AOI fix, the web round of 00:19 (built-app caching, text floor) and the eval files of 6 of the 8 LOLO runs. Left out on purpose: agriculture and urban s1 (still training), `figures/`, weights and data. Tests before the commit: 94 pass in the changed modules (13:02).
 - The Flask server on port 5000 (started by another session) needs a restart to serve the current API.
 - For the user to decide (found 2026-12-09 07:47): `stats.verdict` has no minimum-AOI floor for scalar metrics, so a claim on 1 AOI gets a zero-width interval and p about 0.0002 and could be called real. No saved verdict is affected (every one in `logs/` has at least 3 AOIs). The floor was added only in `lolo.py`, where agriculture has 1 target AOI; the frozen rule in `stats.py` and `docs/final_protocol.md` is unchanged.
 - Earlier (2026-12-05), still open: the user reviews the results; merge `helper/dashboard-docs` into `master` if wanted; decide whether the web Results tab shows composite SSIM.
@@ -350,7 +433,7 @@ python -I -u program/run_jobs.py
 - Never committed, reason not recorded: 11 older Stage B/C val logs in `logs/` (`change_benchmark_*_val.json`, `classifier_benchmark_stageB*_val.json`, about 28 MB). The user's call.
 - Optional, not needed for the current claims:
   - ~~the remaining LORO fusion seeds~~: done 2026-12-09 04:56. Contrary to this note, they changed the headline: Q's size is about 0.2 dB, not 0.3 (claims Q.2, "Three LORO seeds");
-  - a real test of the landscape-type explanation needs folds held out by landscape type, not region (claims Q.1 and Q.2): running now as LOLO (see Running);
+  - ~~a real test of the landscape-type explanation~~: done as LOLO (claims Q.3). It does not separate landscape type from region on 7 AOIs; more AOIs per type, or more LOLO seeds, would be the next step;
   - ~~the real-cloud export~~: done for val on 7 Dec (claims R). Train AOIs were not exported.
 
 ## Plan as of 23 Nov (all done; kept for the record)

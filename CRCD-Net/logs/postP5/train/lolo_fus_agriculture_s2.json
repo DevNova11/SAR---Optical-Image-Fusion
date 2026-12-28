@@ -1,0 +1,88 @@
+{
+ "name": "lolo_fus_agriculture_s2",
+ "config": {
+  "arch": "flex",
+  "depth": 5,
+  "base": 64,
+  "fusion": "early",
+  "sar_branch": "separate",
+  "head": "refine",
+  "loss": "l1_ssim",
+  "use_sar": true,
+  "use_optical": true,
+  "opt_in_ch": 9,
+  "s2_scale": 0.5,
+  "iters": 1500,
+  "batch": 8,
+  "patch": 128,
+  "lr": 0.002,
+  "seed": 2,
+  "split": "v2",
+  "protocol": "P2",
+  "select_aois": [
+   "godavari_delta",
+   "kolar_town",
+   "jaisalmer_desert_town",
+   "custom_25p1181_55p1333"
+  ]
+ },
+ "params": 66752680,
+ "sec_per_it": 5.262325882911682,
+ "sec_per_it_mean": 5.2708110073407495,
+ "eval_sec": 30.642122864723206,
+ "iters_done": 1500,
+ "seconds": 8091,
+ "select": {
+  "iter": 1250,
+  "psnr": 20.81005766464426,
+  "ssim": 0.43636567188823505,
+  "rmse": 0.048640276586177186,
+  "sam_deg": 7.1662458518712
+ },
+ "history": [
+  {
+   "iter": 250,
+   "psnr": 20.489806127548665,
+   "ssim": 0.41790259042404376,
+   "rmse": 0.05049186078224364,
+   "sam_deg": 7.466357796954578
+  },
+  {
+   "iter": 500,
+   "psnr": 20.591382380496785,
+   "ssim": 0.42379054518400316,
+   "rmse": 0.049937900162918866,
+   "sam_deg": 7.273162921063569
+  },
+  {
+   "iter": 750,
+   "psnr": 20.638094612885798,
+   "ssim": 0.4279393072436152,
+   "rmse": 0.04950052443631057,
+   "sam_deg": 7.615405619749081
+  },
+  {
+   "iter": 1000,
+   "psnr": 20.73799512947582,
+   "ssim": 0.4367047796025175,
+   "rmse": 0.04933744900754839,
+   "sam_deg": 7.203982933163912
+  },
+  {
+   "iter": 1250,
+   "psnr": 20.81005766464426,
+   "ssim": 0.43636567188823505,
+   "rmse": 0.048640276586177186,
+   "sam_deg": 7.1662458518712
+  },
+  {
+   "iter": 1500,
+   "psnr": 20.715236060546783,
+   "ssim": 0.43570993910254924,
+   "rmse": 0.04929333055135864,
+   "sam_deg": 7.1329185949255445
+  }
+ ],
+ "final": true,
+ "weights": "fusion\\weights\\postP5\\lolo_fus_agriculture_s2.pt"
+}

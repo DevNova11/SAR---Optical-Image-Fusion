@@ -17,14 +17,15 @@ import {
   Stepper,
   Takeaway,
 } from '../components/ui'
-import { api, type CompareResult, type MethodId, type MethodResult } from '../lib/api'
+import { checkpointName, fusionDefaultNote } from '../lib/checkpoints'
+import { api, type CkptOption, type CompareResult, type MethodId, type MethodResult, type RealPair } from '../lib/api'
 import { orderSeries, seriesColors } from '../lib/colors'
-import { pickAoi, useData } from '../lib/data'
-import { bboxKm, fmtDate, fmtLat, fmtLon, fmtNum, fmtPct, fmtSeconds, prettyAoi } from '../lib/format'
-import { BASE_LAYERS, layerChoices, methodLayer, parseMethodLayer } from '../lib/layers'
+import { pickAoi, useAsync, useData } from '../lib/data'
+import { bboxKm, fmtDate, fmtGap, fmtLat, fmtLon, fmtNum, fmtPct, fmtSeconds, prettyAoi } from '../lib/format'
+import { BASE_LAYERS, layerChoices, methodLayer, parseMethodLayer, REAL_LAYERS, realLayerChoices } from '../lib/layers'
 import type { Navigate } from '../lib/router'
 import { useKeyedOut } from '../lib/keyout'
-import { rankMethods, shortMethod, takeawayClaim } from '../lib/takeaway'
+import { psnrClaim, rankByPsnr, rankMethods, shortMethod, takeawayClaim } from '../lib/takeaway'
 import { useTheme } from '../lib/theme'
 import { SwipeMap } from '../map/SwipeMap'
 
@@ -36,6 +37,9 @@ const METHOD_NOTE: Record<MethodId, string> = {
 }
 const DEFAULT_LEFT = 's2_rgb'
 const DEFAULT_RIGHT = 's1_false'
+const REAL_LEFT = 'real:cloudy'
+const REAL_RIGHT = 'real:clear'
+type CloudMode = 'synthetic' | 'real'
 /** One-word layer names for the Fig. 1 switch and the layer strip; the full caption rides in the tooltip and alt text. */
 const SHORT_LAYER: Record<string, string> = {
   s2_rgb: 'True colour',
@@ -53,6 +57,12 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
   const aoi = pickAoi(list, params.aoi)
   const date = aoi && params.date && aoi.dates.includes(params.date) ? params.date : aoi?.dates[aoi.dates.length - 1]
   const m = meta.data
+  // real cloudy scenes (data/real_clouds/): the URL asks for them with cloud=real&t=<cloudy date>
+  const realList = useAsync((s) => api.realclouds(s), [])
+  const realSites = realList.data?.pairs ?? {}
+  const pairs: RealPair[] = (aoi && realSites[aoi.aoi]) || []
+  const mode: CloudMode = params.cloud === 'real' && pairs.length > 0 ? 'real' : 'synthetic'
+  const pair = mode === 'real' ? (pairs.find((p) => p.t === params.t) ?? pairs[pairs.length - 1]) : null
 
   const [rightId, setRightId] = useState(DEFAULT_RIGHT)
   const [opacity, setOpacity] = useState(0.95)
@@ -70,13 +80,15 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
     if (m) setCloud(m.cloud.default)
   }, [m])
 
-  // a new scene invalidates the last comparison and its layers
+  // a new scene (or a switch between a synthetic and a real cloud) invalidates the last comparison and its layers
   useEffect(() => {
     ac.current?.abort()
     setRun({ status: 'idle' })
     setLast(null)
-    setRightId((r) => (r.startsWith('cmp:') ? DEFAULT_RIGHT : r))
-  }, [aoi?.aoi, date])
+    setRightId((r) =>
+      r.startsWith('cmp:') || r.startsWith('real:') !== (mode === 'real') ? (mode === 'real' ? REAL_RIGHT : DEFAULT_RIGHT) : r,
+    )
+  }, [aoi?.aoi, date, mode, pair?.t])
 
   useEffect(() => () => ac.current?.abort(), [])
 
@@ -87,8 +99,16 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
   }, [run.status])
 
   const colors = useMemo(() => seriesColors(METHOD_ORDER, theme), [theme])
-  const choices = useMemo(() => (aoi && date ? layerChoices(aoi, date, last) : []), [aoi, date, last])
+  const choices = useMemo(
+    () => (aoi && pair ? realLayerChoices(aoi, pair.t, last, pair.labels !== false) : aoi && date ? layerChoices(aoi, date, last) : []),
+    [aoi, date, last, pair],
+  )
   const ranked = useMemo(() => (last ? rankMethods(last.methods) : []), [last])
+  // a real cloud is scored against another date: rank the fills by closeness to it, the no-fill classifier last
+  const rows = useMemo(() => {
+    if (!last || last.mode !== 'real') return ranked
+    return [...rankByPsnr(last.methods), ...ranked.filter((r) => r.psnr === null)]
+  }, [last, ranked])
 
   if (aois.error)
     return (
@@ -108,8 +128,9 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
     )
   }
 
+  const real = mode === 'real' && pair !== null
   const choice = (id: string) => choices.find((c) => c.id === id) ?? choices[0]
-  const left = choice(last ? 'cmp:cloud' : DEFAULT_LEFT)
+  const left = choice(last ? 'cmp:cloud' : real ? REAL_LEFT : DEFAULT_LEFT)
   const right = choice(rightId)
   const side = (c: typeof left) => ({
     url: c?.url ?? null,
@@ -127,11 +148,24 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
           </>
         ),
       }))
-    : BASE_LAYERS.filter((l) => l.id !== DEFAULT_LEFT).map((l) => ({
-        value: l.id as string,
-        label: SHORT_LAYER[l.id] ?? l.label,
-        disabled: !choices.find((c) => c.id === l.id)?.url,
-      }))
+    : real
+      ? REAL_LAYERS.filter((l) => `real:${l.id}` !== REAL_LEFT).map((l) => ({
+          value: `real:${l.id}`,
+          label: l.label,
+          disabled: !choices.find((c) => c.id === `real:${l.id}`)?.url,
+        }))
+      : BASE_LAYERS.filter((l) => l.id !== DEFAULT_LEFT).map((l) => ({
+          value: l.id as string,
+          label: SHORT_LAYER[l.id] ?? l.label,
+          disabled: !choices.find((c) => c.id === l.id)?.url,
+        }))
+
+  const setMode = (next: CloudMode) =>
+    navigate(
+      'explorer',
+      next === 'real' ? { aoi: aoi.aoi, date, cloud: 'real', t: pair?.t ?? pairs[pairs.length - 1]?.t } : { aoi: aoi.aoi, date },
+      true,
+    )
 
   const start = async () => {
     ac.current?.abort()
@@ -139,24 +173,29 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
     ac.current = c
     setRun({ status: 'running', started: Date.now() })
     try {
-      const r = await api.compare(
-        {
-          aoi: aoi.aoi,
-          date,
-          cloud,
-          seed,
-          methods,
-          fusion_ckpt: fusionCkpt,
-          classifier_ckpt: clfCkpt,
-        },
-        c.signal,
-      )
+      const r = pair
+        ? await api.realcompare({ aoi: aoi.aoi, t: pair.t, methods, fusion_ckpt: fusionCkpt, classifier_ckpt: clfCkpt }, c.signal)
+        : await api.compare(
+            {
+              aoi: aoi.aoi,
+              date,
+              cloud,
+              seed,
+              methods,
+              fusion_ckpt: fusionCkpt,
+              classifier_ckpt: clfCkpt,
+            },
+            c.signal,
+          )
       if (c.signal.aborted) return
       setLast(r)
       setRun({ status: 'idle' })
-      // put the comparison on the map: the cloudy input against the best-agreeing method's fill (or land cover)
-      const best = rankMethods(r.methods)[0]?.method ?? r.methods.find((x) => x.status === 'ok')?.method
-      const next = best ? methodLayer(layerChoices(aoi, date, r), best, 'fill') : null
+      // put the comparison on the map: the cloudy input against the best method's fill (or land cover)
+      const best =
+        (pair ? rankByPsnr(r.methods)[0]?.method : undefined) ??
+        rankMethods(r.methods)[0]?.method ??
+        r.methods.find((x) => x.status === 'ok')?.method
+      const next = best ? methodLayer(pair ? realLayerChoices(aoi, pair.t, r, pair.labels !== false) : layerChoices(aoi, date, r), best, 'fill') : null
       if (next) setRightId(next)
     } catch (e) {
       if (!c.signal.aborted) setRun({ status: 'error', error: e as Error })
@@ -164,7 +203,8 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
   }
 
   const km = bboxKm(aoi.bounds)
-  const claim = takeawayClaim(ranked)
+  const claim = last?.mode === 'real' ? (psnrClaim(rankByPsnr(last.methods)) ?? takeawayClaim(ranked)) : takeawayClaim(ranked)
+  const realSiteNames = Object.keys(realSites)
   const showsClasses = right?.id === 'dw_labels' || viewing?.product === 'lc'
   const threads = m?.threads ?? 2
   const running = run.status === 'running'
@@ -183,24 +223,40 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
           <SiteSelect aois={list} value={aoi.aoi} withheld={m?.counts.test_withheld} onChange={(a) => navigate('explorer', { aoi: a })} />
         }
       >
-        <div className="field">
-          <span className="field-label">Date</span>
-          <Segmented
-            label="Acquisition date"
-            value={date}
-            onChange={(d) => navigate('explorer', { aoi: aoi.aoi, date: d }, true)}
-            options={aoi.dates.map((d) => ({ value: d, label: fmtDate(d) }))}
-          />
-        </div>
+        {real ? (
+          <div className="field">
+            <span className="field-label">Cloudy date</span>
+            <Segmented
+              label="Real cloudy acquisition"
+              value={pair.t}
+              onChange={(t) => navigate('explorer', { aoi: aoi.aoi, date, cloud: 'real', t }, true)}
+              options={pairs.map((p) => ({ value: p.t, label: fmtDate(p.t) }))}
+            />
+          </div>
+        ) : (
+          <div className="field">
+            <span className="field-label">Date</span>
+            <Segmented
+              label="Acquisition date"
+              value={date}
+              onChange={(d) => navigate('explorer', { aoi: aoi.aoi, date: d }, true)}
+              options={aoi.dates.map((d) => ({ value: d, label: fmtDate(d) }))}
+            />
+          </div>
+        )}
       </SiteHeader>
-      {aoi.split === 'live' && <LiveNote />}
+      {aoi.split === 'live' && <LiveNote scores={real ? 'real' : 'synthetic'} />}
 
       <div className="workbench">
         <section className="ex-fig" aria-labelledby="fig1">
           <FigTitle n={1} id="fig1">
             {last
-              ? `Same scene, ${fmtPct(last.scene.hidden_fraction)} hidden by a synthetic cloud`
-              : `${fmtDate(date)}: drag the divider to compare two layers`}
+              ? last.mode === 'real'
+                ? `A real cloud on ${fmtDate(last.settings.date)}: ${fmtPct(last.scene.hidden_fraction)} of the scene under cloud or shadow`
+                : `Same scene, ${fmtPct(last.scene.hidden_fraction)} hidden by a synthetic cloud`
+              : real
+                ? `${fmtDate(pair.t)}, a real cloud: drag the divider to compare it with the clear date`
+                : `${fmtDate(date)}: drag the divider to compare two layers`}
           </FigTitle>
           <div className="ex-toolbar">
             <div className="ex-tool">
@@ -235,10 +291,25 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
 
           <section className="ex-layers" aria-labelledby="ex-layers-title">
             <h3 id="ex-layers-title" className="ex-layers-title">
-              Layers of {fmtDate(date)} <span>· click one to show it on the right</span>
+              {real ? <>Real cloud of {fmtDate(pair.t)}</> : <>Layers of {fmtDate(date)}</>} <span>· click one to show it on the right</span>
             </h3>
             <div className="ex-layer-row">
-              {BASE_LAYERS.map((l) => {
+              {real && REAL_LAYERS.map((l) => {
+                const id = `real:${l.id}`
+                const c = choices.find((x) => x.id === id)
+                return (
+                  <div key={id} className="ex-layer" title={`${l.caption}. Click to show it on the right of Fig. 1.`}>
+                    <ImageTile
+                      src={c?.url}
+                      alt={`${l.caption}, ${prettyAoi(aoi.aoi)}, ${pair.t}`}
+                      caption={l.label}
+                      onClick={() => setRightId(id)}
+                      selected={right?.id === id}
+                    />
+                  </div>
+                )
+              })}
+              {!real && BASE_LAYERS.map((l) => {
                 const c = choices.find((x) => x.id === l.id)
                 return (
                   <div key={l.id} className="ex-layer" title={`${l.caption}. Click to show it on the right of Fig. 1.`}>
@@ -258,17 +329,45 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
 
         <aside className="ex-side panel" aria-labelledby="cmp-title">
           <h2 id="cmp-title" className="title-s">
-            Cover this scene with a synthetic cloud
+            {real ? 'Fill a real cloud and its shadow' : 'Cover this scene with a synthetic cloud'}
           </h2>
-          <Slider
-            label="Synthetic cloud cover"
-            value={cloud}
-            min={m?.cloud.min ?? 0.05}
-            max={m?.cloud.max ?? 0.6}
-            step={m?.cloud.step ?? 0.05}
-            onChange={setCloud}
-            format={(v) => fmtPct(v)}
-          />
+          <div className="field">
+            <span className="field-label">Cloud</span>
+            <Segmented
+              label="Synthetic or real cloud"
+              value={mode}
+              onChange={(v) => setMode(v as CloudMode)}
+              options={[
+                { value: 'synthetic', label: 'Synthetic' },
+                { value: 'real', label: 'Real', disabled: pairs.length === 0 },
+              ]}
+            />
+            {pairs.length === 0 && realSiteNames.length > 0 && aoi.split !== 'live' && (
+              <span className="ex-fine">
+                Real cloudy scenes were exported for {realSiteNames.length} validation sites, not this one.{' '}
+                <button
+                  type="button"
+                  className="btn link"
+                  onClick={() => navigate('explorer', { aoi: realSiteNames[0], cloud: 'real' })}
+                >
+                  Open {prettyAoi(realSiteNames[0])}
+                </button>
+              </span>
+            )}
+          </div>
+          {real ? (
+            <RealPairFacts pair={pair} />
+          ) : (
+            <Slider
+              label="Synthetic cloud cover"
+              value={cloud}
+              min={m?.cloud.min ?? 0.05}
+              max={m?.cloud.max ?? 0.6}
+              step={m?.cloud.step ?? 0.05}
+              onChange={setCloud}
+              format={(v) => fmtPct(v)}
+            />
+          )}
           <div className="field">
             <span className="field-label">Methods to run</span>
             <div className="row gap-8 wrap">
@@ -291,6 +390,7 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
           </div>
           {m && (
             <Checkpoints
+              showSeed={!real}
               seed={seed}
               setSeed={setSeed}
               seedMax={m.seed_max}
@@ -338,14 +438,14 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
           {/* the takeaway stays mounted (it is a live region) and is shown once a run has scored something */}
           <div className={claim ? 'ex-result' : 'sr-only'}>
             <Takeaway claim={claim ?? ''} quiet={!claim}>
-              {ranked.length > 0 && (
+              {rows.length > 0 && (
                 <div className="score-rows">
                   <span className="u">Method</span>
                   <span className="u" style={{ textAlign: 'right' }}>
                     mIoU, hidden
                   </span>
                   <span className="u">PSNR</span>
-                  {ranked.map((r) => (
+                  {rows.map((r) => (
                     <Fragment key={r.method}>
                       <span className="name">
                         <i className="swatch round" style={{ background: colors[r.method] }} aria-hidden />
@@ -360,15 +460,24 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
             </Takeaway>
           </div>
           {last && !running && (
-            <a className="btn small ex-zip" href={`/api/web/compare/${last.key}/download.zip`} download>
-              <Download size={15} aria-hidden /> Download this comparison (ZIP)
+            <a
+              className="btn small ex-zip"
+              href={`/api/web/compare/${last.key}/download.zip`}
+              download
+              title={
+                last.geotiffs?.length
+                  ? 'Images, scores and a README, plus GeoTIFFs on the input image\'s grid: each filled image, each land-cover map and the hidden-pixel mask'
+                  : 'Images, scores and a README'
+              }
+            >
+              <Download size={15} aria-hidden /> {last.geotiffs?.length ? 'Download: images, scores, GeoTIFFs (ZIP)' : 'Download this comparison (ZIP)'}
             </a>
           )}
         </aside>
       </div>
 
       <div className="ex-caveat">
-        <DwCaveat scene />
+        <DwCaveat scene real={real} />
       </div>
 
       {last ? (
@@ -382,7 +491,41 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
   )
 }
 
+/** What the chosen real acquisition is: its date, how much the cloud and shadow hide, and the clear date it is scored against. */
+function RealPairFacts({ pair }: { pair: RealPair }) {
+  return (
+    <div className="field">
+      <dl className="kv ex-real">
+        <dt>Cloudy date</dt>
+        <dd>{fmtDate(pair.t)}</dd>
+        <dt>Hidden</dt>
+        <dd>
+          {fmtPct(pair.hide)}{' '}
+          <span className="muted">
+            (cloud {fmtPct(pair.cloud)}, shadow {fmtPct(pair.shadow)}, and a margin around them)
+          </span>
+        </dd>
+        <dt>Scored against</dt>
+        <dd>
+          {pair.t_ref ? fmtDate(pair.t_ref) : 'unknown'} <span className="muted">({fmtGap(pair.gap_days)}, clear)</span>
+        </dd>
+        {pair.labels === false && (
+          <>
+            <dt>Labels</dt>
+            <dd className="muted">none for the clear date: land cover is not scored</dd>
+          </>
+        )}
+      </dl>
+      <span className="ex-fine">
+        The clear date is another image: real change and haze between the two dates count against every method, so compare the
+        methods with each other.
+      </span>
+    </div>
+  )
+}
+
 function Checkpoints({
+  showSeed = true,
   seed,
   setSeed,
   seedMax,
@@ -391,6 +534,7 @@ function Checkpoints({
   clf,
   setClf,
 }: {
+  showSeed?: boolean
   seed: number
   setSeed: (v: number) => void
   seedMax: number
@@ -403,13 +547,16 @@ function Checkpoints({
   const m = meta.data
   if (!m) return null
   return (
-    <Disclosure summary={`Mask seed ${seed} and checkpoints`}>
+    <Disclosure summary={showSeed ? `Mask seed ${seed} and checkpoints` : 'Checkpoints'}>
       <div className="stack gap-12">
-        <Stepper label="Mask seed (which cloud shape)" value={seed} min={0} max={seedMax} onChange={setSeed} />
+        {showSeed && <Stepper label="Mask seed (which cloud shape)" value={seed} min={0} max={seedMax} onChange={setSeed} />}
         {(['fusion', 'classifier'] as const).map((k) => {
           const g = m.checkpoints[k]
           const v = k === 'fusion' ? fusion : clf
           const set = k === 'fusion' ? setFusion : setClf
+          const groups = groupCheckpoints(g.options)
+          const def = g.options.find((o) => o.path === g.default)
+          const path = v === 'default' ? g.default : v
           return (
             <label key={k} className="field">
               <span className="field-label">
@@ -417,20 +564,39 @@ function Checkpoints({
                 <span className="mono xs muted">{g.env_var}</span>
               </span>
               <select className="select" value={v} onChange={(e) => set(e.target.value)}>
-                <option value="default">Default · {g.default?.split('/').pop() ?? 'none found'}</option>
-                {g.options.map((o) => (
-                  <option key={o.path} value={o.path}>
-                    {o.path} {o.status !== 'found' ? `(${o.status})` : ''}
-                  </option>
+                <option value="default">Default · {def?.label ?? g.default?.split('/').pop() ?? 'none found'}</option>
+                {groups.map(([group, opts]) => (
+                  <optgroup key={group} label={group}>
+                    {opts.map((o) => (
+                      <option key={o.path} value={o.path} title={o.path}>
+                        {o.label ?? o.path} {o.status !== 'found' ? `(${o.status})` : ''}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
+              {path && <span className="mono xs muted ex-ckpt-path">{path}</span>}
             </label>
           )
         })}
-        <p className="ex-fine">Discovered in preference order (Stage A finals win once they exist). Only discovered files can be chosen.</p>
+        <p className="ex-fine">
+          {fusionDefaultNote(m.checkpoints.fusion)} The others are earlier or alternative runs from the run log, kept for comparison; only
+          files found on this machine are offered.
+        </p>
       </div>
     </Disclosure>
   )
+}
+
+/** Options in their discovery order, grouped by the API's plain group name (first appearance decides the order). */
+function groupCheckpoints(options: CkptOption[]): [string, CkptOption[]][] {
+  const out = new Map<string, CkptOption[]>()
+  for (const o of options) {
+    const g = o.group ?? 'Checkpoints'
+    if (!out.has(g)) out.set(g, [])
+    out.get(g)!.push(o)
+  }
+  return [...out.entries()]
 }
 
 function ClassLegend({ checker = 'Checkerboard: no data or no confident label' }: { checker?: string }) {
@@ -462,6 +628,7 @@ function CompareView({ result, colors }: { result: CompareResult; colors: Record
     (x) => x.method,
   )
   const best = rankMethods(result.methods)[0]?.method
+  const real = result.mode === 'real' ? result.real : undefined
   return (
     <div className="ex-results">
       {notOk.length + notes.length > 0 && (
@@ -489,19 +656,51 @@ function CompareView({ result, colors }: { result: CompareResult; colors: Record
               <i className="swatch round" style={{ background: 'var(--ink-3)' }} aria-hidden />
               <span className="title-s">Reference</span>
             </div>
-            <p className="method-note">For checking: the true optical and the labels, never shown to the methods, and the cloudy input.</p>
-            <ImageTile src={result.reference.true_optical} alt="True cloud-free optical" caption="True cloud‑free optical" />
+            <p className="method-note">
+              {real
+                ? 'For checking: the nearest clear date and its labels, never shown to the methods, and the real cloudy input.'
+                : 'For checking: the true optical and the labels, never shown to the methods, and the cloudy input.'}
+            </p>
+            {real ? (
+              <ImageTile
+                src={result.reference.true_optical}
+                alt={`Clear reference of ${real.t_ref ?? 'another date'}`}
+                caption={`Clear reference, ${real.t_ref ? fmtDate(real.t_ref) : 'date unknown'} (${fmtGap(real.gap_days)})`}
+              />
+            ) : (
+              <ImageTile src={result.reference.true_optical} alt="True cloud-free optical" caption="True cloud‑free optical" />
+            )}
             {result.reference.labels ? (
-              <ImageTile src={result.reference.labels} alt="Dynamic World labels" caption="Dynamic World labels" />
+              <ImageTile
+                src={result.reference.labels}
+                alt="Dynamic World labels"
+                caption={real?.t_ref ? `Dynamic World labels, ${fmtDate(real.t_ref)}` : 'Dynamic World labels'}
+              />
+            ) : real ? (
+              <p className="method-note">No Dynamic World labels were exported for this clear date, so land cover is not scored.</p>
             ) : (
               <div aria-hidden />
             )}
             <ImageTile
               src={result.reference.input_cloudy}
-              alt="Input optical with the synthetic cloud"
-              caption={`Input: ${fmtPct(result.scene.hidden_fraction)} hidden by the cloud`}
+              alt={real ? 'Input optical with the real cloud' : 'Input optical with the synthetic cloud'}
+              caption={
+                real
+                  ? `Input: real cloud, ${fmtPct(result.scene.hidden_fraction)} hidden`
+                  : `Input: ${fmtPct(result.scene.hidden_fraction)} hidden by the cloud`
+              }
             />
-            <div aria-hidden />
+            {real ? (
+              <ImageTile
+                src={result.reference.cloud_mask}
+                alt="Real cloud mask: cloud white, shadow grey, the margin around them dark grey"
+                caption={`Hidden: cloud ${fmtPct(real.cloud_share_hidden)}, shadow ${fmtPct(real.shadow_share_hidden)}${
+                  real.margin_share_hidden ? `, margin ${fmtPct(real.margin_share_hidden)}` : ''
+                }`}
+              />
+            ) : (
+              <div aria-hidden />
+            )}
           </div>
           {ok.map((x) => (
             <MethodCard key={x.method} r={x} color={colors[x.method]} cloudy={result.reference.input_cloudy} />
@@ -555,9 +754,32 @@ function CompareView({ result, colors }: { result: CompareResult; colors: Record
             </table>
           </div>
         </div>
+        {real ? (
+          <p className="ex-note">
+            PSNR and RMSE compare a fill with the clear reference of {real.t_ref ? fmtDate(real.t_ref) : 'another date'} (
+            {fmtGap(real.gap_days)}; data range 0.5), so change between the two dates counts as error for every method.
+            {real.visible_floor_psnr !== null && (
+              <>
+                {' '}
+                For scale: where the cloud left the scene visible, the cloudy date itself scores{' '}
+                <span className="num">{fmtNum(real.visible_floor_psnr, 2)} dB</span> against it.
+              </>
+            )}{' '}
+            mIoU and agreement compare land cover with Dynamic World of the clear date. The highlighted row agrees best.
+          </p>
+        ) : (
+          <p className="ex-note">
+            PSNR and RMSE compare a fill with the true optical (data range 0.5). mIoU and agreement compare land cover with Dynamic World.
+            The highlighted row agrees best.
+          </p>
+        )}
         <p className="ex-note">
-          PSNR and RMSE compare a fill with the true optical (data range 0.5). mIoU and agreement compare land cover with Dynamic World. The
-          highlighted row agrees best.
+          {result.settings.fusion_ckpt && (
+            <>
+              Fill model: {checkpointName(meta.data?.checkpoints.fusion, result.settings.fusion_ckpt, 'fusion')}.{' '}
+            </>
+          )}
+          Classifier: {checkpointName(meta.data?.checkpoints.classifier, result.settings.classifier_ckpt, 'classifier')}.
         </p>
         {result.disclaimer && (
           <Disclosure summary="About this comparison">

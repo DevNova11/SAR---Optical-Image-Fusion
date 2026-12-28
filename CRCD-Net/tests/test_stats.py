@@ -633,3 +633,29 @@ def test_cli_cluster_flag_sets_the_loro_bootstrap_unit(tmp_path):
         S.main([str(a), "--cluster", cl, "--n-boot", "200", "--json-out", str(out)])
         recs = json.loads(out.read_text())[str(a)]
         assert {r["cluster"] for r in recs} == {cl} and {r["aoi"]["n_aois"] for r in recs} == {n}
+
+
+def _with_cms(res, boost, clf="c.pt"):
+    """Adds per-scene 5x5 downstream confusion matrices: the model fill gets `boost` more correct pixels per class."""
+    out = {"downstream_clf": clf, "scenes": []}
+    for s in res["scenes"]:
+        cm = np.full((5, 5), 4.0) + np.eye(5) * 40.0
+        out["scenes"].append({**s, "downstream_cm": {"model": (cm + np.eye(5) * boost).tolist(), "gaussian_fill": cm.tolist()}})
+    return out
+
+
+def test_vs_downstream_is_its_own_family_and_needs_the_same_classifier(tmp_path):
+    a, b, c = tmp_path / "a.json", tmp_path / "b.json", tmp_path / "c.json"
+    a.write_text(json.dumps(_with_cms(_eval_file(True), 6.0)))
+    b.write_text(json.dumps(_with_cms(_eval_file(True), 0.0)))
+    c.write_text(json.dumps(_with_cms(_eval_file(True), 0.0, clf="other.pt")))
+    out, plain = tmp_path / "o.json", tmp_path / "p.json"
+    S.main([str(a), "--vs", str(b), "--n-boot", "200", "--json-out", str(plain)])
+    S.main([str(a), "--vs", str(b), "--downstream", "--per-class", "--n-boot", "200", "--json-out", str(out)])
+    got, ref = json.loads(out.read_text()), json.loads(plain.read_text())
+    assert set(ref) == {"pair"} and got["pair"] == ref["pair"]  # reconstruction claims unchanged by the flag
+    ds = got["downstream"]
+    assert [r["name"].split("[")[-1] for r in ds] == ["mIoU]"] + [f"IoU {k}]" for k in S.CLASS_NAMES]
+    assert ds[0]["kind"] == "cm" and ds[0]["mean_diff"] > 0 and ds[0]["verdict"] == "real"
+    with pytest.raises(SystemExit):
+        S.main([str(a), "--vs", str(c), "--downstream", "--n-boot", "200"])

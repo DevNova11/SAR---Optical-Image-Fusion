@@ -124,6 +124,15 @@ def test_discover_preference_order_and_env_override(tmp_path):
         _touch(os.path.join(root, f"fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s{s}.pt"))
     _touch(os.path.join(root, "fusion/weights/stageA/r2_d3_w48_early__l1_ssim_sam_s0.pt"))
     assert MT.default_checkpoint("fusion", root, env={}) == "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt"
+    # program M's post-hoc v2 candidate is offered after the Stage A finals and never displaces the winner,
+    # and only once its training wrote the completion marker (the file is rewritten while it trains)
+    _touch(os.path.join(root, "fusion/weights/postP5/m3_long3k_sardrop_s0.pt"))
+    assert "fusion/weights/postP5/m3_long3k_sardrop_s0.pt" not in MT.discover(MT.FUSION_PATTERNS, root)
+    _touch(os.path.join(root, "logs/postP5/train/m3_long3k_sardrop_s0.done"))
+    found = MT.discover(MT.FUSION_PATTERNS, root)
+    assert "fusion/weights/postP5/m3_long3k_sardrop_s0.pt" in found
+    assert found.index("fusion/weights/postP5/m3_long3k_sardrop_s0.pt") > found.index("fusion/weights/stageA/r2_d3_w48_early__l1_ssim_sam_s0.pt")
+    assert MT.default_checkpoint("fusion", root, env={}) == "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt"
     assert MT.default_checkpoint("fusion", root, env={MT.ENV_FUSION: "x/custom.pt"}) == "x/custom.pt"
     assert MT.checkpoint_status("x/custom.pt", root) == "missing"
     assert MT.checkpoint_status("semantics/weights/classifier_dw.pt", root) == "found"

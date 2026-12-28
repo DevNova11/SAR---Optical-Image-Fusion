@@ -1,6 +1,6 @@
 // Selectors over the normalised /api/web/results payload. Pure (unit-tested in lib.test.ts, redesign.test.ts and
 // results.test.ts).
-import type { Benchmark, Contrast, FusionEval, Gain, ResultsPayload } from './api'
+import type { Benchmark, Contrast, FusionEval, Gain, MCell, ProgramM, ResultsPayload, RobustGroup, RobustRow, Robustness, SavedClaim } from './api'
 import { isNum } from './format'
 
 export interface RunGain extends Gain {
@@ -282,4 +282,163 @@ export function runName(run: string): string {
   if (seed !== null) parts.push(`seed ${seed}`)
   const name = [arch || 'Run', ...parts].join(', ')
   return `${name}${p1 ? ' (P1)' : ''}${rescored ? ' (rescored)' : ''}`
+}
+
+// ================================================================ how far the gain carries (Fig. 3)
+export const ROBUST_ORDER: RobustGroup[] = ['val', 'real', 'loro', 'sar_missing']
+export const ROBUST_SHORT: Record<RobustGroup, string> = {
+  val: 'Validation, synthetic',
+  real: 'Real clouds',
+  loro: 'Unseen region (LORO)',
+  sar_missing: 'Radar missing',
+}
+
+const signed = (x: number, d = 2) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}`
+
+/** "+0.66 to +0.72 dB" over the rows (one value: "+0.71 dB"). */
+export function spanText(rows: { value: number | null }[], d = 2): string | null {
+  const v = rows.map((r) => r.value).filter(isNum)
+  if (!v.length) return null
+  const lo = Math.min(...v)
+  const hi = Math.max(...v)
+  return lo.toFixed(d) === hi.toFixed(d) ? `${signed(lo, d)} dB` : `${signed(lo, d)} to ${signed(hi, d)} dB`
+}
+
+/** "real for all 3 seeds", or "suggestive / noise / suggestive (seeds 0 / 1 / 2)". */
+export function verdictText(rows: RobustRow[]): string | null {
+  const v = rows.map((r) => r.verdict)
+  if (!v.length || v.some((x) => !x)) return null
+  if (v.every((x) => x === v[0]))
+    return `${v[0]} for ${v.length === 1 ? `seed ${rows[0].seed}` : v.length === 2 ? 'both seeds' : `all ${v.length} seeds`}`
+  return `${v.join(' / ')} for seeds ${rows.map((r) => r.seed).join(' / ')}`
+}
+
+export function claimText(c: SavedClaim | null | undefined, d = 2): string | null {
+  if (!c || !isNum(c.value)) return null
+  const ci = c.ci && isNum(c.ci[0]) && isNum(c.ci[1]) ? ` [${signed(c.ci[0], d)}, ${signed(c.ci[1], d)}]` : ''
+  return `${signed(c.value, d)} dB${ci}${c.verdict ? ` (${c.verdict})` : ''}`
+}
+
+/** Home's one line on how far the gain carries (real clouds, then unseen regions), from the saved rows only. */
+export function carriesSummary(rb: Robustness | null | undefined): string | null {
+  if (!rb) return null
+  const by = (g: RobustGroup) => rb.rows.filter((r) => r.group === g).sort((a, b) => a.seed - b.seed)
+  const real = by('real')
+  const loro = by('loro')
+  const parts: string[] = []
+  if (real.length && spanText(real)) {
+    const holds = real.every((r) => r.verdict === 'real')
+    parts.push(
+      `On ${real[0].n_scenes ?? 'the'} real cloudy scenes, checked against a clear date nearby, the gain ${holds ? 'holds' : 'is'}: ${spanText(real)} (${verdictText(real) ?? 'no verdict saved'}).`,
+    )
+  }
+  if (loro.length && spanText(loro)) {
+    const established = loro.some((r) => r.verdict === 'real')
+    parts.push(
+      `In a region the model never trained on it is ${spanText(loro)} (${verdictText(loro) ?? 'no verdict saved'})${established ? '' : ', smaller and not established'}.`,
+    )
+  }
+  return parts.length ? parts.join(' ') : null
+}
+
+/** One plain sentence per check, written from the saved numbers only (null when a check has no data). */
+export function robustnessReadings(rb: Robustness): { id: string; title: string; text: string }[] {
+  const by = (g: RobustGroup) => rb.rows.filter((r) => r.group === g).sort((a, b) => a.seed - b.seed)
+  const out: { id: string; title: string; text: string }[] = []
+  const val = by('val')
+  const real = by('real')
+  if (real.length) {
+    const vs = spanText(val)
+    out.push({
+      id: 'real',
+      title: 'Real clouds',
+      text: `On ${real[0].n_scenes ?? 'the'} real cloudy scenes, scored against the nearest clear date, the gain is ${spanText(real)} (${verdictText(real) ?? 'no verdict saved'})${vs ? `; on the synthetic validation clouds it is ${vs}` : ''}.`,
+    })
+  }
+  const loro = by('loro')
+  if (loro.length) {
+    const established = loro.some((r) => r.verdict === 'real')
+    const lv = loro.map((r) => r.value).filter(isNum)
+    const vv = val.map((r) => r.value).filter(isNum)
+    const smaller = lv.length > 0 && vv.length > 0 && Math.max(...lv) < Math.min(...vv)
+    const tail = [smaller ? 'smaller than on validation' : null, established ? null : 'not established for any seed'].filter(Boolean).join(', and ')
+    out.push({
+      id: 'loro',
+      title: 'A region it never trained on',
+      text: `Models trained without the site's region gain ${spanText(loro)} on ${loro[0].n_scenes ?? 'the'} held-out scenes (${verdictText(loro) ?? 'no verdict saved'})${tail ? `: ${tail}` : ''}.`,
+    })
+  }
+  const lolo = rb.lolo
+  if (lolo?.loro_minus_lolo) {
+    const sc = lolo.seed_counts
+    const seeds = sc ? ` Seeds: full ${sc.full ?? '?'}, LORO ${sc.loro ?? '?'}, LOLO ${sc.lolo ?? '?'}.` : ''
+    const d = lolo.loro_minus_lolo
+    const lead =
+      d.verdict === 'noise' || d.verdict === 'insufficient' || !isNum(d.value)
+        ? 'Leaving out the landscape type cannot be told apart from leaving out the region'
+        : d.value > 0
+          ? 'Leaving out the landscape type costs more than leaving out the region'
+          : 'Leaving out the landscape type costs less than leaving out the region'
+    out.push({
+      id: 'lolo',
+      title: 'A landscape type it never trained on',
+      text: `${lead}: LORO − LOLO ${claimText(d) ?? 'not saved'}. Against the full model, losing the type costs ${claimText(lolo.full_minus_lolo) ?? 'not saved'} and losing the region ${claimText(lolo.full_minus_loro) ?? 'not saved'}.${seeds}`,
+    })
+  }
+  const sar = by('sar_missing').filter((r) => isNum(r.value))
+  if (sar.length) {
+    const dropRow = sar.find((r) => r.drop)
+    const drop = claimText(dropRow?.drop)
+    const v = sar.map((r) => r.value as number)
+    const withCi = sar.every((r) => r.ci)
+    const where =
+      sar.length === 1
+        ? `${v[0] < 0 ? `${Math.abs(v[0]).toFixed(2)} dB below` : `${v[0].toFixed(2)} dB above`} the Gaussian fill`
+        : `${spanText(sar)} against the Gaussian fill`
+    const how = withCi ? (verdictText(sar) ?? 'no verdict saved') : `seed ${sar[0].seed}, a point value with no interval`
+    // with intervals: the radar is needed unless some seed keeps a real gain without it; without: by the sign
+    const needs = withCi ? !sar.some((r) => r.verdict === 'real' && (r.value as number) > 0) : v.every((x) => x <= 0)
+    out.push({
+      id: 'sar_missing',
+      title: 'Radar missing',
+      text: `With the current radar image zeroed, the fill ${drop ? `moves ${drop} against itself with radar${sar.length > 1 ? ` (seed ${dropRow!.seed})` : ''} and ` : ''}ends ${where} (${how}).${needs ? ' The gain needs the radar.' : ''}`,
+    })
+  }
+  return out
+}
+
+// ================================================================ program M (post-hoc search for a better fill)
+/** "+0.17 [+0.06, +0.31] real" for one seed's candidate − Stage A cell. */
+export function mCellText(c: MCell | undefined, digits = 2): string {
+  if (!c || !isNum(c.value)) return '—'
+  const ci = c.ci && isNum(c.ci[0]) && isNum(c.ci[1]) ? ` [${signed(c.ci[0], digits)}, ${signed(c.ci[1], digits)}]` : ''
+  return `${signed(c.value, digits)}${ci}${c.verdict ? ` ${c.verdict}` : ''}`
+}
+
+/** One LORO seed: its pooled difference, and where the file has them, how many held-out regions it leads and the
+ *  pooled difference without the region that moves it most (descriptive). */
+export function loroSeedText(x: NonNullable<ProgramM['loro']>['seeds'][number]): string {
+  const base = `seed ${x.seed} ${mCellText(x)} dB`
+  const parts: string[] = []
+  if (isNum(x.regions_ahead) && isNum(x.n_regions)) parts.push(`ahead in ${x.regions_ahead} of ${x.n_regions} held‑out regions`)
+  if (x.without_top && isNum(x.without_top.value)) parts.push(`${signed(x.without_top.value, 2)} without ${x.without_top.region.replace(/_/g, ' ')}`)
+  return parts.length ? `${base} (${parts.join('; ')})` : base
+}
+
+/** The plain lead line: which recipe the rule chose, and where its LORO check stands, from the saved files only. */
+export function programMLead(pm: ProgramM | null | undefined): string | null {
+  if (!pm || !pm.candidates.length) return null
+  const w = pm.candidates.find((c) => c.winner)
+  if (!w) return 'No candidate met the rule fixed on 20 December; the Stage A model stays.'
+  const head = `The rule fixed on 20 December chose ${w.recipe} (${w.id}) as the v2 candidate.`
+  const l = pm.loro
+  if (!l || l.status === 'pending' || !l.seeds.length)
+    return `${head} Its check on regions it never trained on (LORO) is still running; until it is decided, the Stage A model stays the default.`
+  const per = l.seeds.map((x) => `seed ${x.seed} ${mCellText(x)}`).join(', ')
+  if (l.status === 'interim')
+    return `${head} First LORO reading, candidate − Stage A recipe: ${per} dB. The decision waits for the second LORO seed; the Stage A model stays the default.`
+  const mean = isNum(l.mean) ? `${signed(l.mean)} dB` : '—'
+  return l.kept
+    ? `${head} LORO, candidate − Stage A recipe: ${per} dB, mean ${mean}, within the ${l.mid.toFixed(2)} dB tolerance, so it meets the keep rule and is the web app's default fill (post hoc, never scored on test; every test score here is the Stage A model's).`
+    : `${head} LORO, candidate − Stage A recipe: ${per} dB, mean ${mean}, below −${l.mid.toFixed(2)} dB: not kept; the Stage A model stays the default.`
 }

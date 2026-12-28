@@ -1,0 +1,147 @@
+## fusion\weights\postP5\m1_long3k_s1.pt on val (24 scenes)
+
+### headline_25
+| method | PSNR | SSIM | RMSE | SAM |
+|---|---|---|---|---|
+| model | 21.72 | 0.512 | 0.0486 | 7.75 |
+| gaussian_fill | 20.95 | 0.476 | 0.0522 | 8.43 |
+| mean_fill | 20.08 | 0.454 | 0.0585 | 10.87 |
+- psnr gain vs Gaussian: +0.768; scene 95% CI [+0.381, +1.211]; AOI-cluster 95% CI [+0.221, +1.587]; 20/24 scenes improve
+- ssim gain vs Gaussian: +0.037; scene 95% CI [+0.029, +0.044]; AOI-cluster 95% CI [+0.025, +0.046]; 23/24 scenes improve
+- ssim_composite gain vs Gaussian: +0.027; scene 95% CI [+0.019, +0.036]; AOI-cluster 95% CI [+0.016, +0.039]; 22/24 scenes improve
+
+| class | model PSNR | gauss PSNR | model SSIM | gauss SSIM | hidden px |
+|---|---|---|---|---|---|
+| Forest | 23.98 | 22.85 | 0.612 | 0.582 | 267008 |
+| Agriculture | 22.77 | 22.01 | 0.508 | 0.470 | 76362 |
+| Urban | 19.98 | 19.48 | 0.282 | 0.244 | 348342 |
+| Bare Land | 10.20 | 12.21 | 0.177 | 0.208 | 190212 |
+| Water | 19.27 | 14.70 | 0.667 | 0.561 | 283274 |
+
+| AOI | model PSNR | gauss PSNR | model SSIM | gauss SSIM |
+|---|---|---|---|---|
+| custom_18p6600_81p2000 | 27.27 | 27.00 | 0.768 | 0.758 |
+| dubai_islands_v2 | 12.42 | 12.40 | 0.314 | 0.270 |
+| madikeri_forest_town | 22.17 | 21.92 | 0.432 | 0.401 |
+| mandya_city | 22.06 | 21.46 | 0.384 | 0.343 |
+| nagarjuna_sagar | 22.93 | 20.22 | 0.660 | 0.608 |
+| telangana_rural | 23.45 | 22.69 | 0.516 | 0.475 |
+
+| downstream (hidden px, vs DW) | mIoU | Forest | Agriculture | Urban | Bare Land | Water |
+|---|---|---|---|---|---|---|
+| true_optical | 0.594 | 0.67 | 0.41 | 0.67 | 0.26 | 0.96 |
+| model | 0.420 | 0.56 | 0.22 | 0.34 | 0.25 | 0.73 |
+| gaussian_fill | 0.358 | 0.48 | 0.20 | 0.29 | 0.17 | 0.64 |
+| mean_fill | 0.296 | 0.42 | 0.23 | 0.24 | 0.12 | 0.47 |
+| cloud_masked_sar_fallback | 0.441 | 0.49 | 0.31 | 0.60 | 0.15 | 0.67 |
+- mIoU gain model vs Gaussian fill: +0.0624, scene 95% CI [+0.0274, +0.1094]
+
+### low_10
+| method | PSNR | SSIM | RMSE | SAM |
+|---|---|---|---|---|
+| model | 21.85 | 0.501 | 0.0515 | 7.66 |
+| gaussian_fill | 21.18 | 0.464 | 0.0525 | 8.05 |
+| mean_fill | 20.13 | 0.444 | 0.0607 | 10.46 |
+- psnr gain vs Gaussian: +0.671; scene 95% CI [+0.134, +1.399]; AOI-cluster 95% CI [-0.116, +1.713]; 20/24 scenes improve
+- ssim gain vs Gaussian: +0.037; scene 95% CI [+0.031, +0.043]; AOI-cluster 95% CI [+0.029, +0.045]; 24/24 scenes improve
+- ssim_composite gain vs Gaussian: +0.026; scene 95% CI [+0.019, +0.032]; AOI-cluster 95% CI [+0.018, +0.034]; 23/24 scenes improve
+
+| class | model PSNR | gauss PSNR | model SSIM | gauss SSIM | hidden px |
+|---|---|---|---|---|---|
+| Forest | 25.73 | 24.47 | 0.620 | 0.581 | 147908 |
+| Agriculture | 22.60 | 22.17 | 0.519 | 0.490 | 38515 |
+| Urban | 21.29 | 21.05 | 0.298 | 0.257 | 185276 |
+| Bare Land | 8.31 | 11.12 | 0.166 | 0.223 | 62035 |
+| Water | 18.51 | 14.38 | 0.618 | 0.541 | 108552 |
+
+| AOI | model PSNR | gauss PSNR | model SSIM | gauss SSIM |
+|---|---|---|---|---|
+| custom_18p6600_81p2000 | 27.10 | 26.72 | 0.783 | 0.762 |
+| dubai_islands_v2 | 11.03 | 11.75 | 0.293 | 0.264 |
+| madikeri_forest_town | 22.18 | 21.79 | 0.424 | 0.381 |
+| mandya_city | 23.06 | 22.35 | 0.376 | 0.329 |
+| nagarjuna_sagar | 23.94 | 20.98 | 0.604 | 0.556 |
+| telangana_rural | 23.76 | 23.46 | 0.526 | 0.491 |
+
+| downstream (hidden px, vs DW) | mIoU | Forest | Agriculture | Urban | Bare Land | Water |
+|---|---|---|---|---|---|---|
+| true_optical | 0.622 | 0.68 | 0.41 | 0.77 | 0.31 | 0.93 |
+| model | 0.418 | 0.56 | 0.21 | 0.34 | 0.32 | 0.66 |
+| gaussian_fill | 0.350 | 0.48 | 0.19 | 0.28 | 0.20 | 0.60 |
+| mean_fill | 0.269 | 0.43 | 0.22 | 0.22 | 0.21 | 0.28 |
+| cloud_masked_sar_fallback | 0.439 | 0.46 | 0.28 | 0.65 | 0.21 | 0.60 |
+- mIoU gain model vs Gaussian fill: +0.0682, scene 95% CI [+0.0173, +0.1439]
+
+### medium_30
+| method | PSNR | SSIM | RMSE | SAM |
+|---|---|---|---|---|
+| model | 21.41 | 0.508 | 0.0514 | 7.80 |
+| gaussian_fill | 20.69 | 0.474 | 0.0544 | 8.55 |
+| mean_fill | 20.18 | 0.457 | 0.0585 | 10.66 |
+- psnr gain vs Gaussian: +0.712; scene 95% CI [+0.320, +1.169]; AOI-cluster 95% CI [+0.079, +1.597]; 20/24 scenes improve
+- ssim gain vs Gaussian: +0.034; scene 95% CI [+0.028, +0.041]; AOI-cluster 95% CI [+0.025, +0.042]; 24/24 scenes improve
+- ssim_composite gain vs Gaussian: +0.025; scene 95% CI [+0.018, +0.032]; AOI-cluster 95% CI [+0.016, +0.034]; 23/24 scenes improve
+
+| class | model PSNR | gauss PSNR | model SSIM | gauss SSIM | hidden px |
+|---|---|---|---|---|---|
+| Forest | 25.04 | 23.81 | 0.609 | 0.580 | 348984 |
+| Agriculture | 22.17 | 21.52 | 0.514 | 0.486 | 92759 |
+| Urban | 19.61 | 19.09 | 0.267 | 0.229 | 402751 |
+| Bare Land | 8.72 | 11.01 | 0.199 | 0.258 | 194177 |
+| Water | 19.27 | 14.13 | 0.646 | 0.542 | 307098 |
+
+| AOI | model PSNR | gauss PSNR | model SSIM | gauss SSIM |
+|---|---|---|---|---|
+| custom_18p6600_81p2000 | 26.51 | 26.13 | 0.759 | 0.747 |
+| dubai_islands_v2 | 11.39 | 11.73 | 0.283 | 0.245 |
+| madikeri_forest_town | 22.38 | 22.17 | 0.444 | 0.414 |
+| mandya_city | 22.67 | 21.98 | 0.410 | 0.369 |
+| nagarjuna_sagar | 22.59 | 19.85 | 0.633 | 0.585 |
+| telangana_rural | 22.89 | 22.31 | 0.517 | 0.481 |
+
+| downstream (hidden px, vs DW) | mIoU | Forest | Agriculture | Urban | Bare Land | Water |
+|---|---|---|---|---|---|---|
+| true_optical | 0.630 | 0.70 | 0.42 | 0.72 | 0.37 | 0.95 |
+| model | 0.425 | 0.59 | 0.24 | 0.40 | 0.23 | 0.68 |
+| gaussian_fill | 0.373 | 0.54 | 0.22 | 0.36 | 0.17 | 0.57 |
+| mean_fill | 0.328 | 0.48 | 0.26 | 0.31 | 0.12 | 0.47 |
+| cloud_masked_sar_fallback | 0.443 | 0.50 | 0.32 | 0.61 | 0.14 | 0.64 |
+- mIoU gain model vs Gaussian fill: +0.0518, scene 95% CI [+0.0176, +0.1035]
+
+### high_60
+| method | PSNR | SSIM | RMSE | SAM |
+|---|---|---|---|---|
+| model | 20.67 | 0.496 | 0.0546 | 7.95 |
+| gaussian_fill | 19.80 | 0.468 | 0.0584 | 8.59 |
+| mean_fill | 19.99 | 0.461 | 0.0593 | 10.02 |
+- psnr gain vs Gaussian: +0.873; scene 95% CI [+0.450, +1.363]; AOI-cluster 95% CI [+0.190, +1.831]; 20/24 scenes improve
+- ssim gain vs Gaussian: +0.028; scene 95% CI [+0.021, +0.034]; AOI-cluster 95% CI [+0.017, +0.038]; 23/24 scenes improve
+- ssim_composite gain vs Gaussian: +0.021; scene 95% CI [+0.015, +0.027]; AOI-cluster 95% CI [+0.010, +0.032]; 22/24 scenes improve
+
+| class | model PSNR | gauss PSNR | model SSIM | gauss SSIM | hidden px |
+|---|---|---|---|---|---|
+| Forest | 24.28 | 23.08 | 0.609 | 0.585 | 580735 |
+| Agriculture | 21.16 | 20.39 | 0.488 | 0.468 | 194654 |
+| Urban | 18.93 | 18.22 | 0.257 | 0.225 | 663639 |
+| Bare Land | 8.46 | 10.07 | 0.182 | 0.233 | 371602 |
+| Water | 18.75 | 14.76 | 0.630 | 0.544 | 543009 |
+
+| AOI | model PSNR | gauss PSNR | model SSIM | gauss SSIM |
+|---|---|---|---|---|
+| custom_18p6600_81p2000 | 24.54 | 23.84 | 0.735 | 0.730 |
+| dubai_islands_v2 | 11.31 | 11.61 | 0.275 | 0.247 |
+| madikeri_forest_town | 22.04 | 21.64 | 0.456 | 0.430 |
+| mandya_city | 22.05 | 21.40 | 0.396 | 0.361 |
+| nagarjuna_sagar | 22.54 | 19.50 | 0.634 | 0.585 |
+| telangana_rural | 21.53 | 20.77 | 0.478 | 0.453 |
+
+| downstream (hidden px, vs DW) | mIoU | Forest | Agriculture | Urban | Bare Land | Water |
+|---|---|---|---|---|---|---|
+| true_optical | 0.604 | 0.68 | 0.44 | 0.68 | 0.29 | 0.94 |
+| model | 0.390 | 0.57 | 0.22 | 0.33 | 0.18 | 0.66 |
+| gaussian_fill | 0.338 | 0.50 | 0.20 | 0.27 | 0.17 | 0.55 |
+| mean_fill | 0.304 | 0.47 | 0.25 | 0.24 | 0.12 | 0.44 |
+| cloud_masked_sar_fallback | 0.415 | 0.48 | 0.35 | 0.53 | 0.09 | 0.62 |
+- mIoU gain model vs Gaussian fill: +0.0517, scene 95% CI [+0.0223, +0.0950]
+
+saved logs/postP5\eval_m1_long3k_s1_val.json (565s)

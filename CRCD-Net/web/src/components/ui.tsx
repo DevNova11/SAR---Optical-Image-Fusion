@@ -202,12 +202,19 @@ export function SiteOptions({ aois, detail }: { aois: Aoi[]; detail?: (a: Aoi) =
 }
 
 /** Said wherever a live area's results appear: it is outside the study, so nothing about it is evidence. */
-export function LiveNote() {
+/** What a live area's scores are on this page: synthetic clouds (Explorer), a real cloud against a clear date some
+ *  days apart (Explorer, real mode), or two dates' maps (Change, Provenance). */
+export function LiveNote({ scores }: { scores?: 'synthetic' | 'real' }) {
+  const what =
+    scores === 'synthetic'
+      ? 'Its scores are agreement with Dynamic World on synthetic clouds, an illustration only.'
+      : scores === 'real'
+        ? 'Its scores compare each fill with a clear image taken some days apart, and with Dynamic World: an illustration only.'
+        : 'Its figures are agreement with Dynamic World, an illustration only.'
   return (
     <div className="live-note">
       <Callout tone="warn">
-        <b>Live area, outside the study.</b> Pulled from Earth Engine on request: never trained on, never in the evaluation. Its scores are
-        agreement with Dynamic World on synthetic clouds, an illustration only.
+        <b>Live area, outside the study.</b> Pulled from Earth Engine on request: never trained on, never in the evaluation. {what}
       </Callout>
     </div>
   )
@@ -364,13 +371,15 @@ export function Caveat({ children }: { children: ReactNode }) {
 }
 
 /** The one caveat every land-cover number carries. */
-export function DwCaveat({ scene = false }: { scene?: boolean }) {
+export function DwCaveat({ scene = false, real = false }: { scene?: boolean; real?: boolean }) {
   return (
     <Caveat>
       <b>Agreement with Dynamic World, not ground truth.</b>
-      {scene
+      {scene && real
+        ? ' One scene and one real cloud illustrate, scored against a clear image of another date; the evaluated numbers are on the Evaluation page.'
+        : scene
         ? ' One scene and one synthetic cloud illustrate; the evaluated numbers are on the Evaluation page.'
-        : ' Dynamic World labels come from a pretrained model. Clouds are synthetic, so fills are checked against the real cloud‑free image.'}
+        : ' Dynamic World labels come from a pretrained model. Clouds are synthetic unless marked real, so fills are checked against the real cloud‑free image.'}
     </Caveat>
   )
 }

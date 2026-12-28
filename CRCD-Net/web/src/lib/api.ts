@@ -35,6 +35,8 @@ export interface LiveLimits {
   min_gap_days: number
   n_dates: { min: number; max: number; default: number }
   disclaimer: string
+  /** Real-cloud search of a pulled area (added 2026-12-21): window length in days, pairs per search. */
+  real?: { min_days: number; max_days: number; pairs: { min: number; max: number; default: number } }
 }
 
 /** [west, south, east, north] in degrees */
@@ -47,8 +49,19 @@ export interface LiveRequest {
   n_dates: number
 }
 
+export interface LiveRealRequest {
+  aoi: string
+  start: string
+  end: string
+  max_pairs: number
+}
+
 export interface LiveJob {
   id: string
+  /** 'pull': dates downloaded; 'realclouds': one window searched for real cloudy dates (absent before 2026-12-21). */
+  kind?: 'pull' | 'realclouds'
+  /** realclouds: the cloudy dates exported, each with a clear reference (open them in the Explorer's real mode). */
+  result?: { pairs: string[] } | null
   aoi: string
   bbox: BBox
   dates: string[]
@@ -70,12 +83,17 @@ export interface CkptOption {
   path: string
   status: string
   name: string
+  /** Plain name and group for the picker (from the run log); absent from an older API. */
+  label?: string
+  group?: string
 }
 
 export interface CkptGroup {
   default: string | null
   options: CkptOption[]
   env_var: string
+  /** Why this is the default: the preference order, program M's kept v2, or an env var on this machine. */
+  default_source?: 'discovered' | 'program_m' | 'env' | null
 }
 
 export interface Meta {
@@ -126,12 +144,20 @@ export interface CompareRequest {
 
 export interface CompareResult {
   key: string
+  /** 'real': a real cloud + shadow mask from /api/web/realcompare; absent for a synthetic mask. */
+  mode?: 'real'
+  /** GeoTIFFs in the ZIP download (fills, land-cover maps, hidden mask); absent for results cached before 2026-12-21. */
+  geotiffs?: string[]
   settings: {
     aoi: string
     date: string
     split: Split
-    cloud: number
-    seed: number
+    /** Synthetic comparisons only. */
+    cloud?: number
+    seed?: number
+    mode?: 'real'
+    /** Real comparisons: the clear acquisition the fill is scored against. */
+    t_ref?: string | null
     methods: MethodId[]
     fusion_ckpt: string | null
     classifier_ckpt: string | null
@@ -147,9 +173,45 @@ export interface CompareResult {
   reference: { true_optical: string; input_cloudy: string; cloud_mask: string; labels?: string }
   methods: MethodResult[]
   label_fractions_hidden: Record<string, number> | null
+  /** Real comparisons only. */
+  real?: RealInfo
   elapsed: number
   disclaimer: string
   cached: boolean
+}
+
+/** One real cloudy acquisition with an exported clear reference (data/real_clouds/, validation sites). */
+export interface RealPair {
+  t: string
+  t_ref: string | null
+  /** t_ref - t in days (negative: the clear image is earlier). */
+  gap_days: number | null
+  /** Share of the scene under cloud or shadow, and its two parts. */
+  hide: number | null
+  cloud: number | null
+  shadow: number | null
+  /** A usable Dynamic World export exists for the clear date (not for every pair). */
+  labels?: boolean
+}
+
+export interface RealInfo {
+  t: string
+  t_ref: string | null
+  gap_days: number | null
+  cloud_share_hidden: number
+  shadow_share_hidden: number
+  /** The margin the export adds around cloud and shadow (~100 m): hidden and scored as well. */
+  margin_share_hidden?: number
+  /** PSNR between the two dates on the pixels the cloud left visible: how far apart the dates are anyway. */
+  visible_floor_psnr: number | null
+}
+
+export interface RealCompareRequest {
+  aoi: string
+  t: string
+  methods: MethodId[]
+  fusion_ckpt?: string
+  classifier_ckpt?: string
 }
 
 export type ChangeSource = 'dw' | 'classifier'
@@ -175,6 +237,11 @@ export interface ChangeResult {
   changed_fraction: number
   by_type: Record<ChangeType, number>
   top_changes: { from: string; to: string; fraction: number }[]
+  /** From the source GeoTIFF's grid (null for a geographic CRS); absent for results cached before 2026-12-21. */
+  pixel_area_m2?: number | null
+  area_km2?: number | null
+  /** GeoTIFFs in the ZIP download (both class maps, change type, transition). */
+  geotiffs?: string[]
   agreement: Record<ChangeType, Prf> | null
   images: { t1: string; t2: string; change: string }
   change_legend: { type: string; label: string; color: string }[]
@@ -431,8 +498,104 @@ export interface ResultsPayload {
   missing: string[]
   /** Original fusion evals left out because a Stage E rescore of the same checkpoint replaces them. */
   superseded?: { file: string; by: string }[]
+  /** How far the final fill's gain carries beyond the validation masks (backend/web/robustness.py). */
+  robustness?: Robustness | null
+  /** Program M, the post-hoc search for a better fill recipe (backend/web/program_m.py); null before it decided. */
+  program_m?: ProgramM | null
   levels: string[]
   disclaimer: string
+}
+
+export type Verdict = 'real' | 'suggestive' | 'noise' | 'insufficient' | string
+
+/** One saved stats claim, copied as written (mean difference, cluster 95% CI, verdict). */
+/** One seed's candidate − Stage A difference, copied from a stats file. */
+export interface MCell {
+  seed: number
+  value: number | null
+  ci: [number | null, number | null] | null
+  verdict: string | null
+  source: string
+  /** A seed added after the decision (descriptive only). */
+  after?: boolean
+}
+
+export interface MCandidate {
+  id: string
+  recipe: string
+  flags: string | null
+  qualifies: boolean
+  reasons: string[]
+  winner: boolean
+  val: MCell[]
+  real: MCell[]
+  radar: MCell[]
+  /** Land cover on the fill: classifier mIoU, candidate − Stage A (agreement with Dynamic World). */
+  landcover?: MCell[]
+}
+
+export interface ProgramM {
+  candidates: MCandidate[]
+  winner: string | null
+  rule?: string | null
+  loro: {
+    seeds: (MCell & {
+      gain_vs_gaussian: number | null
+      n_scenes: number | null
+      n_baseline_seeds?: number | null
+      /** Descriptive, from loro_vs.py by_region / drop_one (files written from 27 Dec on). */
+      n_regions?: number
+      regions_ahead?: number
+      without_top?: { region: string; value: number } | null
+    })[]
+    mean: number | null
+    status: 'pending' | 'interim' | 'decided'
+    mid: number
+    kept: boolean | null
+    rule: string
+  } | null
+  source: string
+  errors: { file: string; error: string }[]
+  missing: string[]
+  note?: string
+}
+
+export interface SavedClaim {
+  value: number | null
+  ci: [number | null, number | null] | null
+  verdict: Verdict | null
+  n_scenes: number | null
+  n_clusters: number | null
+  source?: string
+}
+
+export type RobustGroup = 'val' | 'real' | 'loro' | 'sar_missing'
+
+export interface RobustRow extends SavedClaim {
+  group: RobustGroup
+  seed: number
+  /** What the CI is clustered on: sites, or the 6 regions for LORO; null for a point value. */
+  cluster: 'aoi' | 'region' | null
+  source: string
+  /** Radar missing only: the fill's drop from its own radar-on score, with CI and verdict. */
+  drop?: SavedClaim
+}
+
+export interface Robustness {
+  rows: RobustRow[]
+  groups: Record<RobustGroup, string>
+  lolo: {
+    source: string
+    seed_counts: { full?: number; loro?: number; lolo?: number } | null
+    n_scenes: number | null
+    loro_minus_lolo: SavedClaim | null
+    full_minus_lolo: SavedClaim | null
+    full_minus_loro: SavedClaim | null
+  } | null
+  errors: { file: string; error: string }[]
+  missing: string[]
+  metric: string
+  note: string
 }
 
 export class ApiError extends Error {
@@ -475,6 +638,10 @@ export const api = {
   aois: (s?: AbortSignal) => getJSON<{ aois: Aoi[]; counts: Counts }>('/api/web/aois', s),
   results: (s?: AbortSignal) => getJSON<ResultsPayload>('/api/web/results', s),
   compare: (req: CompareRequest, s?: AbortSignal) => postJSON<CompareResult>('/api/web/compare', req, s),
+  realclouds: (s?: AbortSignal) =>
+    getJSON<{ pairs: Record<string, RealPair[]>; disclaimer: string }>('/api/web/realclouds', s),
+  realcompare: (req: RealCompareRequest, s?: AbortSignal) =>
+    postJSON<CompareResult>('/api/web/realcompare', req, s),
   change: (q: { aoi: string; d1: string; d2: string; source: ChangeSource }, s?: AbortSignal) =>
     getJSON<ChangeResult>(`/api/web/change?${new URLSearchParams(q).toString()}`, s),
   baseline: (q: { aoi: string; d1: string; d2: string }, s?: AbortSignal) =>
@@ -494,6 +661,14 @@ export const api = {
   liveStart: (req: LiveRequest, s?: AbortSignal) => postJSON<LiveJob>('/api/web/live', req, s),
   liveJob: (id: string, s?: AbortSignal) => getJSON<LiveJob>(`/api/web/live/jobs/${encodeURIComponent(id)}`, s),
   liveJobs: (s?: AbortSignal) => getJSON<{ jobs: LiveJob[] }>('/api/web/live/jobs', s),
+  /** Search a pulled live area for real cloudy dates (202 with the job; 409 while another Earth Engine job runs). */
+  liveRealClouds: (req: LiveRealRequest, s?: AbortSignal) => postJSON<LiveJob>('/api/web/live/realclouds', req, s),
+}
+
+export type RealLayerId = 'cloudy' | 'clear' | 'radar' | 'mask' | 'labels'
+
+export function realLayerUrl(aoi: string, t: string, layer: RealLayerId): string {
+  return `/api/web/realclouds/${encodeURIComponent(aoi)}/${encodeURIComponent(t)}/${layer}.png`
 }
 
 export function layerUrl(aoi: string, date: string, layer: LayerId): string {

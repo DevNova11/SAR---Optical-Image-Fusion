@@ -187,6 +187,34 @@
   white-space: nowrap;
 }
 
+/* program M table: fits the column (no sideways scroll at 1024 px); a seed's value and interval stay on one line,
+   its verdict may wrap under them */
+.page-results .res-m-table th[scope='row'] {
+  min-width: 9rem;
+  max-width: 12rem;
+  vertical-align: top;
+}
+
+.page-results .res-m-table td {
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-results .res-m-cell {
+  display: block;
+}
+
+.page-results .res-m-verdict {
+  color: var(--ink-3);
+}
+
+/* program M table: the run ID under its plain recipe name */
+.page-results .res-m-id {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+}
+
 @media (max-width: 720px) {
   .page-results .res-controls {
     width: 100%;

@@ -91,7 +91,14 @@ class ResultDir:
             if os.path.isdir(self.final):  # someone else published the same key first: theirs is identical
                 shutil.rmtree(self.tmp, ignore_errors=True)
             else:
-                os.replace(self.tmp, self.final)
+                try:
+                    os.replace(self.tmp, self.final)
+                except OSError:
+                    # a twin request published between the check and the rename (Windows refuses to replace a
+                    # folder): keep theirs, which is identical; anything else is a real error
+                    shutil.rmtree(self.tmp, ignore_errors=True)
+                    if not os.path.isdir(self.final):
+                        raise
         else:
             shutil.rmtree(self.tmp, ignore_errors=True)
         return False

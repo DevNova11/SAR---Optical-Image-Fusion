@@ -1,0 +1,117 @@
+{
+ "rule": "docs/experiments.md section M, 'Decision rule for a v2 model' (fixed 2026-12-20 21:52)",
+ "baseline": "r2_d5_w64_early__l1_ssim__refine",
+ "seeds": [
+  0,
+  1
+ ],
+ "candidates": [
+  {
+   "candidate": "m1_long3k",
+   "flags": "--iters 3000 --patience 6",
+   "dropout": false,
+   "seeds": {
+    "0": {
+     "psnr_diff": 0.13213769594828287,
+     "psnr_ci": [
+      0.04504148165384928,
+      0.2325755755106608
+     ],
+     "psnr_verdict": "real",
+     "comp_ssim_diff": 0.0016481098030105684,
+     "comp_ssim_verdict": "noise",
+     "val_psnr": 21.749175190925598
+    },
+    "1": {
+     "psnr_diff": 0.05150763193766276,
+     "psnr_ci": [
+      -0.17715040842692056,
+      0.39069217840830156
+     ],
+     "psnr_verdict": "noise",
+     "comp_ssim_diff": 0.010812924700049563,
+     "comp_ssim_verdict": "suggestive",
+     "val_psnr": 21.71734881401062
+    }
+   },
+   "missing": [],
+   "reasons": [],
+   "mean_val_psnr": 21.73326200246811,
+   "qualifies": true
+  },
+  {
+   "candidate": "m3_long3k_sardrop",
+   "flags": "--iters 3000 --patience 6 --sar-dropout 0.2",
+   "dropout": true,
+   "seeds": {
+    "0": {
+     "psnr_diff": 0.17380317052205405,
+     "psnr_ci": [
+      0.05815704663594564,
+      0.30757888158162433
+     ],
+     "psnr_verdict": "real",
+     "comp_ssim_diff": 0.0037554049862013016,
+     "comp_ssim_verdict": "negligible",
+     "val_psnr": 21.79084066549937
+    },
+    "1": {
+     "psnr_diff": 0.0317385196685791,
+     "psnr_ci": [
+      -0.047473510106404625,
+      0.11188125610351562
+     ],
+     "psnr_verdict": "noise",
+     "comp_ssim_diff": 0.004941032774625848,
+     "comp_ssim_verdict": "negligible",
+     "val_psnr": 21.697579701741535
+    }
+   },
+   "missing": [],
+   "reasons": [],
+   "mean_val_psnr": 21.744210183620453,
+   "sar_missing_gain": 0.2858950865802405,
+   "qualifies": true
+  },
+  {
+   "candidate": "m2_sardrop",
+   "flags": "--iters 1500 --patience 3 --sar-dropout 0.2",
+   "dropout": true,
+   "seeds": {
+    "0": {
+     "psnr_diff": -0.25293584664662677,
+     "psnr_ci": [
+      -0.5733903646469116,
+      -0.047477920850118004
+     ],
+     "psnr_verdict": "real",
+     "comp_ssim_diff": -0.006868507952899133,
+     "comp_ssim_verdict": "real",
+     "val_psnr": 21.36410164833069
+    },
+    "1": {
+     "psnr_diff": -0.16790219148000082,
+     "psnr_ci": [
+      -0.34361318747202557,
+      -0.05366349220275879
+     ],
+     "psnr_verdict": "real",
+     "comp_ssim_diff": -0.0025028340353356617,
+     "comp_ssim_verdict": "suggestive",
+     "val_psnr": 21.497938990592957
+    }
+   },
+   "missing": [],
+   "reasons": [
+    "s0: val PSNR -0.253 dB below the baseline",
+    "s0: composite SSIM -0.0069, lower by more than 0.005",
+    "s1: val PSNR -0.168 dB below the baseline"
+   ],
+   "mean_val_psnr": 21.431020319461823,
+   "sar_missing_gain": 0.1439141685817027,
+   "qualifies": false
+  }
+ ],
+ "winner": "m3_long3k_sardrop",
+ "winner_flags": "--iters 3000 --patience 6 --sar-dropout 0.2"
+}

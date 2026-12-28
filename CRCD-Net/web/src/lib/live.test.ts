@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { LiveLimits } from './api'
 import { liveBox, prettyAoi } from './format'
-import { boxAround, boxFrom, boxOfName, boxProblem, datesProblem, defaultDates, liveNameOf, parsePoint, sideKm, spreadDates } from './live'
+import {
+  boxAround,
+  boxFrom,
+  boxOfName,
+  boxProblem,
+  datesProblem,
+  defaultDates,
+  defaultRealWindow,
+  liveNameOf,
+  parsePoint,
+  realWindowProblem,
+  sideKm,
+  spreadDates,
+} from './live'
 
 const LIM: LiveLimits = {
   min_side_km: 1,
@@ -12,9 +25,19 @@ const LIM: LiveLimits = {
   min_gap_days: 30,
   n_dates: { min: 2, max: 6, default: 4 },
   disclaimer: '',
+  real: { min_days: 30, max_days: 1098, pairs: { min: 1, max: 4, default: 2 } },
 }
 
 describe('live areas', () => {
+  it('checks the real-cloud search window like the server', () => {
+    expect(defaultRealWindow(LIM)).toEqual({ start: '2025-11-28', end: '2026-11-28' })
+    expect(realWindowProblem('2025-11-28', '2026-11-28', LIM)).toBeNull()
+    expect(realWindowProblem('2026-11-01', '2026-11-28', LIM)).toBe('Search at least 30 days.')
+    expect(realWindowProblem('2022-01-01', '2026-11-28', LIM)).toBe('Search at most 3 years at a time.')
+    expect(realWindowProblem('2016-01-01', '2017-06-01', LIM)).toMatch(/^Dates must be between/)
+    expect(realWindowProblem('', '2026-11-28', LIM)).toBe('Pick a start and an end date.')
+    expect(defaultRealWindow({ ...LIM, latest: '2017-09-01' }).start).toBe('2017-04-01') // clamped to the earliest
+  })
   it('names a box the way the server does, and reads it back', () => {
     expect(liveNameOf([77.5946, 12.9716, 77.61, 13.0012])).toBe('live_12p9716_77p5946_13p0012_77p6100')
     expect(liveNameOf([-0.1, -1.5, 0.1, -1.4])).toBe('live_m1p5000_m0p1000_m1p4000_0p1000')

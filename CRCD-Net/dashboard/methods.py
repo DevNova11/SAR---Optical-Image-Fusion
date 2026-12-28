@@ -52,6 +52,9 @@ METHODS = tuple(METHOD_LABELS)
 FUSION_PATTERNS = [
     "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s*.pt",
     "fusion/weights/stageA/r2_*.pt",
+    # program M's post-hoc v2 candidate (chosen on val 2026-12-21; never scored on test): offered, never the default
+    # while a Stage A final exists (docs/experiments.md section M)
+    "fusion/weights/postP5/m3_long3k_sardrop_s*.pt",
     "fusion/weights/exp/p2_crcdnet_s*.pt",
     "fusion/weights/exp/p2_*.pt",
     "fusion/weights/exp/e01_crcdnet_v2.pt",  # same recipe as p2_crcdnet, val-selected (P1)
@@ -63,6 +66,9 @@ CLASSIFIER_PATTERNS = [
     "semantics/weights/exp/c0*_p2_*.pt",
     "semantics/weights/classifier_dw.pt",
 ]
+# Weights that a training still running rewrites at every improvement: offered only once the run wrote its completion
+# marker (fusion/train_flex.py writes <json-dir>/<name>.done at the end), so a half-trained file is never listed.
+FINISHED_MARKERS = {"fusion/weights/postP5/": "logs/postP5/train"}
 ENV_FUSION = "CRCD_FUSION_CKPT"
 ENV_CLASSIFIER = "CRCD_CLASSIFIER_CKPT"
 
@@ -79,6 +85,9 @@ def discover(patterns: Sequence[str], root: str = PROJECT_ROOT) -> List[str]:
     for pat in patterns:
         for p in sorted(glob.glob(os.path.join(root, pat)), key=_natural_key):
             rel = os.path.relpath(p, root).replace(os.sep, "/")
+            marker = next((d for pre, d in FINISHED_MARKERS.items() if rel.startswith(pre)), None)
+            if marker and not os.path.isfile(os.path.join(root, marker, os.path.splitext(os.path.basename(rel))[0] + ".done")):
+                continue  # still training (or stopped before the end)
             if rel not in seen:
                 seen.add(rel)
                 out.append(rel)

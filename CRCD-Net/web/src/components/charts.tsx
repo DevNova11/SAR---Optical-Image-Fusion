@@ -135,7 +135,8 @@ export function DotCIChart({
           const rowTop = top + i * rowH
           const cy = stacked ? rowTop + rowH - 14 : rowTop + rowH / 2
           const labelY = stacked ? rowTop + 17 : cy - (r.sub ? 5 : -5)
-          const subY = stacked ? rowTop + 35 : cy + 14
+          // a row with no label (a later seed of the group above) centres its sub-line on the dot
+          const subY = stacked ? rowTop + (r.label ? 35 : 17) : r.label ? cy + 14 : cy + 5
           const ok = isNum(r.value)
           return (
             <g key={r.id}>

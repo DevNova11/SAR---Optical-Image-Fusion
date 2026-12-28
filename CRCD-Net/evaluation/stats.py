@@ -984,6 +984,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Paired bootstrap claims from saved CRCD-Net result files (no compute).")
     ap.add_argument("files", nargs="+", help="any saved result file: fusion eval, land-cover / classifier / change benchmark, LORO, stress, uncertainty")
     ap.add_argument("--vs", default="", help="second fusion eval file: compare checkpoints A (files[0]) vs B")
+    ap.add_argument("--downstream", action="store_true",
+                    help="with --vs: also compare land cover (the classifier's mIoU on each fill's hidden pixels), "
+                         "as its own Holm family; needs both files scored with the same classifier")
     ap.add_argument("--level", default="headline_25")
     ap.add_argument("--n-boot", type=int, default=DEFAULT_N_BOOT)
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
@@ -1006,6 +1009,27 @@ def main(argv=None):
         family_verdicts(recs)
         print(to_markdown(recs, f"{a.files[0]} vs {a.vs} ({a.level}){tag}"))
         allrecs["pair"] = recs
+        if a.downstream:  # land cover on each checkpoint's fill: its own Holm family, so "pair" is unchanged
+            if ra.get("downstream_clf") != rb.get("downstream_clf"):
+                raise SystemExit(f"--downstream: the files used different classifiers ({ra.get('downstream_clf')} vs "
+                                 f"{rb.get('downstream_clf')}), so the difference would not be the fill's")
+            ka = {(r["aoi"], r["date"]): r for r in eval_scenes(ra, a.level) if "model" in r.get("downstream_cm", {})}
+            kb = {(r["aoi"], r["date"]): r for r in eval_scenes(rb, a.level) if "model" in r.get("downstream_cm", {})}
+            keys = sorted(set(ka) & set(kb))
+            if not keys:
+                raise SystemExit("--downstream: no common scene has a downstream confusion matrix in both files")
+            A = np.array([ka[k]["downstream_cm"]["model"] for k in keys], float)
+            B = np.array([kb[k]["downstream_cm"]["model"] for k in keys], float)
+            g = [k[0] for k in keys]
+            sa, sb = _seed_stem(a.files[0]), _seed_stem(a.vs)
+            drecs = [compare_cm(A, B, g, f"downstream {sa} vs {sb} [mIoU]", "mIoU", a.n_boot, a.seed)]
+            if a.per_class:
+                drecs += [compare_cm(A, B, g, f"downstream {sa} vs {sb} [IoU {c}]", c, a.n_boot, a.seed) for c in CLASS_NAMES]
+            family_verdicts(drecs)
+            print()
+            print(to_markdown(drecs, f"land cover on each fill, classifier {ra.get('downstream_clf')} ({a.level}){tag}; "
+                                     "agreement with Dynamic World, not ground truth"))
+            allrecs["downstream"] = drecs
     else:
         for path in a.files:
             res = drop_aois(load_json(path), a.exclude_aoi)

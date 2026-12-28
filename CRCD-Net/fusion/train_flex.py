@@ -122,6 +122,8 @@ def main():
     ap.add_argument("--json-dir", default=os.path.join(PROJECT_ROOT, "logs", "stageA"))
     ap.add_argument("--weights-dir", default=os.path.join(PROJECT_ROOT, "fusion", "weights", "stageA"))
     ap.add_argument("--max-train-scenes", type=int, default=0, help="debug only")
+    ap.add_argument("--sar-dropout", type=float, default=0.0,
+                    help="post hoc: probability that a training sample's SAR is set to the train mean (0 = off, as before)")
     a = ap.parse_args()
 
     torch.manual_seed(a.seed)
@@ -137,6 +139,8 @@ def main():
            "head": a.head, "loss": a.loss, "use_sar": True, "use_optical": True, "opt_in_ch": TF.OPT_IN_CH,
            "s2_scale": TF.S2_SCALE, "iters": a.iters, "batch": a.batch, "patch": a.patch, "lr": a.lr,
            "seed": a.seed, "split": "v2", "protocol": "P2", "select_aois": sp["select"]}
+    if a.sar_dropout > 0:  # recorded only when used, so earlier configs stay identical
+        cfg["sar_dropout"] = a.sar_dropout
     model = build_model(cfg, norm)
     n_params = count_params(model)
     print(f"[{a.name}] params={n_params:,} train_scenes={len(train)} select_scenes={len(sel)} cfg={cfg}", flush=True)
@@ -163,7 +167,7 @@ def main():
         ts = time.time()
         model.train()
         model.return_all = a.head == "refine"
-        xs, xo, tg, hm, vm = make_batch(train, keys, norm, rng, a.patch, a.batch, "mix", True)
+        xs, xo, tg, hm, vm = make_batch(train, keys, norm, rng, a.patch, a.batch, "mix", True, a.sar_dropout)
         out = model(xs, xo)
         if a.head == "refine":  # deep supervision: final output + 0.3 x first-stage output
             loss, parts = flex_loss(out[-1], tg, hm, vm, a.loss)

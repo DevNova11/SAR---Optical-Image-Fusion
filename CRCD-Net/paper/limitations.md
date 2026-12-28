@@ -92,6 +92,9 @@ Everything was trained on one laptop CPU:
   all held-out AOIs and about 0.2 dB on the unseen ones (suggestive), and single AOIs' gains move by up to 1.7 dB
   between seeds (`docs/claims.md` section Q.2). So a pooled LORO number from one seed can be off by 0.1–0.2 dB, and a
   per-AOI one by much more;
+- the leave-one-landscape-out models (post hoc, section Q.3) have three seeds and 1–3 target AOIs per landscape type.
+  Their mean gain on a type's targets differs between seeds by up to 0.31 dB, so the per-type comparisons
+  with the LORO models are fragile, and agriculture (1 AOI) cannot be tested;
 - there is no perceptual loss (it would need a large pretrained download, and covers RGB only).
 
 A GPU would let the same code train larger models for longer. The conclusions are about **small models on
@@ -111,6 +114,13 @@ this data**, not about SAR–optical fusion in general.
 - **Multiple comparisons across tables:** Holm is applied per reported table (family), not across the whole
   report.
 - **Dashboard illustrations** run on one scene and one mask. They show behaviour, not evidence.
+- **The post-hoc search for a better fill (program M; `docs/claims.md` section S)** came after the test split was
+  spent. Three recipe changes were compared on the same 6 val AOIs that chose the Stage A model, with 2 seeds each, and
+  a v2 was picked by a rule written before any run. v2 has no test score, and its val numbers include selection on
+  val. Its only check on held-out ground is LORO on train + val. Every claim in this report is the Stage A model's.
+  That LORO check kept it as the web app's default fill (2026-12-28: seed mean +0.05 dB against the Stage A recipe,
+  within the 0.10 dB tolerance), which is a check that it does no worse out of region, not evidence that it does
+  better. A user of the web app therefore sees, by default, a fill model with no test score.
 ## Phase 5: what the one test run changed (2026-12-02; `docs/claims.md` section P)
 - The reconstruction gain is val-sized on test (+0.68 to +0.78 dB, real for all 3 seeds), not LORO-sized (+0.19;
   +0.17 to +0.29 over three LORO seeds).

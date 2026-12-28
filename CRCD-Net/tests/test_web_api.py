@@ -321,12 +321,73 @@ def test_change_validation(env):
     assert c.get(f"/api/web/change?aoi={VAL}&d1={DATES[0]}&d2={DATES[1]}&source=x").status_code == 400
 
 
+def test_change_zip_download(env):
+    """The Change page's ZIP (2026-12-21): CSVs whose shares add up, and GeoTIFFs on the source grid that agree
+    with the maps the numbers came from."""
+    import csv
+    import zipfile
+
+    import rasterio
+
+    c = env["client"]
+    m = c.get(f"/api/web/change?aoi={TRAIN}&d1={DATES[0]}&d2={DATES[1]}&source=dw").get_json()
+    assert m["pixel_area_m2"] == pytest.approx(100.0) and m["area_km2"] == pytest.approx(m["n_pixels"] * 1e-4)
+    assert set(m["geotiffs"]) == {"t1_landcover.tif", "t2_landcover.tif", "change_type.tif", "transition.tif"}
+    r = c.get(f"/api/web/change/{m['key']}/download.zip")
+    assert r.status_code == 200 and r.mimetype == "application/zip"
+    assert f"crcd_change_{TRAIN}_{DATES[0]}_{DATES[1]}_dw.zip" in r.headers["Content-Disposition"]
+    z = zipfile.ZipFile(io.BytesIO(r.data))
+    names = set(z.namelist())
+    assert {"README.txt", "transitions.csv", "class_shares.csv", "manifest.json", "images/change.png",
+            *(f"geotiff/{f}" for f in m["geotiffs"])} <= names
+    assert "agreement_vs_dw.csv" not in names  # the DW source has nothing to agree with
+    rows = list(csv.DictReader(io.StringIO(z.read("transitions.csv").decode())))
+    assert len(rows) == 25 and sum(float(x["fraction_of_pixels"]) for x in rows) == pytest.approx(1.0)
+    assert sum(int(x["pixels"]) for x in rows) == m["n_pixels"]
+    fu = [x for x in rows if (x["from_class"], x["to_class"]) == ("Forest", "Urban")][0]
+    assert float(fu["area_km2"]) == pytest.approx(float(fu["fraction_of_pixels"]) * m["area_km2"])
+    shares = list(csv.DictReader(io.StringIO(z.read("class_shares.csv").decode())))
+    assert [x["class"] for x in shares] == m["classes"]
+
+    def tif(name):
+        with rasterio.MemoryFile(z.read(f"geotiff/{name}")) as mf, mf.open() as t:
+            return t.read(1), t.crs, t.transform, t.nodata
+
+    with rasterio.open(os.path.join(env["cfg"].data_dir, f"{TRAIN}_{DATES[0]}_S2.tif")) as src:
+        crs, tr = src.crs, src.transform
+    t1, c1, g1, nd = tif("t1_landcover.tif")
+    t2, *_ = tif("t2_landcover.tif")
+    ct, *_ = tif("change_type.tif")
+    tt, c4, g4, _ = tif("transition.tif")
+    assert (c1, g1, c4, g4, nd) == (crs, tr, crs, tr, 255)
+    ok = t1 != 255
+    assert ok.sum() == m["n_pixels"] and np.array_equal(ok, t2 != 255) and np.array_equal(ok, ct != 255)
+    np.testing.assert_array_equal(tt[ok], 10 * t1[ok] + t2[ok])
+    assert np.array_equal(ct[ok] == 0, t1[ok] == t2[ok])  # code 0 exactly where nothing changed
+    assert (ct[ok] == 1).mean() == pytest.approx(m["by_type"]["urban_gain"])  # urban gain is painted first
+    assert (t1[ok] != t2[ok]).mean() == pytest.approx(m["changed_fraction"])
+    assert "not ground truth" in z.read("README.txt").decode()
+    assert c.get("/api/web/change/0123456789abcdef0123/download.zip").status_code == 404
+    assert c.get("/api/web/change/nothex/download.zip").status_code == 404
+
+
+def test_change_zip_has_the_classifier_agreement(env):
+    import zipfile
+
+    c = env["client"]
+    m = c.get(f"/api/web/change?aoi={VAL}&d1={DATES[0]}&d2={DATES[1]}&source=classifier").get_json()
+    z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/web/change/{m['key']}/download.zip").data))
+    rows = z.read("agreement_vs_dw.csv").decode().splitlines()
+    assert rows[0] == "change_type,precision_vs_dw,recall_vs_dw,f1_vs_dw,dw_fraction" and len(rows) == 4
+
+
 # ================================================================ meta + results
 def test_meta(env):
     m = env["client"].get("/api/web/meta").get_json()
     assert [x["id"] for x in m["methods"]] == list(MT.METHODS)
     assert [x["name"] for x in m["classes"]] == ["Forest", "Agriculture", "Urban", "Bare Land", "Water"]
     assert m["counts"]["test_withheld"] == 1 and m["checkpoints"]["fusion"]["default"].endswith("p2_fake_s0.pt")
+    assert all(o["label"] and o["group"] for g in m["checkpoints"].values() for o in g["options"])
     assert TEST not in json.dumps(m)
 
 
@@ -675,7 +736,33 @@ def test_compare_zip_download(env):
     assert {"README.txt", "scores.csv", "manifest.json", "images/true_optical.png", "images/fusion_filled.png"} <= names
     rows = z.read("scores.csv").decode().splitlines()
     assert rows[0].startswith("method,label,status,psnr_hidden_db") and len(rows) == 1 + len(MT.METHODS)
-    assert "not ground truth" in z.read("README.txt").decode()
+    readme = z.read("README.txt").decode()
+    assert "not ground truth" in readme
+    assert "fusion checkpoint: " in readme and "classifier checkpoint: " in readme  # path plus a plain name
+    assert any(ln.startswith("fusion checkpoint: ") and "(" in ln for ln in readme.splitlines())
+    # GeoTIFFs (2026-12-21): same grid and CRS as the input, visible pixels untouched, hidden mask matches the manifest
+    import rasterio
+
+    assert {"geotiff/hidden_mask.tif", "geotiff/fusion_filled.tif", "geotiff/fusion_landcover.tif",
+            "geotiff/baseline_filled.tif", "geotiff/cloud_aware_landcover.tif"} <= names
+    assert set(m["geotiffs"]) == {n.split("/", 1)[1] for n in names if n.startswith("geotiff/")}
+    assert not any(n.startswith("geotiff/cloud_aware_filled") for n in names)  # no fill: no filled image
+    with rasterio.open(os.path.join(env["cfg"].data_dir, f"{VAL}_{DATES[0]}_S2.tif")) as src:
+        s2, crs, tr = src.read(), src.crs, src.transform
+    with rasterio.MemoryFile(z.read("geotiff/hidden_mask.tif")) as mf, mf.open() as h:
+        hm = h.read(1)
+        assert h.crs == crs and h.transform == tr and h.nodata == 255
+    with rasterio.MemoryFile(z.read("geotiff/fusion_filled.tif")) as mf, mf.open() as f:
+        fill = f.read()
+        assert f.crs == crs and f.transform == tr and f.count == s2.shape[0] and f.dtypes[0] == "float32"
+    vis = hm == 0
+    assert vis.any() and (hm == 1).any()
+    np.testing.assert_array_equal(fill[:, vis], s2[:, vis])  # only hidden pixels are filled
+    assert abs((hm == 1).sum() / (hm != 255).sum() - m["scene"]["hidden_fraction"]) < 1e-9
+    with rasterio.MemoryFile(z.read("geotiff/fusion_landcover.tif")) as mf, mf.open() as lc:
+        cls = lc.read(1)
+        assert lc.dtypes[0] == "uint8" and set(np.unique(cls)) <= set(range(5)) | {255}
+    assert "geotiff/" in z.read("README.txt").decode()
     assert c.get("/api/web/compare/0123456789abcdef0123/download.zip").status_code == 404
     assert c.get("/api/web/compare/nothex/download.zip").status_code == 404
 
@@ -756,3 +843,49 @@ def test_provenance_hotspot_prose_is_not_served():
     assert out["hotspots"] == [{"id": 1, "priority_score": 0.8}]
     assert man["hotspots"][0]["explanation"]  # the input is not mutated
     assert _without_prose({"key": "k"}) == {"key": "k"}
+
+
+def test_checkpoint_options_have_plain_labels():
+    """Every checkpoint the picker offers carries a plain label and a group; the study's model is named as such."""
+    from backend.web.compare import describe_checkpoint as d
+    assert d("fusion", "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt") == {
+        "label": "Stage A winner, seed 0", "group": "The study's model"}
+    assert d("fusion", "fusion/weights/stageA/r2_d3_w48_early__l1_ssim_sam_s1.pt")["label"] == \
+        "Depth 3, width 48, early fusion, L1 + SSIM + SAM, seed 1"
+    assert d("fusion", "fusion/weights/postP5/m3_long3k_sardrop_s1.pt")["group"] == "Post-hoc v2 candidate"
+    assert d("classifier", "semantics/weights/exp/c01_p2_saropt_s2.pt") == {
+        "label": "Classifier, radar + optical, seed 2", "group": "The study's classifier"}
+    assert d("fusion", "somewhere/unknown_thing.pt") == {"label": "unknown_thing", "group": "Other"}
+
+
+def test_web_default_fusion_switch_applies_only_to_an_offered_file(tmp_path, monkeypatch):
+    """Program M's keep switch: set on 2026-12-28 to v2 seed 0 (the LORO keep rule kept it); off gives the Stage A
+    winner; when set, only a finished, offered file becomes the default, and CRCD_FUSION_CKPT still wins."""
+    from backend.web import compare as CMP
+    from backend.web.config import WebConfig
+    from dashboard import methods as MT
+    assert CMP.WEB_DEFAULT_FUSION == "fusion/weights/postP5/m3_long3k_sardrop_s0.pt"
+    monkeypatch.setattr(CMP, "WEB_DEFAULT_FUSION", None)
+    root = tmp_path
+    for rel in ("fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt",
+                "fusion/weights/postP5/m3_long3k_sardrop_s0.pt"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(b"")
+    cfg = WebConfig(root=str(root), data_dir=str(root / "data"), cache_dir=str(root / "c"), logs_dir=str(root / "logs"),
+                    splits_path=str(root / "s.json"))
+    monkeypatch.delenv(MT.ENV_FUSION, raising=False)
+    v2 = "fusion/weights/postP5/m3_long3k_sardrop_s0.pt"
+    winner = "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt"
+    assert CMP.checkpoint_options("fusion", cfg)["default"] == winner
+    assert CMP.checkpoint_options("fusion", cfg)["default_source"] == "discovered"
+    monkeypatch.setattr(CMP, "WEB_DEFAULT_FUSION", v2)
+    assert CMP.checkpoint_options("fusion", cfg)["default"] == winner  # not finished: no .done marker, not offered
+    (root / "logs/postP5/train").mkdir(parents=True)
+    (root / "logs/postP5/train/m3_long3k_sardrop_s0.done").write_bytes(b"")
+    assert CMP.checkpoint_options("fusion", cfg)["default"] == v2
+    assert CMP.checkpoint_options("fusion", cfg)["default_source"] == "program_m"
+    assert CMP.resolve_checkpoint("fusion", "default", cfg) == v2
+    assert CMP.checkpoint_options("classifier", cfg)["default"] != v2
+    monkeypatch.setenv(MT.ENV_FUSION, "x/custom.pt")
+    assert CMP.checkpoint_options("fusion", cfg)["default"] == "x/custom.pt"
+    assert CMP.checkpoint_options("fusion", cfg)["default_source"] == "env"

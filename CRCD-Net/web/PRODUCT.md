@@ -16,7 +16,7 @@ CRCD-Net fills cloud gaps in Sentinel-2 optical imagery using Sentinel-1 SAR rad
 
 The web app lets the presenter:
 - put a site on a map and show its imagery layers;
-- compare three ways of handling cloud, side by side, on one scene with a synthetic cloud: Gaussian fill, trained SAR-optical fusion fill, and the cloud-aware classifier with no fill;
+- compare three ways of handling cloud, side by side, on one scene with a synthetic cloud or, at the 6 validation sites with exported pairs, a real cloud and its shadow: Gaussian fill, trained SAR-optical fusion fill, and the cloud-aware classifier with no fill;
 - show two-date land-cover change;
 - screen a site's dates for where and when change began (Provenance: hand-set rules, never evaluated);
 - show the evaluated validation results;
@@ -37,7 +37,7 @@ An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware b
 ## Capabilities and Constraints
 
 - **Views:** Home (globe, sites, three findings), Explorer (map, imagery layers, method comparison), Change (two dates), Provenance (many dates, rule-based), Evaluation (validation split, per cloud level, PSNR, SSIM and composite SSIM), Any area (Earth Engine pulls outside the study).
-- **Clouds are synthetic.** Land-cover scores are agreement with Dynamic World weak labels from a pretrained model, not ground truth.
+- **Clouds are synthetic, or real at 6 validation sites.** A real cloud is scored against the nearest clear date (2 to 10 days away), so compare methods, not absolute numbers. Land-cover scores are agreement with Dynamic World weak labels from a pretrained model, not ground truth.
 - **The 7 test-split sites never appear.** Phase 5 scored them once (2 Dec 2026); Home quotes only their pooled scores, cited from `docs/claims.md`.
 - **Scope of design work:** `web/` (Vite, React 19, TypeScript, MapLibre, framer-motion) and, where a page needs it, the web API routes (`backend/api/web_routes.py`, `backend/web/`). The Streamlit dashboard (`dashboard/`) and all model, training, evaluation and data code are out of scope.
 - **Terminology:** Gaussian fill, fusion fill, no fill (cloud-aware classifier), Dynamic World (DW), hidden pixels, validation and training split, cloud level (10/25/30/60 %).

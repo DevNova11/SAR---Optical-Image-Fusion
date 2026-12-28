@@ -1,7 +1,7 @@
 # Results and discussion (draft)
 
 > Written 2026-12-05, after the one Phase 5 test run. Every number is copied from `docs/claims.md`: sections A–D (val
-> and LORO), P (test, pre-registered), P.1 (test, post hoc), Q (LORO vs val, post hoc), Q.1 (exploratory) and Q.2 (LORO seed, post hoc). Verdict words (real, suggestive, noise, negligible) follow
+> and LORO), P (test, pre-registered), P.1 (test, post hoc), Q (LORO vs val, post hoc), Q.1 (exploratory), Q.2 (LORO seed, post hoc), Q.3 (landscape-type folds, post hoc) and S (a post-hoc search for a better fill). Verdict words (real, suggestive, noise, negligible) follow
 > the rule in `docs/claims.md`. Land-cover and change scores are agreement with Dynamic World (DW), not accuracy.
 > Reconstruction is scored on synthetic clouds over cloud-free scenes. Setting unless stated: 25 % cloud, hidden pixels.
 
@@ -87,8 +87,9 @@ fill gain would vanish without SAR and that the land-cover gain would be real fo
 
 ### 1.5 Robustness
 - **Missing current-date SAR is the worst failure tested.** The no-fill classifier loses −0.326 mIoU (val) and −0.356
-  (test); the fusion fill loses −0.82 dB (val) and −0.89 dB (test), ending below the Gaussian fill. All are real (D1, D2,
-  T11). Under the outage the Gaussian fill is the best pipeline on test (mIoU 0.319 vs 0.230 with the fusion fill).
+  (test); the fusion fill loses −0.82 dB (val) and −0.89 dB (test), ending no better than the Gaussian fill. All are
+  real (D1, D2, T11). On val, seed 0 ends −0.15 dB against the Gaussian fill; rerun post hoc for seeds 1 and 2 it ends
+  +0.05 and +0.05 dB, noise for all three seeds (claims, note under D2). Under the outage the Gaussian fill is the best pipeline on test (mIoU 0.319 vs 0.230 with the fusion fill).
   Caveat: "missing" sets SAR to the train mean, an input unlike anything in training, so this likely overstates what
   SAR is worth. Figure: `figures/test/stress_P5_stagea_c01_test_landcover.png`.
 - SAR noise up to σ = 3 dB has no meaningful effect (D5). SAR from about 2 years away costs −0.12 dB (real, just over
@@ -106,6 +107,29 @@ fill gain would vanish without SAR and that the land-cover gain would be real fo
   result is still 9 of 11; without both overlapping AOIs it is 8 of 11, because T9 (−0.111) is suggestive with 5 AOIs
   (its CI still excludes 0). Dropping the overlaps raises every reconstruction gain (T1 up to +0.92 dB), so the overlaps
   did not inflate the headline result.
+
+### 1.7 Post hoc: a search for a better fill (program M; val and LORO only)
+- After the test run, three changes to the Stage A recipe were tried on val for seeds 0 and 1, under a decision rule
+  written before any run: twice the iterations (3000), radar dropout (the current SAR zeroed for 20 % of training
+  patches) and both together. The rule chose both together, called v2 here (S). No candidate was scored on test, and
+  every result above is the Stage A model's.
+- **v2 is barely better where the Stage A model is already good.** Against the Stage A model of the same seed it gains
+  +0.17 dB (real) and +0.03 dB (noise) on val (S1). On the 24 real cloudy val pairs the difference is −0.04 and
+  +0.03 dB (noise, negligible; S3). Land cover on its fill moves by +0.017 (suggestive) and −0.006 mIoU (noise; S9).
+  The seeds disagree in sign on two of these three, so we read none of them as an improvement.
+- **Its one clear gain is the worst failure in 1.5.** With the current SAR missing, v2 stays above the Gaussian fill
+  (+0.29 dB real and +0.25 dB suggestive; S4), where the Stage A model ends no better than it (−0.15 to +0.05 dB, noise
+  for all three seeds). That is +0.44 (real) and +0.20 dB (suggestive) over the Stage A model (S5).
+- Dropout alone, at 1500 iterations, costs −0.25 and −0.17 dB on val (real for both seeds; S7). With twice the
+  iterations it costs nothing measurable (S1), so the recipe needs both changes.
+- **Out of region (S8):** the v2 recipe was trained on the six LORO folds for two seeds and compared with the Stage A
+  recipe's three LORO seeds on identical pixels (115 held-out scenes, region interval). Under the rule fixed
+  beforehand, v2 replaces the Stage A model as the web app's default fill only if the mean over its two LORO seeds is
+  no more than 0.10 dB below the Stage A recipe. Seed 0: +0.13 dB [−0.08, +0.39] (suggestive); seed 1: −0.03 dB
+  [−0.11, +0.09] (noise); mean +0.05 dB, so v2 was kept and is the web app's default fill (2026-12-28). Seed 0's
+  apparent advantage came mostly from northwest, where the Stage A recipe falls 0.82 dB below the Gaussian fill; seed
+  1 falls about as far there (−0.76 dB), so that advantage did not repeat. v2 does no worse than the Stage A model in
+  regions it never trained on; it is not shown to do better there.
 
 ## 2. Discussion
 
@@ -144,6 +168,14 @@ protocols, the cloud masks and the model:
   0.09 and 0.10 over the two measures, the second chosen after the first). With the LORO side averaged over two seeds
   both weaken (+0.35 and +0.52), and over three seeds they stay there (+0.38 and +0.57; section Q.2). The largest single effect, Nagarjuna Sagar, is explained by neither, and
   much of it was the seed-0 LORO model.
+- *Folds held out by landscape type do not separate type from region (post hoc; section Q.3).* Models trained without
+  one landscape type (forest, water or agriculture; 20–23 training AOIs, three seeds) were scored on the same pixels.
+  On the 7 unseen AOIs of those types, never seeing the type costs 0.17 dB more than never seeing the region
+  (−0.03 to +0.36, noise); both trail the full model (by 0.38 and 0.21 dB, real). The expected positive difference is
+  not shown, and the refuting one (≤ 0) is not seen. Water is the exception (+0.39 dB, 3 AOIs, real), but all three
+  AOIs sharing the sign is what makes it real, one of them is +0.08, and the three LOLO water seeds range from +0.31
+  to +0.61 dB in mean gain. A third LOLO seed (2026-12-21) changed no verdict; with two seeds the primary difference
+  was +0.14 dB.
 
 Val and test are both scored by the full model, so they measure transfer to new AOIs in regions the training set
 covers; LORO measures transfer to a new region. This is the most likely reason test agrees with val, but it cannot be
@@ -169,7 +201,8 @@ classifier trained for it.
 **Practical reading.** For mapping under cloud with these models:
 - use a fusion fill rather than a Gaussian fill when the current SAR image is available;
 - prefer SAR-aware classifiers and multi-date context, which move land cover more than the choice of fill;
-- fall back to a Gaussian fill when the current SAR image is missing.
+- fall back to a Gaussian fill when the current SAR image is missing. A model trained with radar dropout (v2, 1.7)
+  stays above the Gaussian fill there on val (+0.29 and +0.25 dB), but that is post hoc, two seeds, val only.
 
 **Threats to validity** are listed in the Limitations section:
 - weak DW labels (especially bare vs built in desert cities, and `kutch_flats`, where 55 % of test pixels fall below DW's
@@ -186,5 +219,6 @@ that gain does not reach land-cover maps or change
 detection. SAR availability, not reconstruction quality, decides how usable cloudy scenes are. The out-of-region gap
 (+0.19 dB in LORO vs +0.7 dB on val and test) is a training-coverage effect: on identical pixels, a model that saw no
 AOI from the target region gains about 0.2 dB less (post hoc; averaged over three LORO seeds). Which regions or
-landscape types close that gap is the main question for follow-up work; a first exploratory check leans towards
-landscape similarity but cannot settle it with 10 AOIs, and it weakens with a second LORO seed.
+landscape types close that gap is the main question for follow-up work. A first exploratory check leaned towards
+landscape similarity, and folds held out by landscape type do not settle it: on 7 unseen AOIs, losing the landscape
+type and losing the region cost about the same (difference +0.17 dB, noise; water alone +0.39 dB on 3 AOIs).

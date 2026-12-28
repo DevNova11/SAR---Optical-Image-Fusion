@@ -5,6 +5,7 @@ point everything at a temp dir), else from the environment.
     CRCD_WEB_CACHE            rendered PNGs and comparison / change results (default <root>/web_cache)
     CRCD_WEB_THREADS          torch threads for on-demand inference (default 2: the CPU is busy training)
     CRCD_WEB_LIVE_DIR         live areas pulled from Earth Engine (default <data dir>/live; never the study's data/)
+    CRCD_WEB_REAL_DIR         real cloudy/clear pairs (default <data dir>/real_clouds; train/val sites only)
     CRCD_FUSION_CKPT / CRCD_CLASSIFIER_CKPT   default checkpoints (handled by dashboard/methods.py)
 """
 from __future__ import annotations
@@ -24,11 +25,23 @@ class WebConfig:
     splits_path: str
     threads: int = 2
     live_dir: str = ""
+    real_dir: str = ""
 
     @property
     def live(self) -> str:
         """Where live areas (pulled from Earth Engine on request) are saved: apart from the study's frozen data/."""
         return self.live_dir or os.path.join(self.data_dir, "live")
+
+    @property
+    def real(self) -> str:
+        """Real cloudy/clear pairs exported by data_tools/real_cloud_export.py (train/val sites only, untracked)."""
+        return self.real_dir or os.path.join(self.data_dir, "real_clouds")
+
+    @property
+    def live_real(self) -> str:
+        """Real cloudy/clear pairs of live areas (added 2026-12-21): inside the live folder, so its ignore-everything
+        .gitignore covers them, and apart from the study's pairs."""
+        return os.path.join(self.live, "real_clouds")
 
     def with_(self, **kw) -> "WebConfig":
         return replace(self, **kw)
@@ -51,4 +64,5 @@ def from_env(root: str = PROJECT_ROOT, env=None) -> WebConfig:
         splits_path=os.path.join(root, "evaluation", "splits.json"),
         threads=_int(env.get("CRCD_WEB_THREADS"), 2),
         live_dir=env.get("CRCD_WEB_LIVE_DIR") or "",
+        real_dir=env.get("CRCD_WEB_REAL_DIR") or "",
     )

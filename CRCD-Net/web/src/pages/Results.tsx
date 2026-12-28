@@ -1,10 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { DotCIChart, type DotRow } from '../components/charts'
 import { Caveat, Disclosure, Empty, ErrorNote, FigTitle, Segmented, Spinner, WithIds } from '../components/ui'
-import type { Benchmark, FusionEval, TrainingRun } from '../lib/api'
+import type { Benchmark, FusionEval, MCell, ProgramM, TrainingRun } from '../lib/api'
 import { orderSeries, REFERENCE, seriesColors, SLOTS } from '../lib/colors'
 import { useData } from '../lib/data'
-import { fmtCI, fmtDate, fmtInt, fmtNum, fmtP, fmtPp, fmtSeconds, fmtSigned, LEVEL_LABELS, levelLabel, prettyAoi } from '../lib/format'
+import { fmtCI, fmtDate, fmtInt, fmtNum, fmtP, fmtPp, fmtSeconds, fmtSigned, isNum, LEVEL_LABELS, levelLabel, prettyAoi } from '../lib/format'
 import {
   benchmarkSummary,
   classifierLabel,
@@ -16,9 +16,15 @@ import {
   keyRuns,
   landcoverAnswer,
   levelsOf,
+  loroSeedText,
+  mCellText,
   pipelineLabel,
   primaryBenchmark,
+  programMLead,
   radarAblation,
+  ROBUST_ORDER,
+  ROBUST_SHORT,
+  robustnessReadings,
   runInputs,
   runName,
   searchRunName,
@@ -72,7 +78,10 @@ export function Results() {
           <b>Validation split only.</b> The {meta.data?.counts.test_withheld ?? ''} test sites were scored once (Phase 5, December 2026).
           No test site is shown here; Home quotes only their pooled scores from docs/claims.md.
         </p>
-        <p>Clouds are synthetic. Land‑cover scores are agreement with Dynamic World weak labels, not ground truth.</p>
+        <p>
+          Clouds are synthetic except in the real‑cloud check of Fig. 3, which scores against a clear image of a nearby date. Land‑cover
+          scores are agreement with Dynamic World weak labels, not ground truth.
+        </p>
       </Caveat>
     </div>
   )
@@ -171,7 +180,10 @@ export function Results() {
             Fig. 1: each dot is a run’s mean gain over the Gaussian fill on the hidden pixels; the whisker is its scene‑bootstrap 95% CI.
             Hover a row for its run ID and the site‑level (AOI) interval.
           </li>
-          <li>Clouds are synthetic, so every fill is scored against the real cloud‑free optical image.</li>
+          <li>
+            Clouds are synthetic, so every fill is scored against the real cloud‑free optical image. The one exception is the real‑cloud
+            row of Fig. 3: there the reference is a clear image within 15 days, so part of the error is real change between the dates.
+          </li>
           {gains.some((g) => inputsOf.get(g.run) === 'sar only') && (
             <li>
               SAR‑only runs (no optical input at all) are far below the Gaussian fill and are drawn as edge markers so the scale stays
@@ -377,6 +389,65 @@ export function Results() {
         )}
       </section>
 
+      {/* ---------------------------------------------------------------- Fig. 3: beyond the validation masks */}
+      {res.robustness && res.robustness.rows.length > 0 && (
+        <section className="section res-fig" aria-labelledby="res-fig3">
+          <div className="section-head">
+            <div className="stack gap-4">
+              <FigTitle n={3} id="res-fig3">
+                How far the gain carries
+              </FigTitle>
+              <p className="res-cap">
+                {res.robustness.metric}. One dot per training seed of the final fill, with its 95% interval over sites (over the 6 regions for
+                LORO). Right of zero = better than the Gaussian fill. {res.robustness.note}
+              </p>
+            </div>
+          </div>
+          <div className="panel card res-panel">
+            <DotCIChart
+              rows={ROBUST_ORDER.flatMap((g) =>
+                res.robustness!.rows
+                  .filter((r) => r.group === g)
+                  .sort((a, b) => a.seed - b.seed)
+                  .map((r, i) => ({
+                    id: `${g}-${r.seed}`,
+                    label: i === 0 ? ROBUST_SHORT[g] : '',
+                    // the verdict rides in the first part: on a phone the chart keeps only that part
+                    sub: [`seed ${r.seed}, ${r.verdict ?? (r.ci ? 'no verdict saved' : 'point value')}`, r.n_scenes ? `${r.n_scenes} scenes` : null]
+                      .filter(Boolean)
+                      .join(' · '),
+                    value: r.value,
+                    ci: r.ci && r.ci[0] !== null && r.ci[1] !== null ? ([r.ci[0], r.ci[1]] as [number, number]) : null,
+                    color: blue,
+                    tip: [
+                      ['Check', ROBUST_SHORT[g]],
+                      ['Verdict', r.verdict ?? '—'],
+                      ['Interval over', r.cluster === 'region' ? '6 regions' : r.cluster === 'aoi' ? `${r.n_clusters ?? '?'} sites` : 'none (point value)'],
+                      ['File', <span className="mono">{r.source}</span>],
+                    ],
+                  })),
+              )}
+              labelWidth={220}
+              unit="dB"
+              digits={2}
+              ariaLabel="PSNR gain of the final fill over the Gaussian fill: validation, real clouds, unseen regions, radar missing"
+            />
+            <ul className="res-notes">
+              {robustnessReadings(res.robustness).map((x) => (
+                <li key={x.id}>
+                  <b>{x.title}.</b> {x.text}
+                </li>
+              ))}
+            </ul>
+            {(res.robustness.errors.length > 0 || res.robustness.missing.length > 0) && (
+              <p className="res-cap res-cap-note">
+                Not read: {[...res.robustness.missing, ...res.robustness.errors.map((e) => `${e.file} (${e.error})`)].join('; ')}.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* ---------------------------------------------------------------- the rest, folded: one click each */}
       <section className="section res-more" aria-labelledby="res-more">
         <h2 id="res-more" className="title-m">
@@ -419,6 +490,12 @@ export function Results() {
               )}
             </div>
           </Disclosure>
+
+          {res.program_m && (
+            <Disclosure summary="Post-hoc search for a better fill (program M)">
+              <ProgramMBlock pm={res.program_m} />
+            </Disclosure>
+          )}
 
           <Disclosure summary="Training runs">
             <div className="stack gap-12">
@@ -732,6 +809,93 @@ function DownstreamTable({ evals, level }: { evals: FusionEval[]; level: string 
           )}
         </table>
       </div>
+    </div>
+  )
+}
+
+/** Program M: each candidate recipe against the same-seed Stage A model, one line per seed in each cell. */
+function ProgramMBlock({ pm }: { pm: ProgramM }) {
+  const lead = programMLead(pm)
+  const seeds = (cells: MCell[]) =>
+    cells.length ? (
+      <span className="stack gap-4">
+        {cells.map((c) => (
+          <span key={c.seed} className="res-m-cell" title={c.source}>
+            <span className="nowrap">
+              <span className="muted">
+                s{c.seed}
+                {c.after ? '*' : ''}
+              </span>{' '}
+              {mCellText({ ...c, verdict: null })}
+            </span>{' '}
+            {c.verdict && <span className="res-m-verdict">{c.verdict}</span>}
+          </span>
+        ))}
+      </span>
+    ) : (
+      <span className="faint">not run</span>
+    )
+  const loro = pm.loro
+  return (
+    <div className="stack gap-12">
+      {lead && <p className="res-cap">{lead}</p>}
+      <div className="table-wrap">
+        <table className="table res-m-table">
+          <caption className="sr-only">Candidate recipes minus the same-seed Stage A model, PSNR on the hidden pixels, dB</caption>
+          <thead>
+            <tr>
+              <th scope="col">Recipe</th>
+              <th scope="col">Validation, synthetic</th>
+              <th scope="col">Real clouds</th>
+              <th scope="col">Current radar missing</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pm.candidates.map((c) => (
+              <tr key={c.id}>
+                <th scope="row">
+                  {c.recipe}
+                  <span className="mono xs muted res-m-id">{c.id}</span>
+                  <span className="res-m-id small">
+                    {c.winner ? <b>Chosen as v2</b> : c.qualifies ? 'Qualifies' : <span title={c.reasons.join('; ')}>Fails the rule</span>}
+                  </span>
+                </th>
+                <td>{seeds(c.val)}</td>
+                <td>{seeds(c.real)}</td>
+                <td>{seeds(c.radar)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {(() => {
+        const w = pm.candidates.find((c) => c.winner)
+        return w?.landcover?.length ? (
+          <p className="res-cap">
+            Land cover on v2&rsquo;s fill against the Stage A fill (the classifier&rsquo;s mIoU on the hidden pixels,
+            agreement with Dynamic World):{' '}
+            {w.landcover.map((x) => `seed ${x.seed}${x.after ? '*' : ''} ${mCellText(x, 3)}`).join('; ')}.
+          </p>
+        ) : null
+      })()}
+      {loro && loro.seeds.length > 0 && (
+        <p className="res-cap">
+          LORO, v2 − Stage A recipe
+          {isNum(loro.seeds[0].n_baseline_seeds) ? ` (mean of its ${loro.seeds[0].n_baseline_seeds} LORO seeds)` : ''}, pooled over the
+          held‑out scenes with the region interval:{' '}
+          {loro.seeds.map(loroSeedText).join('; ')}.
+        </p>
+      )}
+      <p className="res-cap res-cap-note">
+        {pm.candidates.some((c) => [...c.val, ...c.real, ...c.radar].some((x) => x.after))
+          ? '* Seed added after the decision, descriptive only. '
+          : ''}
+        {pm.note ?? ''}{' '}
+        {loro?.rule ? `Keep rule: ${loro.rule}.` : ''} Files: <span className="mono">{pm.source}</span> and logs/postP5/stats/.
+      </p>
+      {(pm.errors.length > 0 || pm.missing.length > 0) && (
+        <p className="res-cap res-cap-note">Not read: {[...pm.missing, ...pm.errors.map((e) => `${e.file} (${e.error})`)].join('; ')}.</p>
+      )}
     </div>
   )
 }

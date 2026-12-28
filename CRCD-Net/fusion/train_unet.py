@@ -56,7 +56,11 @@ def hide_mask(h, w, rng, kind):
     return blob_hide_mask(h, w, rng)
 
 
-def make_batch(store, keys, norm, rng, patch, batch, clouds="mix", aug=True):
+def make_batch(store, keys, norm, rng, patch, batch, clouds="mix", aug=True, sar_dropout=0.0):
+    """sar_dropout (post hoc, 2026-12-20): with this probability a sample's SAR is set to 0 after normalisation,
+    i.e. the train mean, exactly as the Stage D "sar_missing_current" stress does, so the model learns to fall back
+    on the optical prior when SAR is missing. At 0 (the default) no extra random number is drawn, so every earlier
+    run reproduces bit for bit."""
     import torch
 
     xs, xo, ts, hms, vms = [], [], [], [], []
@@ -76,6 +80,8 @@ def make_batch(store, keys, norm, rng, patch, batch, clouds="mix", aug=True):
         s1n, s2n = TF.normalize(s1p, s2p, vp, norm)
         if aug:
             s1n = (s1n + rng.normal(0, 0.1, s1n.shape) * vp[..., None]).astype(np.float32)
+        if sar_dropout > 0 and rng.random() < sar_dropout:
+            s1n = np.zeros_like(s1n)
         hide = hide_mask(patch, patch, rng, clouds)
         k, flip = int(rng.integers(4)), bool(rng.integers(2))
         arrs = [np.rot90(a, k) for a in (s1n, s2n, s2p, vp, hide)]

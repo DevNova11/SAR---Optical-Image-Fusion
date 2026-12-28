@@ -187,3 +187,17 @@ def test_run_gap_names_a_target_missing_from_the_lolo_eval(fake_logs, tmp_path):
     rep = LO.run_gap(str(types_path), post, staged, out_stem=str(tmp_path / "gap"), n_boot=50, seed=0)
     assert rep["missing_targets"] == {"forest": ["godavari_delta"]}
     assert "forest lacks godavari_delta" in LO.markdown(rep)
+
+
+def test_gap_prints_on_a_cp1252_console(monkeypatch):
+    """The first real run crashed printing a '−' to a Windows pipe after writing its files (2026-12-09)."""
+    import io
+    import sys
+    buf = io.BytesIO()
+    out = io.TextIOWrapper(buf, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(LO, "run_gap", lambda **kw: {})
+    monkeypatch.setattr(LO, "markdown", lambda rep: "Positive LORO − LOLO: +0.144\n")
+    LO.main(["gap"])
+    out.flush()
+    assert b"Positive LORO ? LOLO: +0.144" in buf.getvalue()

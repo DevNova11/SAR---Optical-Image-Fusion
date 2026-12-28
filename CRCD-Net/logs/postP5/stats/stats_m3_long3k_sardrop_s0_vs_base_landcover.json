@@ -1,0 +1,663 @@
+{
+ "pair": [
+  {
+   "name": "eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [psnr]",
+   "metric": "psnr",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.17380317052205405,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.06263815363248193,
+     0.28180369536081945
+    ],
+    "p": 0.0023997600239976003
+   },
+   "aoi": {
+    "ci": [
+     0.05815704663594564,
+     0.30757888158162433
+    ],
+    "p": 0.0007999200079992001,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.17380317052205405,
+    "median_diff": 0.11662578582763672,
+    "sd_diff": 0.27832652012263037,
+    "d_z": 0.6244578146756427,
+    "n": 24,
+    "frac_scenes_improved": 0.8333333333333334,
+    "aoi_mean_diff": {
+     "custom_18p6600_81p2000": -0.03421735763549805,
+     "dubai_islands_v2": 0.4289226531982422,
+     "madikeri_forest_town": 0.08159399032592773,
+     "mandya_city": 0.1779623031616211,
+     "nagarjuna_sagar": 0.3096470832824707,
+     "telangana_rural": 0.07891035079956055
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 0.8333333333333334,
+    "d_z_aoi": 1.0229503494040166
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.0015998400159984002,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "real",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0016",
+    "83% of AOIs share the sign",
+    "|diff|=0.1738 vs MID 0.1",
+    "A better"
+   ]
+  },
+  {
+   "name": "eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [ssim]",
+   "metric": "ssim",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.004484046819054768,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.002535056136658954,
+     0.006751156241462564
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.0015483007583381818,
+     0.007965242681862692
+    ],
+    "p": 0.00019998000199980003,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.004484046819054768,
+    "median_diff": 0.0030603706581986134,
+    "sd_diff": 0.005403039009136498,
+    "d_z": 0.8299119831399104,
+    "n": 24,
+    "frac_scenes_improved": 0.9166666666666666,
+    "aoi_mean_diff": {
+     "custom_18p6600_81p2000": 0.0004646686699355529,
+     "dubai_islands_v2": 0.01221368208098645,
+     "madikeri_forest_town": 0.0005774416943805094,
+     "mandya_city": 0.0037192799779299235,
+     "nagarjuna_sagar": 0.0068536881759063695,
+     "telangana_rural": 0.003075520315189803
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 1.0,
+    "d_z_aoi": 1.005946883864999
+   },
+   "sign_flip": {
+    "p": 0.03125,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.0005999400059994001,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "negligible",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0006",
+    "100% of AOIs share the sign",
+    "|diff|=0.004484 vs MID 0.005",
+    "A better"
+   ]
+  },
+  {
+   "name": "eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [ssim_composite]",
+   "metric": "ssim_composite",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.0037554049862013016,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.002013109082400084,
+     0.005748279197546911
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.0011877404258829143,
+     0.006435103743049074
+    ],
+    "p": 0.0007999200079992001,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.0037554049862013016,
+    "median_diff": 0.002878309807384183,
+    "sd_diff": 0.004735841518538592,
+    "d_z": 0.7929752234108042,
+    "n": 24,
+    "frac_scenes_improved": 0.9166666666666666,
+    "aoi_mean_diff": {
+     "custom_18p6600_81p2000": -7.245064775843191e-05,
+     "dubai_islands_v2": 0.009172512072699042,
+     "madikeri_forest_town": 0.00022359606360893014,
+     "mandya_city": 0.0035870178967103428,
+     "nagarjuna_sagar": 0.006680667416429142,
+     "telangana_rural": 0.002941087115518784
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 0.8333333333333334,
+    "d_z_aoi": 1.0358421140356053
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.0015998400159984002,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "negligible",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.0016",
+    "83% of AOIs share the sign",
+    "|diff|=0.003755 vs MID 0.005",
+    "A better"
+   ]
+  }
+ ],
+ "downstream": [
+  {
+   "name": "downstream eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [mIoU]",
+   "metric": "mIoU",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.42714162832232594,
+   "b": 0.4096726479235434,
+   "mean_diff": 0.01746898039878253,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.0019097379330983838,
+     0.03531831374429666
+    ],
+    "p": 0.026197380261973803,
+    "n_valid_boot": 10000,
+    "per_class": {
+     "Forest": {
+      "diff": 0.0034978995098109422,
+      "ci": [
+       -0.031212812456484794,
+       0.029224483754290882
+      ],
+      "p": 0.7777222277772223
+     },
+     "Agriculture": {
+      "diff": 0.015336000797752297,
+      "ci": [
+       -0.005560341674956375,
+       0.04133076665564599
+      ],
+      "p": 0.14678532146785322
+     },
+     "Urban": {
+      "diff": 0.022690278731913816,
+      "ci": [
+       0.004295824990515779,
+       0.03990138254576991
+      ],
+      "p": 0.0183981601839816
+     },
+     "Bare Land": {
+      "diff": 0.0278947471312348,
+      "ci": [
+       -0.002711796017843428,
+       0.10272579326116861
+      ],
+      "p": 0.3661633836616338
+     },
+     "Water": {
+      "diff": 0.0179259758232011,
+      "ci": [
+       0.0002441920821173322,
+       0.03342052944479975
+      ],
+      "p": 0.0435956404359564
+     }
+    }
+   },
+   "aoi": {
+    "ci": [
+     -0.004290210409394646,
+     0.026213986810130263
+    ],
+    "p": 0.11738826117388261,
+    "n_valid_boot": 10000,
+    "n_aois": 6,
+    "per_class": {
+     "Forest": {
+      "diff": 0.0034978995098109422,
+      "ci": [
+       -0.057004139157971756,
+       0.03803851928406732
+      ],
+      "p": 0.8715128487151285
+     },
+     "Agriculture": {
+      "diff": 0.015336000797752297,
+      "ci": [
+       -0.01679185913664094,
+       0.07141306963833843
+      ],
+      "p": 0.20437956204379562
+     },
+     "Urban": {
+      "diff": 0.022690278731913816,
+      "ci": [
+       -0.0122526211197857,
+       0.044596407485867795
+      ],
+      "p": 0.19158084191580843
+     },
+     "Bare Land": {
+      "diff": 0.0278947471312348,
+      "ci": [
+       0.0,
+       0.02831374755773866
+      ],
+      "p": 0.682931706829317
+     },
+     "Water": {
+      "diff": 0.0179259758232011,
+      "ci": [
+       -0.011013561323842402,
+       0.025472432036649617
+      ],
+      "p": 0.43491331796773225
+     }
+    }
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.0011264082105640894,
+     "dubai_islands_v2": 0.00875068399972112,
+     "madikeri_forest_town": 0.018305315206153805,
+     "mandya_city": 0.021687338130656597,
+     "nagarjuna_sagar": -0.018407262686211345,
+     "telangana_rural": -0.008185205548053354
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.003504076815283789,
+    "frac_aois_improved": 0.5,
+    "d_z_aoi": 0.22474760108493447,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 2,
+     "Water": 4
+    }
+   },
+   "sign_flip": {
+    "p": 0.625,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.5869413058694131,
+   "p_adjust_method": "holm",
+   "family_size": 5,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.587",
+    "50% of AOIs share the sign",
+    "|diff|=0.01747 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [IoU Forest]",
+   "metric": "Forest",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.5583859278313185,
+   "b": 0.5548880283215075,
+   "mean_diff": 0.0034978995098109422,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.031212812456484794,
+     0.029224483754290882
+    ],
+    "p": 0.7777222277772223,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.057004139157971756,
+     0.03803851928406732
+    ],
+    "p": 0.8715128487151285,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": -0.003768216171126215,
+     "dubai_islands_v2": 0.0,
+     "madikeri_forest_town": 0.013545491723904735,
+     "mandya_city": 0.0410058601770453,
+     "nagarjuna_sagar": -0.14123022333135732,
+     "telangana_rural": -0.00995293214967341
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": -0.016733336625201153,
+    "frac_aois_improved": 0.3333333333333333,
+    "d_z_aoi": -0.2629768769499569,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 2,
+     "Water": 4
+    }
+   },
+   "sign_flip": {
+    "p": 0.75,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.8715128487151285,
+   "p_adjust_method": "holm",
+   "family_size": 5,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.872",
+    "33% of AOIs share the sign",
+    "|diff|=0.003498 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [IoU Agriculture]",
+   "metric": "Agriculture",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.22281571919114843,
+   "b": 0.20747971839339613,
+   "mean_diff": 0.015336000797752297,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.005560341674956375,
+     0.04133076665564599
+    ],
+    "p": 0.14678532146785322,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.01679185913664094,
+     0.07141306963833843
+    ],
+    "p": 0.20437956204379562,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.00038899153943401654,
+     "dubai_islands_v2": 0.0,
+     "madikeri_forest_town": 0.001108027872252107,
+     "mandya_city": 0.0013735455991039855,
+     "nagarjuna_sagar": 0.021070435799908666,
+     "telangana_rural": 0.021068442946800714
+    },
+    "n_aois": 6,
+    "mean_aoi_diff": 0.007501573959583248,
+    "frac_aois_improved": 0.8333333333333334,
+    "d_z_aoi": 0.7130035769207289,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 2,
+     "Water": 4
+    }
+   },
+   "sign_flip": {
+    "p": 0.0625,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.7663233676632337,
+   "p_adjust_method": "holm",
+   "family_size": 5,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.766",
+    "83% of AOIs share the sign",
+    "|diff|=0.01534 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [IoU Urban]",
+   "metric": "Urban",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.35236816857326664,
+   "b": 0.3296778898413528,
+   "mean_diff": 0.022690278731913816,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.004295824990515779,
+     0.03990138254576991
+    ],
+    "p": 0.0183981601839816,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.0122526211197857,
+     0.044596407485867795
+    ],
+    "p": 0.19158084191580843,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": null,
+     "dubai_islands_v2": -0.018850614303424662,
+     "madikeri_forest_town": 0.040262426022304704,
+     "mandya_city": 0.04614596546047922,
+     "nagarjuna_sagar": 0.02669762011293786,
+     "telangana_rural": 0.015166887606317986
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.02188445697972302,
+    "frac_aois_improved": 0.8,
+    "d_z_aoi": 0.8496001633068715,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 2,
+     "Water": 4
+    }
+   },
+   "sign_flip": {
+    "p": 0.1875,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": 0.7663233676632337,
+   "p_adjust_method": "holm",
+   "family_size": 5,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.766",
+    "80% of AOIs share the sign",
+    "|diff|=0.02269 vs MID 0.01",
+    "A better"
+   ]
+  },
+  {
+   "name": "downstream eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [IoU Bare Land]",
+   "metric": "Bare Land",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.2605058062700682,
+   "b": 0.2326110591388334,
+   "mean_diff": 0.0278947471312348,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.002711796017843428,
+     0.10272579326116861
+    ],
+    "p": 0.3661633836616338,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     0.0,
+     0.02831374755773866
+    ],
+    "p": 0.682931706829317,
+    "n_valid_boot": 10000,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": 0.0,
+     "dubai_islands_v2": 0.028230839933370666,
+     "madikeri_forest_town": null,
+     "mandya_city": 0.0,
+     "nagarjuna_sagar": 0.0,
+     "telangana_rural": 0.0
+    },
+    "n_aois": 5,
+    "mean_aoi_diff": 0.005646167986674134,
+    "frac_aois_improved": 0.2,
+    "d_z_aoi": 0.447213595499958,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 2,
+     "Water": 4
+    }
+   },
+   "sign_flip": {
+    "p": 1.0,
+    "n_aois": 5,
+    "exact": true,
+    "min_attainable_p": 0.0625
+   },
+   "p_aoi_adj": null,
+   "p_adjust_method": "holm",
+   "family_size": 5,
+   "verdict": "insufficient",
+   "verdict_reasons": [
+    "Bare Land has >= 500 labelled px in only 2 AOI(s) (< 3)"
+   ]
+  },
+  {
+   "name": "downstream eval_m3_long3k_sardrop_s0_val vs eval_r2_d5_w64_early__l1_ssim__refine_s0_val [IoU Water]",
+   "metric": "Water",
+   "kind": "cm",
+   "lower_is_better": false,
+   "a": 0.7416325197458281,
+   "b": 0.723706543922627,
+   "mean_diff": 0.0179259758232011,
+   "n": 24,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.0002441920821173322,
+     0.03342052944479975
+    ],
+    "p": 0.0435956404359564,
+    "n_valid_boot": 10000
+   },
+   "aoi": {
+    "ci": [
+     -0.011013561323842402,
+     0.025472432036649617
+    ],
+    "p": 0.43491331796773225,
+    "n_valid_boot": 9978,
+    "n_aois": 6
+   },
+   "effect": {
+    "aoi_diff": {
+     "custom_18p6600_81p2000": null,
+     "dubai_islands_v2": 0.025622510368938478,
+     "madikeri_forest_town": null,
+     "mandya_city": -0.0017760187140020145,
+     "nagarjuna_sagar": 0.0014258539874539844,
+     "telangana_rural": -0.05902322059565875
+    },
+    "n_aois": 4,
+    "mean_aoi_diff": -0.008437718738317076,
+    "frac_aois_improved": 0.5,
+    "d_z_aoi": -0.2352095032864448,
+    "aois_with_class": {
+     "Forest": 5,
+     "Agriculture": 4,
+     "Urban": 5,
+     "Bare Land": 2,
+     "Water": 4
+    }
+   },
+   "sign_flip": {
+    "p": 0.75,
+    "n_aois": 4,
+    "exact": true,
+    "min_attainable_p": 0.125
+   },
+   "p_aoi_adj": 0.8698266359354645,
+   "p_adjust_method": "holm",
+   "family_size": 5,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.87",
+    "50% of AOIs share the sign",
+    "|diff|=0.01793 vs MID 0.01",
+    "A better"
+   ]
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-import { Play, ScanLine } from 'lucide-react'
+import { Download, Play, ScanLine } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CompositionBars, DivergingBars, TransitionMatrix } from '../components/charts'
 import { SiteHeader, SiteSelect } from '../components/SiteHeader'
@@ -6,7 +6,7 @@ import { Swipe } from '../components/Swipe'
 import { Callout, Caveat, Disclosure, ErrorNote, FigTitle, LiveNote, Segmented, Spinner } from '../components/ui'
 import { api, layerUrl, type Aoi, type ChangeResult, type ChangeSource, type ChangeType } from '../lib/api'
 import { pickChangeAoi, useAsync, useData } from '../lib/data'
-import { fmtDate, fmtNum, fmtPct, fmtPp, isNum, prettyAoi } from '../lib/format'
+import { fmtDate, fmtKm2, fmtNum, fmtPct, fmtPp, isNum, prettyAoi } from '../lib/format'
 import type { Navigate } from '../lib/router'
 import { SceneMap } from '../map/SceneMap'
 
@@ -322,21 +322,41 @@ function ChangeFigures({
         <Stat
           label="Pixels that changed class"
           value={fmtPct(r.changed_fraction, 1)}
-          sub={`of ${r.n_pixels.toLocaleString('en-US')} ${r.settings.source === 'dw' ? 'labelled' : 'valid'} pixels`}
+          sub={
+            isNum(r.area_km2)
+              ? `${fmtKm2(r.changed_fraction * r.area_km2)} of ${fmtKm2(r.area_km2)} ${r.settings.source === 'dw' ? 'labelled' : 'valid'} (${r.n_pixels.toLocaleString('en-US')} pixels)`
+              : `of ${r.n_pixels.toLocaleString('en-US')} ${r.settings.source === 'dw' ? 'labelled' : 'valid'} pixels`
+          }
         />
         {TYPES.map((t) => {
           const lg = r.change_legend.find((x) => x.type === t)
           const a = r.agreement?.[t]
+          const km2 = isNum(r.area_km2) ? ` · ${fmtKm2(r.by_type[t] * r.area_km2)}` : ''
           return (
             <Stat
               key={t}
               label={lg?.label ?? t}
               swatch={lg?.color}
               value={fmtPct(r.by_type[t], 1)}
-              sub={a ? `F1 against DW change ${fmtNum(a.f1, 2)} · DW ${fmtPct(a.dw_fraction, 1)}` : 'share of pixels'}
+              sub={a ? `F1 against DW change ${fmtNum(a.f1, 2)} · DW ${fmtPct(a.dw_fraction, 1)}` : `share of pixels${km2}`}
             />
           )
         })}
+      </div>
+
+      <div className="change-download">
+        <a
+          className="btn small"
+          href={`/api/web/change/${r.key}/download.zip`}
+          download
+          title={
+            r.geotiffs?.length
+              ? 'Both maps as PNG and GeoTIFF (on the input image\'s grid), a change-type and a from-to transition GeoTIFF, the transitions and class shares as CSV, and a README'
+              : 'The maps as PNG, the transitions and class shares as CSV, and a README'
+          }
+        >
+          <Download size={15} aria-hidden /> {r.geotiffs?.length ? 'Download: maps, tables, GeoTIFFs (ZIP)' : 'Download: maps and tables (ZIP)'}
+        </a>
       </div>
 
       <div className="change-detail">

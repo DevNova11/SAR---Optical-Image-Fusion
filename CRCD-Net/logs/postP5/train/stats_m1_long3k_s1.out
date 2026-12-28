@@ -1,0 +1,8 @@
+### logs/postP5/eval_m1_long3k_s1_val.json vs logs/eval_r2_d5_w64_early__l1_ssim__refine_s1_val.json (headline_25)
+| claim (A vs B) | diff A-B | scene 95% CI | AOI 95% CI | AOI p | AOI p adj | sign-flip p | AOIs improved | d_z | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| eval_m1_long3k_s1_val vs eval_r2_d5_w64_early__l1_ssim__refine_s1_val [psnr] | +0.0515 | [-0.1299, +0.2575] | [-0.1772, +0.3907] | 0.752 | 0.752 | 1 | 17% | +0.11 | **noise** |
+| eval_m1_long3k_s1_val vs eval_r2_d5_w64_early__l1_ssim__refine_s1_val [ssim] | +0.0111 | [+0.0047, +0.0184] | [+0.0013, +0.0221] | 0.0224 | 0.0672 | 0.0938 | 83% | +0.64 | **suggestive** |
+| eval_m1_long3k_s1_val vs eval_r2_d5_w64_early__l1_ssim__refine_s1_val [ssim_composite] | +0.0108 | [+0.0044, +0.0183] | [+0.0012, +0.0219] | 0.0224 | 0.0672 | 0.0938 | 83% | +0.62 | **suggestive** |
+
+Rule: see `evaluation/stats.py` (RULE). Scores are agreement with Dynamic World weak labels or reconstruction of synthetic-cloud pixels, not ground truth.

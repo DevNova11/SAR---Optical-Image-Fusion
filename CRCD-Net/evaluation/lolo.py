@@ -370,6 +370,10 @@ def main(argv=None):
         cmd_check()
     else:
         rep = run_gap(n_boot=a.n_boot, seed=a.seed)
+        # The files are the record. A Windows pipe (cp1252) cannot encode the "−" in the headers, which crashed this
+        # print on the first real run (2026-12-09 23:49, after both files were written): replace what it cannot show.
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="replace")
         print(markdown(rep))
 
 

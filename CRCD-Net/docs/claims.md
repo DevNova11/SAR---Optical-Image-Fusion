@@ -1,7 +1,7 @@
 # Headline claims: real vs noise (Stage E, consolidated 2026-11-27; Phase 5 test results added 2026-12-04)
 Every headline claim of the research program in one place: effect, AOI-cluster 95% CI, verdict, the pre-registered no-Dubai sensitivity analysis, and the out-of-region (LORO) check where it exists.
 All numbers come from saved files via `evaluation/stats.py` (no compute). The source of each row is in the last column.
-**Test results (the one Phase 5 run) are in section P.** Sections A–D are val and LORO only. Section Q (post hoc, train + val only) explains the LORO vs val gap.
+**Test results (the one Phase 5 run) are in section P.** Sections A–D are val and LORO only. Section Q (post hoc, train + val only) explains the LORO vs val gap; Q.3 compares it with folds held out by landscape type.
 
 **How to read a verdict** (`evaluation/stats.py`, RULE):
 - AOI-cluster paired bootstrap (10,000 resamples, seed 0; change-benchmark claims use that benchmark's 2,000) with Holm correction within each file's claim family.
@@ -10,7 +10,7 @@ All numbers come from saved files via `evaluation/stats.py` (no compute). The so
 - **negligible** = the p and sign conditions hold, but the effect is under the MID.
 - **suggestive** = not the above, but the unadjusted AOI p or the scene-level p is < 0.05.
 - **noise** = none of these.
-- **insufficient** = a per-class claim whose class is in fewer than 3 AOIs.
+- **insufficient** = a per-class claim whose class is in fewer than 3 AOIs (Q.3: a landscape-type claim with fewer than 3 target AOIs; no test, not in the Holm family).
 
 **Common caveats:**
 - val has 6 AOIs (5 without Dubai), so the CIs are wide.
@@ -79,6 +79,8 @@ Default setting: 25% synthetic cloud, hidden pixels, val, P2 protocol.
 | D7 | SAR 3 yr / 5 yr away, fusion fill PSNR | −0.06 / −0.11 dB | [−0.12, +0.00] / [−0.26, +0.03] | noise / noise | noise / suggestive | same |
 | D8 | SAR 2–5 yr away, no-fill mIoU | −0.002 / −0.001 / −0.008 | – | noise ×3 | 5 yr −0.021 real | same |
 | D9 | Fusion seed std flags the top-10% errors (descriptive) | AUROC 0.82–0.91, vs 0.73–0.76 distance-to-visible and 0.81–0.84 Gaussian disagreement | – | not tested | – | `logs/stageD/uncertainty_*.md` |
+
+**D2, all seeds (post hoc, 2026-12-21, val only).** D2 is seed 0. Rerun for seeds 1 and 2 of the Stage A fill (`evaluation/stress_test.py`, same settings, classifier c01 of the same seed), the fill with the current SAR missing ends −0.15 [−0.59, +0.21] / +0.05 [−0.29, +0.37] / +0.05 [−0.31, +0.38] dB against the Gaussian fill for seeds 0 / 1 / 2, noise for every seed (AOI-cluster bootstrap, Holm over the 2 conditions of each seed's file; `evaluation/stress_vs.py` one-file mode, `logs/postP5/stats/stress_fill_stagea_s<N>.json`). The fill's gain needs the current radar image. Radar on, the same runs give +0.668 / +0.716 / +0.676, equal to the saved val scores.
 
 ## What survives (real on all AOIs and without Dubai)
 - The Stage A fusion model beats the Gaussian fill on val: PSNR and composite SSIM, all 3 seeds (A1, A2). In LORO only the SSIM gain is real (LORO seed 0; post hoc, seeds 1 and 2: composite SSIM suggestive and real, PSNR never real; Q.2). **On test both are real for all 3 seeds, at val size (+0.68 to +0.78 dB; T1, T2), and it beats P2 CRCDNet (T3).**
@@ -337,6 +339,31 @@ The A1 comparison ("LORO vs val" above) was indicative only, because LORO and th
   - Per region (PSNR gain, seeds 0 / 1 / 2): northwest −0.79 / −1.14 / −0.51, negative for all three; gulf −0.18 / −0.14 / +0.08, so around zero rather than clearly negative; the other four regions +0.34 to +0.54 for every seed.
 - **What this changes.** Q now reads: on identical pixels, a model trained without the AOI's region gains **about 0.2 dB less** (+0.18 to +0.25 against the mean of three LORO seeds, real for all three full seeds), and the masks do not matter. One LORO seed cannot size the effect: per seed it ranges from +0.04 to +0.34 dB.
 
+### Q.3 Post hoc (2026-12-09): does a model that never saw the landscape type do worse than one that never saw the region? (LOLO, train + val only)
+
+- Question: Q.1 leaned towards landscape similarity, not distance. Folds held out by landscape type (an AOI's dominant Dynamic World class) test that directly: a LOLO model trains on the 31 train + val AOIs minus every AOI of one type. Expectations were written before any run (experiments.md, "leave-one-landscape-out").
+- 12 models: forest, water, agriculture (training-set sizes 20, 22, 23, inside LORO's 20–24) and urban (13, not size-matched), seeds 0, 1 and 2, the LORO recipe (seed 2 added 2026-12-21; the analysis was fixed before it ran and is unchanged). Each is scored on the region folds that hold its targets, so full, LORO and LOLO models are compared on identical pixels. `evaluation/lolo.py` (13 tests). Files: `logs/postP5/lolo_gap.{json,md}`; figures `figures/lolo_gap.png`, `figures/lolo_gap_by_aoi.png`.
+- Targets: the 10 unseen AOIs of Q. Model PSNR is a seed mean on each side (full 3, LORO 3, LOLO 3; 51 eval files). Claims on fewer than 3 AOIs are "insufficient" (agriculture: 1 AOI).
+
+| claim (PSNR, dB; AOI 95 % CI; Holm per family) | diff | verdict |
+|---|---|---|
+| **LORO − LOLO, 7 size-matched targets (primary)** | +0.17 [−0.03, +0.36] | noise |
+| full − LOLO, same 7 | +0.38 [+0.15, +0.65] | real |
+| full − LORO, same 7 (as Q) | +0.21 [+0.10, +0.34] | real |
+| LORO − LOLO, forest (3 AOIs) | +0.08 [−0.12, +0.31] | noise |
+| LORO − LOLO, water (3 AOIs) | +0.39 [+0.08, +0.55] | real, fragile (below) |
+| LORO − LOLO, agriculture (1 AOI) | −0.15 | insufficient |
+| LORO − LOLO, urban (3 AOIs, 13 training AOIs) | +0.10 [−0.55, +0.43] | noise |
+
+With 2 LOLO seeds (9 Dec) the same rows were +0.14 [−0.03, +0.31] noise, +0.36 real, +0.21 real, +0.08 noise, +0.34 real, −0.16 insufficient, +0.09 noise. The third seed changed no verdict.
+
+- **Removing a landscape type does not clearly cost more than removing a region.** On the 7 size-matched targets both cost against the full model (+0.38 and +0.21 dB, real), and their difference, +0.17 (AOI p, Holm, 0.094; 5 of 7 AOIs positive), is noise. The expectation (+0.1 to +0.8, positive) is not shown; the refuting result (≤ 0) is not seen either. Q.1's lean stays a lean.
+- **Water is the exception, and a fragile one.** Never seeing water costs 0.39 dB more than never seeing the region (Nagarjuna Sagar +0.55, `dubai_islands_v2` +0.40, `custom_25p1181_55p1333` +0.08). It is "real" because all 3 AOIs share the sign: with 3 AOIs that alone puts p at its floor. The three LOLO water seeds give +0.61 / +0.34 / +0.31 dB mean gain. Water being the largest of the size-matched types was predicted.
+- **Urban (expected larger than the size-matched value): missed.** +0.10, noise: `kolar_town` +0.42 and `mandya_city` +0.43, but `jaisalmer_desert_town` −0.55. The LOLO urban model trained on `thar_dunes` (northwest, bare), Jaisalmer's closer match in Q.1, which the northwest LORO model lacked.
+- **LOLO wins at 3 of the 10 targets** (`jaisalmer_desert_town`, `telangana_rural` −0.15, `madikeri_forest_town` −0.12). Only Jaisalmer has a same-region match to point to.
+- **Seed spread.** Mean gain on the targets, seeds 0 / 1 / 2: water +0.61 / +0.34 / +0.31, urban +0.38 / +0.08 / +0.21, forest +0.28 / +0.25 / +0.26, agriculture +0.43 / +0.54 / +0.48; pooled over the 7 size-matched targets +0.43 / +0.33 / +0.31. The third seed sits near the second, so seed 0 was the high one; per type the seeds still differ by up to 0.31 dB.
+- **What this changes.** Q's reading "the full model covers every region" becomes "the full model covers every region *and* every landscape type". Losing either costs roughly 0.2–0.4 dB on unseen AOIs, and these 7 AOIs cannot tell the two apart, with 3 seeds as with 2. Not pre-registered; the test split is not read.
+
 ## R. Post hoc (2026-12-08): real clouds on val, rc1 (val only, 6 AOIs; details in experiments.md, "real clouds on val, rc1")
 
 The first numbers under real clouds. The masks and scenes were exported on 2026-12-07 from the user's Earth Engine project: 6 val AOIs, 24 masks and 24 cloudy/clear pairs, no test AOI. The expectations were written before the run. Stats: `logs/real_clouds/stats/rc1_*.md`, AOI-cluster bootstrap, Holm per file.
@@ -361,3 +388,28 @@ Land-cover scores are **agreement with Dynamic World, not ground truth**.
   - Composite SSIM: `real_cloud_eval.py` does not compute it.
   - Train AOIs and the test split were not run.
   - The val AOIs were used for model selection, so this checks that the gain survives real clouds. It is not an unbiased estimate.
+
+## S. Post hoc (2026-12-20/28): program M, a search for a better fill (val and LORO only; details in experiments.md section M)
+
+After the one test run, three recipe changes were tried on the Stage A winner (D5 W64 early fusion, refine head, L1 + SSIM, 1500 iterations): **3000 iterations** (`m1_long3k`), **radar dropout 0.2 at 1500 iterations** (`m2_sardrop`, the current-date SAR zeroed for 20% of training patches) and **both** (`m3_long3k_sardrop`). Each was trained for seeds 0 and 1 and compared with the Stage A model of the same seed on identical val pixels. The candidates, expectations and a decision rule were written on 2026-12-20 21:52, before any run. Under that rule `m3_long3k_sardrop` became **v2** (2026-12-21 16:08). No candidate was scored on test, and the Stage A winner remains the model of every claim in sections A–R. Rows S1–S8 are candidate − the same-seed Stage A model unless stated. Stats: `logs/postP5/stats/` (val `stats_<cand>_s<N>_vs_base`, Holm over 3 metrics; real clouds `rcm_pairs_*`, Holm over 2; radar missing `stress_vs_*`, Holm over 6). Written 2026-12-21 18:02.
+
+| # | claim | diff (s0 / s1) | AOI 95% CI (s0 / s1) | verdict (s0 / s1) |
+|---|---|---|---|---|
+| S1 | **v2** vs Stage A, val PSNR, synthetic 25% cloud | +0.174 / +0.032 dB | [+0.058, +0.308] / [−0.047, +0.112] | **real** / noise |
+| S2 | v2 vs Stage A, val composite SSIM | +0.004 / +0.005 | [+0.001, +0.006] / [+0.002, +0.008] | negligible / negligible |
+| S3 | v2 vs Stage A, PSNR, the 24 real cloudy val pairs, scored against the nearest clear date | −0.039 / +0.030 dB | [−0.251, +0.240] / [+0.011, +0.051] | noise / negligible |
+| S4 | v2 vs the Gaussian fill, val PSNR, **current-date radar missing** | +0.286 / +0.249 dB | [+0.125, +0.455] / [+0.009, +0.489] | **real** / suggestive |
+| S5 | v2 vs Stage A, val PSNR, current-date radar missing | +0.437 / +0.196 dB | [+0.176, +0.809] / [−0.070, +0.524] | **real** / suggestive |
+| S6 | 3000 iterations alone (`m1_long3k`) vs Stage A, val PSNR | +0.132 / +0.052 dB | [+0.045, +0.233] / [−0.177, +0.391] | **real** / noise |
+| S7 | radar dropout alone at 1500 iterations (`m2_sardrop`) vs Stage A, val PSNR | −0.253 / −0.168 dB | [−0.573, −0.047] / [−0.344, −0.054] | **real** ×2 (worse) |
+| S8 | v2 recipe vs the Stage A recipe (its 3 LORO seeds, scene mean), pooled LORO PSNR gain over the Gaussian fill, region bootstrap (115 scenes, 6 regions) | +0.126 / −0.027 dB (mean +0.049: **kept**) | [−0.079, +0.387] / [−0.105, +0.086] | suggestive / noise |
+| S9 | v2 vs Stage A, **land cover** on each fill (classifier c01 s0, mIoU on the hidden pixels, val 25%; added 2026-12-21 18:06) | +0.017 / −0.006 | [−0.004, +0.026] / [−0.012, +0.010] | suggestive / noise |
+
+- **What holds.** v2's one clear gain is without the current radar (S4, S5). There the Stage A model is no better than the Gaussian fill on any seed (−0.15 / +0.05 / +0.05 dB, noise; note under D2), while v2 stays above it. With the radar present the gain over Stage A is small and depends on the seed (S1). On real clouds it is zero within ±0.05 dB (S3), and both models keep their gain over the Gaussian fill there (v2 +0.67 / +0.69 dB, real; Stage A R1).
+- **The two ingredients.** Longer training helps on seed 0 only (S6). Dropout alone costs accuracy (S7); with twice the iterations it costs nothing measurable (S1). The rule picked v2 over `m1_long3k` by 0.011 dB of mean val PSNR, far inside the noise; its tie-break is the mean, so the choice stands, and the radar-missing gain (S4, S5; `m1_long3k` +0.05 over the Gaussian fill, noise) is the practical difference between them.
+- **What I got wrong.** I expected dropout alone to cost −0.15 to +0.05 dB on val; it cost −0.25 and −0.17 (S7). I expected it to lift the radar-missing fill at least +0.2 dB above the Gaussian fill; `m2_sardrop` s0 reached +0.14. The combination did better than the sum I expected (its val gain is not reduced by the dropout).
+- **What decides whether v2 is used.** The LORO keep rule (fixed 2026-12-20; seed mean fixed 2026-12-21 17:31, before any LORO v2 result): v2 becomes the web app's default fill only if the mean over its two LORO seeds of S8 is ≥ −0.10 dB. I expected S8 between −0.15 and +0.15 dB and put about 2 in 3 on "kept". **Applied 2026-12-28 08:47: seed mean +0.049 dB, so v2 is kept and is the web app's default fill** (Explorer and real-clouds comparisons; post hoc, never scored on test; every test score stays the Stage A winner's).
+- **Seed 0 out of region (interim, 2026-12-27).** +0.126 dB (S8), inside the expected range. It is ahead in 3 of 6 held-out regions, and most of the pooled gain is northwest. There the Stage A recipe is 0.82 dB below the Gaussian fill and v2 roughly matches it. Without northwest the difference is about +0.02 dB (experiments.md, section M). So far: v2 does not lose out of region; it is not shown to be better there. Seed 1 decides with it.
+- **Seed 1 out of region, and the decision (2026-12-28).** −0.027 dB [−0.105, +0.086], noise (S8), inside the expected range (−0.15 to +0.20, written before the result). It is ahead in 2 of 6 regions. **Seed 0's northwest result did not repeat:** v2 seed 1 there is 0.76 dB below the Gaussian fill, like the Stage A recipe, so the reading "v2 avoids the Stage A recipe's bad region" is withdrawn. Seed mean +0.049 dB ≥ −0.10: kept. The claim is only that v2 does no worse out of region than the Stage A recipe, within 0.10 dB; it is not shown better (both intervals include 0, and regions change sign between seeds).
+- **Land cover.** v2's fill changes land-cover agreement by +0.017 (s0, suggestive) and −0.006 (s1, noise) mIoU against the Stage A fill (S9; `stats.py --vs --downstream`, added for this). The signs differ between seeds, as for S1, so v2 does not measurably change land cover. I expected −0.010 to +0.010 for both seeds; seed 0 is above that range. Agreement with Dynamic World, not ground truth.
+- **Not covered.** The test split (spent), change detection with v2, land cover under real clouds and with the radar missing, train AOIs, and a third seed (v2 seed 2 is training since 2026-12-28 08:40, descriptive only).

@@ -7,6 +7,10 @@
     POST /api/web/compare                            {aoi, date, cloud, seed, methods, fusion_ckpt?, classifier_ckpt?}
     GET  /api/web/compare/<key>/<file>.png           an image of a cached comparison
     GET  /api/web/compare/<key>/download.zip         that comparison: images, scores.csv, manifest.json, README.txt
+    GET  /api/web/realclouds                         real cloudy scenes per site (val sites, data/real_clouds/)
+    GET  /api/web/realclouds/<aoi>/<t>/<layer>.png   cloudy | clear | radar | mask | labels of one real pair
+    POST /api/web/realcompare                        {aoi, t, methods, fusion_ckpt?, classifier_ckpt?}: the methods on a
+                                                     REAL cloud + shadow, scored against the nearest clear date
     GET  /api/web/change?aoi=&d1=&d2=&source=dw|classifier[&classifier_ckpt=]
     GET  /api/web/change/<key>/<file>.png            an image of a cached change view
     GET  /api/web/baseline?aoi=&d1=&d2=              the August 2-date baseline: radar+optical blends differenced
@@ -18,12 +22,14 @@
     GET  /api/web/results                            normalised logs/ results
     POST /api/web/live                               {bbox: [w, s, e, n], start, end, n_dates?}: pull a live area from
                                                      Earth Engine in the background (202 + the job; 409 while busy)
+    POST /api/web/live/realclouds                    search a pulled live area for real cloudy dates
     GET  /api/web/live/jobs[/<id>]                   live pulls and their progress
 
 Test-split AOIs get 403 everywhere (see backend/web/catalog.py). Configuration: app.config["CRCD_WEB"] (a
 WebConfig; default from env vars), app.config["CRCD_WEB_BACKENDS"] (dashboard.methods.Backends; default the real
 models), app.config["CRCD_WEB_MASK_FN"] (cloud-mask generator; default the evaluation's own),
 app.config["CRCD_WEB_PROVENANCE_FN"] (the provenance engine; default run_provenance_pipeline),
+app.config["CRCD_WEB_REAL_LOADER"] (one real cloudy pair; default backend.web.realclouds.load_pair),
 app.config["CRCD_WEB_LIVE_PULL"] (one date's Earth Engine pull; default backend.web.live.pull_date) and
 app.config["CRCD_WEB_LIVE_SYNC"] (tests: run a pull inline instead of in a thread).
 """
@@ -37,6 +43,7 @@ from flask import Blueprint, current_app, jsonify, request, send_file, send_from
 
 from backend.web import cache as C
 from backend.web import catalog as CAT
+from backend.web import geotiff as GT
 from backend.web import render as R
 from backend.web.config import PROJECT_ROOT, WebConfig, from_env
 
@@ -206,6 +213,36 @@ def compare():
     return jsonify(_with_urls(man, "compare"))
 
 
+@web_api.get("/realclouds")
+def realclouds():
+    """Real cloudy scenes per site (validation sites; data/real_clouds/), for the Explorer's real-cloud mode."""
+    from backend.web import realclouds as RC
+
+    return jsonify({"pairs": RC.list_pairs(_cfg(), _state().catalog), "disclaimer": RC.DISCLAIMER})
+
+
+@web_api.get("/realclouds/<aoi>/<t>/<layer>.png")
+def realcloud_layer(aoi, t, layer):
+    from backend.web import realclouds as RC
+
+    loader = current_app.config.get("CRCD_WEB_REAL_LOADER") or RC.load_pair
+    path = RC.layer_path(_cfg(), _state().catalog, aoi, t, layer, loader=loader)
+    if path is None:
+        raise CAT.NotFound("no Dynamic World labels for this scene")
+    return _png(path)
+
+
+@web_api.post("/realcompare")
+def realcompare():
+    from backend.web import realclouds as RC
+
+    cfg = _cfg()
+    req = RC.parse_request(request.get_json(silent=True), cfg)
+    loader = current_app.config.get("CRCD_WEB_REAL_LOADER") or RC.load_pair
+    man = RC.run_real(cfg, req, _state().catalog, _backends(), loader=loader)
+    return jsonify(_with_urls(man, "compare"))
+
+
 def _with_urls(man: dict, kind: str) -> dict:
     base = f"/api/web/{kind}/{man['key']}/"
     out = dict(man)
@@ -249,6 +286,8 @@ def _compare_zip(key: str):
     import json
     import zipfile
 
+    from backend.web import compare as CMP
+
     cfg = _cfg()
     if not C.KEY_RE.match(key):
         raise CAT.NotFound("no such result")
@@ -271,18 +310,43 @@ def _compare_zip(key: str):
         w.writerow([m.get("method"), m.get("label"), m.get("status"), s.get("psnr_hidden"), s.get("rmse_hidden"),
                     s.get("miou_hidden"), s.get("agree_hidden"), s.get("miou_whole"), *iou[:len(CLASS_NAMES)],
                     m.get("seconds")])
+    real = st.get("mode") == "real"
+    rinfo = man.get("real") or {}
+
+    def named(kind, path):  # "path (Stage A winner, seed 0; the study's model)"
+        if not path:
+            return "none"
+        dsc = CMP.describe_checkpoint(kind, path)
+        note = {CMP.GROUP_STUDY: "the study's model", "The study's classifier": "the study's classifier",
+                CMP.GROUP_V2: "post hoc, never scored on the test sites, not the study's model"}.get(
+            dsc["group"], "not the study's model" if kind == "fusion" else "not the study's classifier")
+        return f"{path} ({dsc['label']}; {note})"
+
     readme = "\n".join([
-        "CRCD-Net web app: one gap-filling comparison",
+        "CRCD-Net web app: one gap-filling comparison" + (" on a REAL cloud" if real else ""),
         "",
         f"site: {st.get('aoi')}   date: {st.get('date')}   split: {st.get('split')}",
-        f"synthetic cloud cover: {st.get('cloud')}   mask seed: {st.get('seed')}",
-        f"fusion checkpoint: {st.get('fusion_ckpt')}",
-        f"classifier checkpoint: {st.get('classifier_ckpt')}",
+        (f"real cloud + shadow mask of {st.get('date')}; clear reference {rinfo.get('t_ref')} "
+         f"({rinfo.get('gap_days')} days); visible-pixel PSNR between the two dates: {rinfo.get('visible_floor_psnr')}"
+         if real else f"synthetic cloud cover: {st.get('cloud')}   mask seed: {st.get('seed')}"),
+        f"fusion checkpoint: {named('fusion', st.get('fusion_ckpt'))}",
+        f"classifier checkpoint: {named('classifier', st.get('classifier_ckpt'))}",
         "",
         str(man.get("disclaimer") or ""),
         "",
-        "scores.csv: PSNR / RMSE on the hidden pixels against the real cloud-free optical; mIoU and agreement against",
+        ("scores.csv: PSNR / RMSE on the hidden pixels against the nearest CLEAR acquisition (a different date);"
+         if real else
+         "scores.csv: PSNR / RMSE on the hidden pixels against the real cloud-free optical;")
+        + " mIoU and agreement against",
         "Dynamic World weak labels (a pretrained model), not ground truth. One scene, one mask: an illustration.",
+        "",
+        "geotiff/ (when the scene's source GeoTIFF was on disk): same grid and CRS as the input image.",
+        "  <method>_filled.tif     the filled optical image, float32, the input's bands and units; only the hidden",
+        "                          pixels are filled, the visible ones are the input; nodata -9999",
+        "  <method>_landcover.tif  the land-cover map, uint8 class index ("
+        + ", ".join(f"{i} {n}" for i, n in enumerate(CLASS_NAMES)) + "), 255 = no data",
+        "  hidden_mask.tif         1 = hidden by the " + ("real cloud, its shadow and margin" if real else "synthetic cloud")
+        + " (filled), 0 = visible, 255 = no data",
         "",
     ])
     buf = io.BytesIO()
@@ -293,10 +357,15 @@ def _compare_zip(key: str):
         for f in sorted(os.listdir(d)):
             if C.FILE_RE.match(f):
                 z.write(os.path.join(d, f), f"images/{f}")
+            elif GT.TIF_RE.match(f):
+                z.write(os.path.join(d, f), f"geotiff/{f}")
     buf.seek(0)
     cloud = st.get("cloud")
-    name = (f"crcd_compare_{st.get('aoi')}_{st.get('date')}_c{int(round(float(cloud) * 100)) if cloud is not None else 'x'}"
-            f"_s{st.get('seed')}.zip")
+    if real:
+        name = f"crcd_compare_{st.get('aoi')}_{st.get('date')}_realcloud.zip"
+    else:
+        name = (f"crcd_compare_{st.get('aoi')}_{st.get('date')}_c{int(round(float(cloud) * 100)) if cloud is not None else 'x'}"
+                f"_s{st.get('seed')}.zip")
     return send_file(buf, mimetype="application/zip", as_attachment=True, download_name=name, max_age=0)
 
 
@@ -315,7 +384,98 @@ def change():
 
 @web_api.get("/change/<key>/<filename>")
 def change_png(key, filename):
+    if filename == "download.zip":
+        return _change_zip(key)
     return _cached_png("change", key, filename)
+
+
+def _change_zip(key: str):
+    """One cached two-date change result as a ZIP (added 2026-12-21): the maps as PNG and GeoTIFF, the from-to
+    transitions and class shares as CSV (with areas when the pixel size is known), the manifest and a README."""
+    import csv
+    import io
+    import json
+    import zipfile
+
+    cfg = _cfg()
+    if not C.KEY_RE.match(key):
+        raise CAT.NotFound("no such result")
+    d = os.path.join(cfg.cache_dir, "change", key)
+    man = C.read_json(os.path.join(d, "manifest.json"))
+    if not man:
+        raise CAT.NotFound("no such result")
+    st = man.get("settings") or {}
+    if CAT.is_test(st.get("aoi", ""), cfg):  # defence in depth
+        raise CAT.Refused(CAT.TEST_REFUSAL)
+    classes = list(man.get("classes") or [])
+    n = int(man.get("n_pixels") or 0)
+    area = man.get("area_km2")
+
+    def km2(frac):
+        return None if area is None or frac is None else frac * area
+
+    tr = io.StringIO()
+    w = csv.writer(tr)
+    w.writerow(["from_class", "to_class", "changed", "fraction_of_pixels", "pixels", "area_km2"])
+    for i, row in enumerate(man.get("transitions") or []):
+        for j, f in enumerate(row):
+            w.writerow([classes[i], classes[j], i != j, f, int(round(f * n)), km2(f)])
+    cf = io.StringIO()
+    w = csv.writer(cf)
+    w.writerow(["class", f"fraction_{st.get('d1')}", f"fraction_{st.get('d2')}", f"area_km2_{st.get('d1')}",
+                f"area_km2_{st.get('d2')}"])
+    fr = man.get("fractions") or {}
+    for i, c in enumerate(classes):
+        a, b = (fr.get("t1") or [None] * len(classes))[i], (fr.get("t2") or [None] * len(classes))[i]
+        w.writerow([c, a, b, km2(a), km2(b)])
+    files = {"transitions.csv": tr.getvalue(), "class_shares.csv": cf.getvalue()}
+    if man.get("agreement"):
+        ag = io.StringIO()
+        w = csv.writer(ag)
+        w.writerow(["change_type", "precision_vs_dw", "recall_vs_dw", "f1_vs_dw", "dw_fraction"])
+        for t, v in man["agreement"].items():
+            w.writerow([t, v.get("precision"), v.get("recall"), v.get("f1"), v.get("dw_fraction")])
+        files["agreement_vs_dw.csv"] = ag.getvalue()
+    readme = "\n".join([
+        "CRCD-Net web app: land-cover change between two dates",
+        "",
+        f"site: {st.get('aoi')}   dates: {st.get('d1')} -> {st.get('d2')}   split: {st.get('split')}",
+        f"maps: {man.get('maps')}",
+        f"pixels valid on both dates: {n}" + (f"   area: {area:.3f} km2 ({man.get('pixel_area_m2'):g} m2 per pixel)"
+                                               if area is not None else ""),
+        "",
+        str(man.get("disclaimer") or ""),
+        "Every figure here is agreement with Dynamic World, not ground truth.",
+        "",
+        "transitions.csv   share (and area) of the valid pixels for every from-class -> to-class pair",
+        "class_shares.csv  each class's share (and area) on each date",
+        *(["agreement_vs_dw.csv  the classifier's change against Dynamic World change (agreement, not accuracy)"]
+          if "agreement_vs_dw.csv" in files else []),
+        "images/           the PNGs the Change page shows",
+        "",
+        "geotiff/ (when the scene's source GeoTIFF was on disk): same grid and CRS as the input image.",
+        "  t1_landcover.tif, t2_landcover.tif  uint8 class index ("
+        + ", ".join(f"{i} {c}" for i, c in enumerate(classes)) + "), 255 = no data",
+        "  change_type.tif    uint8: " + ", ".join(f"{k} {v}" for k, v in GT.CHANGE_TYPE_CODES.items())
+        + ", 255 = no data (a pixel with several types gets the first in this order)",
+        "  transition.tif     uint8: 10 x from-class + to-class (12 = " + (f"{classes[1]} -> {classes[2]}" if len(classes) > 2 else "")
+        + "; 11, 22, ... = no change), 255 = no data",
+        "",
+    ])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.txt", readme)
+        for name, text in files.items():
+            z.writestr(name, text)
+        z.writestr("manifest.json", json.dumps(man, indent=1))
+        for f in sorted(os.listdir(d)):
+            if C.FILE_RE.match(f):
+                z.write(os.path.join(d, f), f"images/{f}")
+            elif GT.TIF_RE.match(f):
+                z.write(os.path.join(d, f), f"geotiff/{f}")
+    buf.seek(0)
+    name = f"crcd_change_{st.get('aoi')}_{st.get('d1')}_{st.get('d2')}_{st.get('source')}.zip"
+    return send_file(buf, mimetype="application/zip", as_attachment=True, download_name=name, max_age=0)
 
 
 # ================================================================ the August 2-date baseline
@@ -390,6 +550,20 @@ def live_start():
     req = LIVE.parse_request(request.get_json(silent=True), cfg)
     puller = current_app.config.get("CRCD_WEB_LIVE_PULL") or LIVE.pull_date
     job = _state().live_jobs.start(cfg, req, puller, background=not current_app.config.get("CRCD_WEB_LIVE_SYNC"))
+    return jsonify(job), 202
+
+
+@web_api.post("/live/realclouds")
+def live_realclouds():
+    """Search a pulled live area for real cloudy dates and export cloudy/clear pairs (added 2026-12-21)."""
+    from backend.web import live as LIVE
+
+    cfg = _cfg()
+    st = _state()
+    req = LIVE.parse_real_request(request.get_json(silent=True), cfg, st.catalog)
+    finder = current_app.config.get("CRCD_WEB_LIVE_REAL") or LIVE.find_real_pairs
+    job = st.live_jobs.start(cfg, req, finder, background=not current_app.config.get("CRCD_WEB_LIVE_SYNC"),
+                             kind="realclouds")
     return jsonify(job), 202
 
 

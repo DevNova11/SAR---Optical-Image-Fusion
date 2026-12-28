@@ -18,13 +18,14 @@ from typing import Dict, Optional
 import numpy as np
 
 from backend.web import cache as C
+from backend.web import geotiff as GT
 from backend.web import render as R
-from backend.web.catalog import BadRequest, Catalog, NotFound, SceneCache, Unavailable
+from backend.web.catalog import BadRequest, Catalog, NotFound, SceneCache, Unavailable, scene_dir
 from backend.web.compare import INFERENCE_LOCK, _ckpt_sig, limited_threads, resolve_checkpoint
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
-VERSION = 1
+VERSION = 2  # 2 (2026-12-21): GeoTIFFs and the pixel area for the ZIP download
 SOURCES = ("dw", "classifier")
 DISCLAIMER = ("Change between two dates' land-cover maps. With the Dynamic World source the maps are weak labels from "
               "a pretrained model; with the classifier source the agreement figures compare against Dynamic World "
@@ -98,6 +99,9 @@ def run_change(cfg: WebConfig, aoi, d1, d2, source: str, classifier_ckpt, catalo
         C.write_bytes(os.path.join(tmp, "t1.png"), R.class_png(ca, mask))
         C.write_bytes(os.path.join(tmp, "t2.png"), R.class_png(cb, mask))
         C.write_bytes(os.path.join(tmp, "change.png"), R.change_png(ca, cb, mask, typed))
+        src = os.path.join(scene_dir(cfg, aoi), f"{aoi}_{d1}_S2.tif")
+        tifs = GT.write_change(tmp, src, ca, cb, mask, typed, R.CHANGE_TYPES, {**settings, "maps": used})
+        px = GT.pixel_area_m2(src)
         man = {
             "key": key, "version": VERSION,
             "created": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
@@ -106,6 +110,7 @@ def run_change(cfg: WebConfig, aoi, d1, d2, source: str, classifier_ckpt, catalo
             "fractions": {"t1": [SC.class_fraction(ca, c, mask) for c in range(len(CLASS_NAMES))],
                           "t2": [SC.class_fraction(cb, c, mask) for c in range(len(CLASS_NAMES))]},
             "transitions": (tc / n).tolist(),
+            "pixel_area_m2": px, "area_km2": n * px / 1e6 if px else None,
             "changed_fraction": float(((ca != cb) & mask).sum() / n),
             "by_type": {t: float((typed[t] & mask).sum() / n) for t in R.CHANGE_TYPES},
             "top_changes": [{"from": CLASS_NAMES[i], "to": CLASS_NAMES[j], "fraction": c / n} for i, j, c in off[:5] if c],
@@ -113,6 +118,7 @@ def run_change(cfg: WebConfig, aoi, d1, d2, source: str, classifier_ckpt, catalo
             "images": {"t1": "t1.png", "t2": "t2.png", "change": "change.png"},
             "change_legend": [{"type": t, "label": R.CHANGE_LABELS[t], "color": "#%02x%02x%02x" % R.CHANGE_COLORS[t]}
                               for t in (*R.CHANGE_TYPES, "other")],
+            "geotiffs": tifs,
             "elapsed": round(time.time() - t0, 2),
             "disclaimer": DISCLAIMER,
         }

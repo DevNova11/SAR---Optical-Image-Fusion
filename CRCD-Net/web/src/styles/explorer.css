@@ -357,3 +357,25 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* real-cloud mode: the facts of the chosen acquisition (label left, value right, like the method cards) */
+.explorer .ex-real {
+  grid-template-columns: auto 1fr;
+}
+
+.explorer .ex-real dd {
+  font-family: inherit;
+}
+
+.explorer .ex-real dd .muted {
+  color: var(--ink-2);
+}
+
+.explorer .ex-fine .btn.link {
+  font-size: inherit;
+}
+
+/* The chosen checkpoint's file, under its plain label: what to cite or reload */
+.explorer .ex-ckpt-path {
+  overflow-wrap: anywhere;
+}

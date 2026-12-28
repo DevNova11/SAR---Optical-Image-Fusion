@@ -8,6 +8,9 @@ Read (validation split only; ``*_test.json`` files and the ``results/`` folder a
     p2_*.json, e0*.json                training-run summaries (selection-slice / val metrics)
     stageA/*.json                      Stage A search runs and decider files (when they exist)
     story_*.json                       change stories (class-fraction change vs Dynamic World)
+    robustness                         how far the final fill's gain carries (backend/web/robustness.py): real
+                                       clouds, unseen regions and landscape types, radar missing; train + val only
+    program_m                          the post-hoc search for a better fill recipe (backend/web/program_m.py)
 
 Every file is parsed on its own: a missing, partial or malformed file becomes an entry in ``errors`` or
 ``missing`` and never takes the page down. AOI names from the test split are scrubbed from the output.
@@ -231,7 +234,7 @@ def supersede_rescored(evals: List[Dict]) -> tuple:
 def collect(cfg: WebConfig, banned: set) -> Dict:
     out: Dict[str, Any] = {"fusion_eval": [], "landcover": [], "classifier_benchmark": [], "training_runs": [],
                            "stories": [], "stage_a": None, "errors": [], "missing": [], "superseded": [],
-                           "levels": LEVELS, "disclaimer": DISCLAIMER}
+                           "robustness": None, "program_m": None, "levels": LEVELS, "disclaimer": DISCLAIMER}
     if not os.path.isdir(cfg.logs_dir):
         out["missing"].append("logs/ (no saved results yet)")
         return out
@@ -266,6 +269,18 @@ def collect(cfg: WebConfig, banned: set) -> Dict:
             out["missing"].append("logs/stageA/*.json (no finished run yet)")
     else:
         out["missing"].append("logs/stageA/ (Stage A has not written results yet)")
+    from backend.web import robustness as RB
+
+    try:
+        out["robustness"] = RB.collect(cfg)
+    except Exception as exc:  # never takes the page down
+        out["errors"].append({"file": "robustness", "error": f"{type(exc).__name__}: {exc}"[:300]})
+    from backend.web import program_m as PM
+
+    try:
+        out["program_m"] = PM.collect(cfg)
+    except Exception as exc:  # never takes the page down
+        out["errors"].append({"file": "program_m", "error": f"{type(exc).__name__}: {exc}"[:300]})
     return scrub(jsonable(out), banned)
 
 
@@ -279,14 +294,18 @@ class ResultsCache:
 
     @staticmethod
     def _signature(cfg: WebConfig):
+        from backend.web import program_m as PM
+        from backend.web import robustness as RB
+
         sig = []
-        for d in (cfg.logs_dir, os.path.join(cfg.logs_dir, "stageA")):
-            for p in sorted(glob.glob(os.path.join(d, "*.json"))):
-                try:
-                    st = os.stat(p)
-                    sig.append((p, st.st_mtime, st.st_size))
-                except OSError:
-                    pass
+        paths = [p for d in (cfg.logs_dir, os.path.join(cfg.logs_dir, "stageA"))
+                 for p in sorted(glob.glob(os.path.join(d, "*.json")))] + RB.sources(cfg) + PM.sources(cfg)
+        for p in paths:
+            try:
+                st = os.stat(p)
+                sig.append((p, st.st_mtime, st.st_size))
+            except OSError:
+                pass
         return (cfg.logs_dir, tuple(sig))
 
     def get(self, cfg: WebConfig, banned: set) -> Dict:

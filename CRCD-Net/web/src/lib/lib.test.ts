@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { FusionEval } from './api'
 import { kindOf, orderSeries, seriesColors, SLOTS } from './colors'
-import { bboxKm, fmtCI, fmtLat, fmtLon, fmtPct, fmtPp, fmtSigned, levelLabel, prettyAoi } from './format'
+import { bboxKm, fmtCI, fmtKm2, fmtLat, fmtLon, fmtPct, fmtPp, fmtSigned, levelLabel, prettyAoi } from './format'
 import { ciVerdict, contrastLabel, fillGains, fillHeadline, median, runInputs } from './results'
 import { buildHash, parseHash } from './router'
 
 describe('format', () => {
+  it('formats areas with digits by size', () => {
+    expect(fmtKm2(0.0834)).toBe('0.083 km²')
+    expect(fmtKm2(0.17)).toBe('0.17 km²')
+    expect(fmtKm2(15.7381)).toBe('15.7 km²')
+    expect(fmtKm2(0)).toBe('0.000 km²')
+    expect(fmtKm2(null)).toBe('—')
+  })
   it('formats coordinates like a telemetry readout', () => {
     expect(fmtLat(17.9412)).toBe('17.94° N')
     expect(fmtLat(-3.5)).toBe('3.50° S')

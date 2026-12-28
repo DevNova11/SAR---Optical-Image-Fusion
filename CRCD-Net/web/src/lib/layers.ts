@@ -1,5 +1,5 @@
 // What each side of the Explorer's map swipe can show. Pure, so it is unit-tested.
-import { layerUrl, type Aoi, type CompareResult, type LayerId, type MethodId } from './api'
+import { layerUrl, realLayerUrl, type Aoi, type CompareResult, type LayerId, type MethodId, type RealLayerId } from './api'
 import { shortMethod } from './takeaway'
 
 export interface LayerChoice {
@@ -27,9 +27,37 @@ export function layerChoices(aoi: Aoi, date: string, result: CompareResult | nul
     group: 'date',
     url: l.id === 'dw_labels' && !aoi.dw_dates.includes(date) ? null : layerUrl(aoi.aoi, date, l.id),
   }))
-  if (!result || result.settings.aoi !== aoi.aoi || result.settings.date !== date) return out
-  out.push({ id: 'cmp:cloud', label: 'Input, cloud hidden', group: 'comparison', url: result.reference.input_cloudy })
-  out.push({ id: 'cmp:true', label: 'True cloud‑free optical', group: 'comparison', url: result.reference.true_optical })
+  if (!result || result.mode === 'real' || result.settings.aoi !== aoi.aoi || result.settings.date !== date) return out
+  return [...out, ...comparisonChoices(result)]
+}
+
+/** A real cloud: the layers of one exported cloudy/clear pair (before a run), then those of its comparison. */
+export const REAL_LAYERS: { id: RealLayerId; label: string; caption: string }[] = [
+  { id: 'cloudy', label: 'Cloudy', caption: 'Sentinel‑2 true colour on the cloudy date: the input' },
+  { id: 'clear', label: 'Clear reference', caption: 'Sentinel‑2 true colour of the nearest clear date: what the fills are scored against' },
+  { id: 'radar', label: 'Radar', caption: 'Sentinel‑1 radar near the cloudy date (VV, VH, VV−VH): sees through cloud' },
+  { id: 'mask', label: 'Cloud mask', caption: 'The real cloud (white), its shadow (grey) and a ~100 m margin (dark grey): all of it is hidden' },
+  { id: 'labels', label: 'Labels', caption: 'Dynamic World labels of the clear date, merged to 5 classes (weak labels)' },
+]
+
+/** `labels`: whether the clear date has a usable Dynamic World export (the listing says; not every pair has one). */
+export function realLayerChoices(aoi: Aoi, t: string, result: CompareResult | null, labels = true): LayerChoice[] {
+  const out: LayerChoice[] = REAL_LAYERS.map((l) => ({
+    id: `real:${l.id}`,
+    label: l.label,
+    group: 'date',
+    url: l.id === 'labels' && !labels ? null : realLayerUrl(aoi.aoi, t, l.id),
+  }))
+  if (!result || result.mode !== 'real' || result.settings.aoi !== aoi.aoi || result.settings.date !== t) return out
+  return [...out, ...comparisonChoices(result)]
+}
+
+function comparisonChoices(result: CompareResult): LayerChoice[] {
+  const real = result.mode === 'real'
+  const out: LayerChoice[] = [
+    { id: 'cmp:cloud', label: real ? 'Input, real cloud' : 'Input, cloud hidden', group: 'comparison', url: result.reference.input_cloudy },
+    { id: 'cmp:true', label: real ? 'Clear reference' : 'True cloud‑free optical', group: 'comparison', url: result.reference.true_optical },
+  ]
   for (const m of result.methods) {
     if (m.status !== 'ok') continue
     const name = shortMethod(m.method)

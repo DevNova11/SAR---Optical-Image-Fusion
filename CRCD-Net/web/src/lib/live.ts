@@ -98,3 +98,22 @@ export function defaultDates(lim: LiveLimits): { start: string; end: string } {
   const clamp = (iso: string) => (iso < lim.earliest ? lim.earliest : iso)
   return { start: clamp(`${y - 5}${md}`), end: clamp(`${y - 1}${md}`) }
 }
+
+/** The real-cloud search window of a pulled area (backend/web/live.py parse_real_request): the last year up to the
+ *  latest date, the default. */
+export function defaultRealWindow(lim: LiveLimits): { start: string; end: string } {
+  const y = +lim.latest.slice(0, 4)
+  const start = `${y - 1}${lim.latest.slice(4)}`
+  return { start: start < lim.earliest ? lim.earliest : start, end: lim.latest }
+}
+
+/** What is wrong with a real-cloud search window, or null: both dates, inside the limits, 30 days to 3 years. */
+export function realWindowProblem(start: string, end: string, lim: LiveLimits): string | null {
+  if (!ISO.test(start) || !ISO.test(end)) return 'Pick a start and an end date.'
+  if (start < lim.earliest || end > lim.latest) return `Dates must be between ${lim.earliest} and ${lim.latest}.`
+  const days = Math.round((toDay(end) - toDay(start)) / DAY)
+  const r = lim.real ?? { min_days: 30, max_days: 3 * 366 }
+  if (days < r.min_days) return `Search at least ${r.min_days} days.`
+  if (days > r.max_days) return 'Search at most 3 years at a time.'
+  return null
+}

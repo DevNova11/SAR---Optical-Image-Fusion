@@ -146,10 +146,25 @@ export function fmtDate(iso: string): string {
   return `${Number(m[3])}\u00a0${months[Number(m[2]) - 1]}\u00a0${m[1]}`
 }
 
+/** Days from a cloudy date to its clear reference: -5 -> "5 days earlier", 1 -> "1 day later", 0 -> "same day". */
+export function fmtGap(days: number | null | undefined): string {
+  if (typeof days !== 'number' || !Number.isFinite(days)) return 'date gap unknown'
+  if (days === 0) return 'same day'
+  const n = Math.abs(Math.round(days))
+  return `${n}\u00a0day${n === 1 ? '' : 's'} ${days < 0 ? 'earlier' : 'later'}`
+}
+
 /** Approximate ground size of a WGS84 bbox in km (east-west x north-south). */
 export function bboxKm(b: [number, number, number, number] | null | undefined): [number, number] | null {
   if (!b) return null
   const [s, w, n, e] = b
   const lat = ((s + n) / 2) * (Math.PI / 180)
   return [(e - w) * 111.32 * Math.cos(lat), (n - s) * 110.57]
+}
+
+/** An area in km², digits by size: 0.0123 -> "0.012 km²"; 3.456 -> "3.46 km²"; 12.34 -> "12.3 km²"; not a number -> "—". */
+export function fmtKm2(x: number | null | undefined): string {
+  if (!isNum(x)) return '—'
+  const a = Math.abs(x)
+  return `${fmtNum(x, a < 0.1 ? 3 : a < 10 ? 2 : 1)} km²`
 }

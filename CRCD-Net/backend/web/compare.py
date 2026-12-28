@@ -17,12 +17,13 @@ from typing import Callable, Dict, List, Optional
 import numpy as np
 
 from backend.web import cache as C
+from backend.web import geotiff as GT
 from backend.web import render as R
-from backend.web.catalog import BadRequest, Catalog, SceneCache
+from backend.web.catalog import BadRequest, Catalog, SceneCache, scene_dir
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
-VERSION = 1
+VERSION = 2  # 2: GeoTIFF outputs (fills, land-cover maps, hidden mask) next to the PNGs (2026-12-21)
 CLOUD_MIN, CLOUD_MAX, CLOUD_DEFAULT = 0.05, 0.60, 0.25
 SEED_MAX = 10_000
 DISCLAIMER = ("Synthetic rectangular clouds on a cloud-free scene, so the hidden optical is known. Land-cover scores "
@@ -54,15 +55,83 @@ def _patterns(kind: str):
     return MT.FUSION_PATTERNS if kind == "fusion" else MT.CLASSIFIER_PATTERNS
 
 
+# Plain names for the checkpoint picker, from docs/experiments.md and docs/stageA_results.md. Only the label and the
+# group are derived here; which file is the default still comes from the discovery order in dashboard/methods.py.
+_UNET_VARIANTS = {"full": "full recipe", "d2": "depth 2", "nomask": "no cloud-mask-aware loss", "nosar": "no radar",
+                  "nossim": "no SSIM loss term", "saronly": "radar only (optical zeroed)"}
+_EARLY_FUSION = {"e01_crcdnet_v2": "CRCD-Net, revised (run e01)", "e02_unet_d4": "U-Net, depth 4", "e03_unet_d4_nosar": "U-Net, depth 4, no radar",
+                 "e04_unet_d3": "U-Net, depth 3", "e05_unet_d2": "U-Net, depth 2", "e06_unet_d4_plain": "U-Net, depth 4, plain loss"}
+_CLASSIFIERS = {"c01_p2_saropt": "radar + optical", "c02_p2_optonly": "optical only", "c03_p2_focal": "focal loss",
+                "c04_p2_temporal": "with multi-date features", "c05_p2_storyholdout": "two story sites held out",
+                "c06_p2_balanced": "class-balanced sampling", "c07_p2_stack2": "two other dates stacked",
+                "c08_p2_ftgauss": "fine-tuned on Gaussian fills", "c09_p2_ftfusion": "fine-tuned on CRCD-Net fills"}
+_LOSSES = {"l1_ssim": "L1 + SSIM", "l1_ssim_sam": "L1 + SSIM + SAM"}
+
+GROUP_STUDY, GROUP_V2 = "The study's model", "Post-hoc v2 candidate"
+
+# Program M's keep decision (docs/experiments.md section M). None would keep the Stage A winner as the web app's default
+# fill. Set 2026-12-28 08:47: the LORO keep rule kept v2 (candidate − Stage A recipe, pooled out of region: seed 0
+# +0.126, seed 1 −0.027, mean +0.049 dB ≥ −0.10; logs/postP5/stats/loro_vs_v2_s{0,1}.json). v2 is post hoc and was
+# never scored on the test sites; every test score in the app is the Stage A winner's. It applies only when the file
+# is offered (finished training) and CRCD_FUSION_CKPT is unset; the Streamlit dashboard's default (dashboard/methods.py)
+# is not changed by it.
+WEB_DEFAULT_FUSION: Optional[str] = "fusion/weights/postP5/m3_long3k_sardrop_s0.pt"
+
+
+def describe_checkpoint(kind: str, path: str) -> Dict[str, str]:
+    """``{"label", "group"}`` for a checkpoint path, in plain words; an unknown file keeps its name."""
+    import re
+    name = os.path.splitext(os.path.basename(path))[0]
+    m = re.match(r"^(.*)_s(\d+)$", name)
+    stem, seed = (m.group(1), m.group(2)) if m else (name, None)
+    sd = f", seed {seed}" if seed is not None else ""
+    if kind == "fusion":
+        if stem == "r2_d5_w64_early__l1_ssim__refine":
+            return {"label": f"Stage A winner{sd}", "group": GROUP_STUDY}
+        if stem in ("m3_long3k_sardrop", "v2"):
+            return {"label": f"Longer training + radar dropout (program M v2){sd}", "group": GROUP_V2}
+        a = re.match(r"^r2_d(\d+)_w(\d+)_(early|late|mid)__(.+?)(__refine)?$", stem)
+        if a:
+            loss = _LOSSES.get(a.group(4), a.group(4))
+            head = ", refine head" if a.group(5) else ""
+            return {"label": f"Depth {a.group(1)}, width {a.group(2)}, {a.group(3)} fusion, {loss}{head}{sd}",
+                    "group": "Stage A finalists"}
+        if stem == "p2_crcdnet":
+            return {"label": f"CRCD-Net (first design){sd}", "group": "Earlier models (protocol P2)"}
+        u = re.match(r"^p2_unet_(.+)$", stem)
+        if u:
+            return {"label": f"Dual-encoder U-Net, {_UNET_VARIANTS.get(u.group(1), u.group(1))}{sd}",
+                    "group": "Earlier models (protocol P2)"}
+        if stem in _EARLY_FUSION:
+            return {"label": _EARLY_FUSION[stem] + sd, "group": "Early runs (before protocol P2)"}
+        if stem == "crcdnet_maskrec":
+            return {"label": "CRCD-Net, mask-reconstruction training", "group": "Early runs (before protocol P2)"}
+    else:
+        if stem in _CLASSIFIERS:
+            group = "The study's classifier" if stem == "c01_p2_saropt" else "Stage B classifiers"
+            return {"label": f"Classifier, {_CLASSIFIERS[stem]}{sd}", "group": group}
+        if stem == "classifier_dw":
+            return {"label": "First classifier (all 25 train sites)", "group": "Early runs (before protocol P2)"}
+    return {"label": name, "group": "Other"}
+
+
 def checkpoint_options(kind: str, cfg: WebConfig) -> Dict:
     found = MT.discover(_patterns(kind), cfg.root)
     default = MT.default_checkpoint(kind, cfg.root)
+    env_var = MT.ENV_FUSION if kind == "fusion" else MT.ENV_CLASSIFIER
+    source = "env" if os.environ.get(env_var) else "discovered"
+    if kind == "fusion" and WEB_DEFAULT_FUSION and WEB_DEFAULT_FUSION in found and source != "env":
+        default, source = WEB_DEFAULT_FUSION, "program_m"
     options = list(found)
     if default and default not in options:
         options.insert(0, default)
     return {"default": default, "options": [{"path": p, "status": MT.checkpoint_status(p, cfg.root),
-                                             "name": os.path.splitext(os.path.basename(p))[0]} for p in options],
-            "env_var": MT.ENV_FUSION if kind == "fusion" else MT.ENV_CLASSIFIER}
+                                             "name": os.path.splitext(os.path.basename(p))[0],
+                                             **describe_checkpoint(kind, p)} for p in options],
+            "env_var": env_var,
+            # why this is the default: "discovered" (first match of the preference order), "program_m" (the kept v2,
+            # WEB_DEFAULT_FUSION) or "env" (CRCD_FUSION_CKPT / CRCD_CLASSIFIER_CKPT)
+            "default_source": source if default else None}
 
 
 def resolve_checkpoint(kind: str, requested, cfg: WebConfig) -> Optional[str]:
@@ -164,8 +233,10 @@ def run_compare(cfg: WebConfig, req: Dict, catalog: Catalog, scenes: SceneCache,
                 lab = scene.labels.astype(np.int64)
                 sel = hm & (lab != 255)
                 label_fr = class_fractions(lab, sel) if sel.any() else None
+            geotiffs = GT.write_outputs(tmp, os.path.join(scene_dir(cfg, req["aoi"]), f"{req['aoi']}_{req['date']}_S2.tif"),
+                                        results, req["methods"], hide, scene.valid, settings)
             man = {
-                "key": key, "version": VERSION,
+                "key": key, "version": VERSION, "geotiffs": geotiffs,
                 "created": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
                 "settings": settings,
                 "scene": {"height": int(hm.shape[0]), "width": int(hm.shape[1]), "bounds": scene.bounds_wgs84,

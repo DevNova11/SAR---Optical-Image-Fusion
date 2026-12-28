@@ -292,10 +292,13 @@ def main(argv=None):
     ap.add_argument("--phase5-confirmed", action="store_true", help="allow --split test (Phase 5 only, after sign-off)")
     ap.add_argument("--no-downstream", action="store_true")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--out-dir", default="", help="post hoc: write here instead of logs/ (val / select only)")
     ap.add_argument("--clf", default="", help="downstream classifier checkpoint (default: the shipped P1 model, which "
                                                "was selected on val; pass a P2 one, e.g. c01_p2_saropt_s0.pt)")
     a = ap.parse_args(argv)
     check_split(a.split, a.phase5_confirmed)  # refuses the test split before anything is loaded
+    if a.out_dir and a.split == "test":
+        raise SystemExit("--out-dir is for post-hoc val / select runs; test results only go to results/")
     if a.threads:
         import torch
 
@@ -303,7 +306,7 @@ def main(argv=None):
     t0 = time.time()
     res = evaluate_checkpoint(a.ckpt, a.split, downstream=not a.no_downstream, clf_path=a.clf or None,
                               phase5_confirmed=a.phase5_confirmed)
-    out_dir = os.path.join(PROJECT_ROOT, "results" if a.split == "test" else "logs")
+    out_dir = a.out_dir or os.path.join(PROJECT_ROOT, "results" if a.split == "test" else "logs")
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, f"eval_{a.name}_{a.split}.json")
     with open(out + ".tmp", "w") as f:  # review finding 5: the done file appears complete or not at all

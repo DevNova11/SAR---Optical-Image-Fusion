@@ -13,6 +13,11 @@ Status (2026-11-24, kept for the record): the tooling is built and tested. You r
 | `evaluation/real_cloud_eval.py` | fusion fills and land-cover pipelines under real masks; output readable by `evaluation/stats.py` |
 | `tests/test_real_cloud.py` | 23 tests: a mocked `ee` for the planner, a fake `geemap` for the grid resampling, synthetic GeoTIFFs for the evaluation (~22 s) |
 
+Live areas (2026-12-21): the web app's Any area page can run the same scan, pair rules and export for an area it
+has pulled (`backend/web/live.py` `find_real_pairs`, which calls this tool's `scan_candidates`, `plan_dates` and
+`run_export`). Those pairs go to `data/live/real_clouds/`, never to `data/real_clouds/`, and are outside the study:
+nothing computed on them is evidence. The CLI and its train/val-only planner are unchanged.
+
 ## Why it matters
 
 Every CRCD-Net number so far hides **synthetic** rectangles or blobs on **cloud-free** ±45-day composites.

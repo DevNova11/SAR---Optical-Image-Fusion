@@ -1,10 +1,22 @@
-import { CloudDownload, Hand, LocateFixed, MapPin, SquareDashedMousePointer } from 'lucide-react'
+import { Cloud, CloudDownload, Hand, LocateFixed, MapPin, SquareDashedMousePointer } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Callout, Disclosure, Segmented, Spinner } from '../components/ui'
-import { api, type Aoi, type BBox, type LiveJob } from '../lib/api'
-import { useData } from '../lib/data'
+import { api, type Aoi, type BBox, type LiveJob, type LiveLimits, type LiveRealRequest, type RealPair } from '../lib/api'
+import { useAsync, useData } from '../lib/data'
 import { fmtDate, fmtLat, fmtLon, prettyAoi } from '../lib/format'
-import { boxAround, boxOfName, boxProblem, datesProblem, defaultDates, liveNameOf, parsePoint, sideKm, spreadDates } from '../lib/live'
+import {
+  boxAround,
+  boxOfName,
+  boxProblem,
+  datesProblem,
+  defaultDates,
+  defaultRealWindow,
+  liveNameOf,
+  parsePoint,
+  realWindowProblem,
+  sideKm,
+  spreadDates,
+} from '../lib/live'
 import type { Navigate } from '../lib/router'
 import { GlobeMap } from '../map/GlobeMap'
 
@@ -30,6 +42,98 @@ function DateSpan({ dates }: { dates: string[] }) {
   )
 }
 
+/** For a pulled area: search a window for real cloudy dates and export cloudy/clear pairs with the study's real-cloud
+ *  tool, then open them in the Explorer's real-cloud mode. */
+function RealCloudSearch({
+  aoi,
+  lim,
+  busy,
+  found,
+  onStart,
+  navigate,
+}: {
+  aoi: string
+  lim: LiveLimits
+  busy: boolean
+  found: RealPair[]
+  onStart: (req: LiveRealRequest) => void
+  navigate: Navigate
+}) {
+  const [start, setStart] = useState(() => defaultRealWindow(lim).start)
+  const [end, setEnd] = useState(() => defaultRealWindow(lim).end)
+  const pr = lim.real?.pairs ?? { min: 1, max: 4, default: 2 }
+  const [n, setN] = useState(pr.default)
+  const issue = realWindowProblem(start, end, lim)
+  return (
+    <section className="live-real" aria-labelledby="live-real-title">
+      <h2 id="live-real-title" className="field-label">
+        Fill a real cloud here
+      </h2>
+      <p className="live-hint">
+        Looks for real cloudy Sentinel‑2 dates (<span className="num">20–80%</span> cloud and shadow over the box) that have a clear date
+        within <span className="num">15</span> days to check the fill against, and radar near them: how the study picked its{' '}
+        <span className="num">24</span> real pairs.
+      </p>
+      {found.length > 0 && (
+        <div className="live-real-found">
+          <span className="small muted">Found before:</span>
+          <RealDates aoi={aoi} dates={found.map((p) => p.t)} navigate={navigate} />
+        </div>
+      )}
+      <div className="live-real-row">
+        <label className="live-field">
+          <span className="live-label">From</span>
+          <input
+            className="search num"
+            type="date"
+            min={lim.earliest}
+            max={lim.latest}
+            value={start}
+            aria-invalid={!!issue}
+            onChange={(e) => setStart(e.target.value)}
+          />
+        </label>
+        <label className="live-field">
+          <span className="live-label">To</span>
+          <input
+            className="search num"
+            type="date"
+            min={lim.earliest}
+            max={lim.latest}
+            value={end}
+            aria-invalid={!!issue}
+            onChange={(e) => setEnd(e.target.value)}
+          />
+        </label>
+        <div className="live-field live-count">
+          <span className="live-label" aria-hidden>
+            Up to
+          </span>
+          <Segmented
+            label="Real cloudy dates to find, at most"
+            size="small"
+            value={String(n)}
+            onChange={(v) => setN(Number(v))}
+            options={Array.from({ length: pr.max - pr.min + 1 }, (_, i) => {
+              const v = String(pr.min + i)
+              return { value: v, label: v }
+            })}
+          />
+        </div>
+      </div>
+      {issue && (
+        <p className="small warn-text" role="status">
+          {issue}
+        </p>
+      )}
+      <button type="button" className="btn block" disabled={busy || !!issue} onClick={() => onStart({ aoi, start, end, max_pairs: n })}>
+        <Cloud size={16} aria-hidden /> {busy ? 'An Earth Engine job is running…' : 'Find real cloudy dates'}
+      </button>
+      <p className="live-hint">About 10 s per year searched, then about a minute per date found.</p>
+    </section>
+  )
+}
+
 /** The three workspaces a pulled area opens in; Change and Provenance need two dates. */
 function OpenIn({ aoi, dates, navigate, primary }: { aoi: string; dates: number; navigate: Navigate; primary?: boolean }) {
   const two = dates >= 2
@@ -49,17 +153,42 @@ function OpenIn({ aoi, dates, navigate, primary }: { aoi: string; dates: number;
   )
 }
 
-/** The pull in progress, or how it ended. */
-function JobPanel({ job, navigate }: { job: LiveJob; navigate: Navigate }) {
-  const pct = job.total ? Math.round((job.done / job.total) * 100) : 0
-  const failed = Object.entries(job.failed)
-  const step = job.log[job.log.length - 1]?.replace(/^\d\d:\d\d:\d\d /, '') ?? 'Starting the Earth Engine pull…'
+/** Buttons that open real cloudy dates of an area in the Explorer's real-cloud mode. */
+function RealDates({ aoi, dates, navigate }: { aoi: string; dates: string[]; navigate: Navigate }) {
   return (
-    <section className="live-job" aria-label="Earth Engine pull">
+    <div className="live-open" role="group" aria-label={`Real cloudy dates of ${prettyAoi(aoi)}`}>
+      {dates.map((t) => (
+        <button key={t} type="button" className="btn small" onClick={() => navigate('explorer', { aoi, cloud: 'real', t })}>
+          <Cloud size={14} aria-hidden /> <span className="num">{fmtDate(t)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The pull (or real-cloud search) in progress, or how it ended. */
+function JobPanel({ job, navigate }: { job: LiveJob; navigate: Navigate }) {
+  const real = job.kind === 'realclouds'
+  const pct = job.total ? Math.round((job.done / job.total) * 100) : 0
+  const failed = real ? [] : Object.entries(job.failed)
+  const step =
+    job.log[job.log.length - 1]?.replace(/^\d\d:\d\d:\d\d /, '') ??
+    (real ? 'Starting the search for real clouds…' : 'Starting the Earth Engine pull…')
+  const [from, to] = real ? (job.dates[0] ?? '').split('..') : []
+  return (
+    <section className="live-job" aria-label={real ? 'Real-cloud search' : 'Earth Engine pull'}>
       <div className="live-job-head">
         <b>{prettyAoi(job.aoi)}</b>
         <span className="small muted">
-          <span className="num">{job.done}</span> of <span className="num">{job.total}</span> dates
+          {real ? (
+            <>
+              real clouds, <span className="num">{fmtDate(from)}</span> to <span className="num">{fmtDate(to)}</span>
+            </>
+          ) : (
+            <>
+              <span className="num">{job.done}</span> of <span className="num">{job.total}</span> dates
+            </>
+          )}
           {job.seconds !== null && (
             <>
               {' · '}
@@ -68,22 +197,33 @@ function JobPanel({ job, navigate }: { job: LiveJob; navigate: Navigate }) {
           )}
         </span>
       </div>
-      <div
-        className="live-progress"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-        aria-label="Pull progress"
-      >
-        <i style={{ width: `${pct}%` }} />
-      </div>
+      {!real && (
+        <div
+          className="live-progress"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          aria-label="Pull progress"
+        >
+          <i style={{ width: `${pct}%` }} />
+        </div>
+      )}
       {running(job) && (
         <div className="live-step" title={step}>
           <Spinner label={step} />
         </div>
       )}
-      {job.state === 'done' && (
+      {real && job.state === 'done' && job.result && (
+        <>
+          <p className="small" role="status">
+            Found <span className="num">{job.result.pairs.length}</span> real cloudy {job.result.pairs.length === 1 ? 'date' : 'dates'}, each
+            with a clear date nearby to check the fill against. Open one in the Explorer:
+          </p>
+          <RealDates aoi={job.aoi} dates={job.result.pairs} navigate={navigate} />
+        </>
+      )}
+      {!real && job.state === 'done' && (
         <>
           <p className="small" role="status">
             Ready: <span className="num">{job.ok.length}</span> of <span className="num">{job.total}</span> dates
@@ -117,6 +257,9 @@ export function LiveArea({ navigate }: { navigate: Navigate }) {
   const list = useMemo(() => aois.data?.aois ?? [], [aois.data])
   const mine = useMemo(() => list.filter((a) => a.split === 'live').sort((a, b) => a.aoi.localeCompare(b.aoi)), [list])
   const mapRef = useRef<HTMLElement>(null)
+  const realList = useAsync((s) => api.realclouds(s), [])
+  const reloadReal = realList.reload
+  const realOf = (aoi: string): RealPair[] => realList.data?.pairs[aoi] ?? []
 
   const [mode, setMode] = useState<'move' | 'draw'>('move')
   const [box, setBox] = useState<BBox | null>(null)
@@ -161,14 +304,17 @@ export function LiveArea({ navigate }: { navigate: Navigate }) {
       try {
         const j = await api.liveJob(job.id)
         setJob(j)
-        if (!running(j)) reloadAois() // the new area joins the site lists
+        if (!running(j)) {
+          reloadAois() // the new area joins the site lists
+          reloadReal() // and its real cloudy dates, after a search
+        }
       } catch (e) {
         setSendError(`Lost track of the pull: ${(e as Error).message}`)
         setJob({ ...job, state: 'failed', error: 'The API stopped answering; files it finished are kept.' })
       }
     }, 1500)
     return () => window.clearTimeout(t)
-  }, [job, reloadAois])
+  }, [job, reloadAois, reloadReal])
 
   const boxIssue = lim ? boxProblem(box, lim) : null
   const datesIssue = lim ? datesProblem(start, end, n, lim) : null
@@ -195,6 +341,18 @@ export function LiveArea({ navigate }: { navigate: Navigate }) {
     setSendError(null)
     try {
       setJob(await api.liveStart({ bbox: box, start, end, n_dates: n }))
+    } catch (e) {
+      setSendError((e as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const findReal = async (req: LiveRealRequest) => {
+    setSending(true)
+    setSendError(null)
+    try {
+      setJob(await api.liveRealClouds(req))
     } catch (e) {
       setSendError((e as Error).message)
     } finally {
@@ -278,8 +436,8 @@ export function LiveArea({ navigate }: { navigate: Navigate }) {
       </header>
 
       <Callout tone="warn">
-        <b>Outside the study:</b> never trained on or evaluated. Scores for these areas are agreement with Dynamic World on synthetic
-        clouds, an illustration only, not evidence.
+        <b>Outside the study:</b> never trained on or evaluated. Scores for these areas, on synthetic clouds or on real ones checked against a
+        clear date nearby, are agreement with Dynamic World and a clear image: an illustration only, not evidence.
       </Callout>
 
       <div className="live-grid">
@@ -435,6 +593,17 @@ export function LiveArea({ navigate }: { navigate: Navigate }) {
               </p>
             )}
             {job && <JobPanel job={job} navigate={navigate} />}
+            {existing && lim && (
+              <RealCloudSearch
+                key={existing.aoi}
+                aoi={existing.aoi}
+                lim={lim}
+                busy={busy}
+                found={realOf(existing.aoi)}
+                onStart={findReal}
+                navigate={navigate}
+              />
+            )}
             <div className="live-how">
               <Disclosure summary="How it works">
                 <div className="live-how-body">
@@ -443,6 +612,10 @@ export function LiveArea({ navigate }: { navigate: Navigate }) {
                     <li>Switch to Draw a box and drag one out, or type a centre point and pick a size.</li>
                     <li>Check the dates at the top, then pull. Every date in the list is fetched.</li>
                     <li>Open the area in Explorer. Change and Provenance need at least two dates.</li>
+                    <li>
+                      To fill a real cloud rather than a synthetic one, pick a pulled area and use Fill a real cloud here: it finds real
+                      cloudy dates and opens them in the Explorer’s real‑cloud mode.
+                    </li>
                   </ol>
                   <p>
                     For each date the server takes a cloud‑masked Sentinel‑2 median and a speckle‑filtered Sentinel‑1 median over{' '}
@@ -495,6 +668,16 @@ export function LiveArea({ navigate }: { navigate: Navigate }) {
                       <MapPin size={14} aria-hidden /> Show on map
                     </button>
                     <OpenIn aoi={a.aoi} dates={a.dates.length} navigate={navigate} />
+                    {realOf(a.aoi).length > 0 && (
+                      <button
+                        type="button"
+                        className="btn small"
+                        title={`${realOf(a.aoi).length} real cloudy ${realOf(a.aoi).length === 1 ? 'date' : 'dates'} found`}
+                        onClick={() => navigate('explorer', { aoi: a.aoi, cloud: 'real', t: realOf(a.aoi).at(-1)?.t })}
+                      >
+                        <Cloud size={14} aria-hidden /> Real cloud
+                      </button>
+                    )}
                   </div>
                 </li>
               )

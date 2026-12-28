@@ -5,13 +5,15 @@ import type { Aoi, FusionEval, Gain } from '../lib/api'
 import { SPLIT_COLORS } from '../lib/colors'
 import { useData } from '../lib/data'
 import { fmtCI, fmtDate, fmtLat, fmtLon, fmtSigned, isNum, prettyAoi } from '../lib/format'
-import { runName } from '../lib/results'
+import { fusionShortName } from '../lib/checkpoints'
+import { carriesSummary } from '../lib/results'
 import type { Navigate, Page } from '../lib/router'
 import { GlobeMap } from '../map/GlobeMap'
 
 const byName = (a: Aoi, b: Aoi) => a.aoi.localeCompare(b.aoi)
 
-/** The Stage A winner, the default fill model, over its training seeds (docs/claims.md A1). */
+/** The Stage A winner, the study's fill model, over its training seeds (docs/claims.md A1). Since 2026-12-28 the
+ *  Explorer's default fill is program M's v2 (post hoc, never test-scored); the scores here stay the winner's. */
 const WINNER = /^r2_d5_w64_early__l1_ssim__refine_s(\d+)$/
 
 /** Its PSNR gain over the Gaussian fill on the validation sites, 25% cloud: the range over seeds, how many seeds
@@ -147,9 +149,9 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
   const selected = list.find((a) => a.aoi === sel)
   const counts = meta.data?.counts
   const win = useMemo(() => winnerGain(results.data?.fusion_eval), [results.data])
+  const carries = useMemo(() => carriesSummary(results.data?.robustness), [results.data])
   const nSites = counts ? counts.train + counts.val : null
   const nClasses = meta.data?.classes.length
-  const fusionName = meta.data?.checkpoints.fusion.default?.split('/').pop()?.replace('.pt', '')
 
   // the globe sits between the copy on the left and the docked site list on the right
   const stage = useRef<HTMLElement>(null)
@@ -272,7 +274,7 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
             Land‑cover classes <b>{nClasses ?? '…'}</b>
           </span>
           <span title={meta.data?.checkpoints.fusion.default ?? ''}>
-            Fill model <b>{fusionName ? runName(fusionName) : 'none'}</b>
+            Fill model <b>{meta.data ? fusionShortName(meta.data.checkpoints.fusion) : '…'}</b>
           </span>
         </div>
       </section>
@@ -344,6 +346,14 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
               {fmtSigned(NO_FILL[1].diff, 3)}. Neither is a clear difference.
             </Finding>
           </div>
+          {carries && (
+            <p className="home-carries">
+              <b>Beyond the validation masks.</b> {carries}{' '}
+              <button type="button" className="btn link" onClick={() => navigate('results')}>
+                Fig. 3 on the Evaluation page
+              </button>
+            </p>
+          )}
         </section>
 
         {/* ---------------------------------------------------------------- the chain, one step per workspace */}
@@ -370,8 +380,9 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
         {/* ---------------------------------------------------------------- the caveats and credits, once */}
         <footer className="home-notes">
           <p>
-            Land‑cover scores are agreement with Dynamic World (a pretrained model), not ground truth. Clouds are synthetic, so every fill
-            is checked against the real image. Provenance screening runs on hand‑set rules and is not evaluated.{' '}
+            Land‑cover scores are agreement with Dynamic World (a pretrained model), not ground truth. Most clouds here are synthetic, so
+            each fill is checked against the real image; a real cloud is checked against a clear image of a nearby date. Provenance
+            screening runs on hand‑set rules and is not evaluated.{' '}
             {counts ? `The ${counts.test_withheld} test sites` : 'The test sites'} are withheld; the app shows none of them, only pooled
             scores.
           </p>

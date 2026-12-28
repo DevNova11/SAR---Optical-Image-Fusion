@@ -17,6 +17,12 @@ A pull runs in a background thread; the client polls the job. Dates that fail (n
 no radar pass, a download error) are reported and skipped; the area is usable with the dates that succeeded.
 Files are written under ``.partial/`` and moved into place only when a date's S1, S2 and DW all exist, S1 last
 (the catalogue lists a date once S1 and S2 are both present).
+
+Real clouds for a live area (added 2026-12-21): for an area already pulled, scan a date window for REAL cloudy
+Sentinel-2 acquisitions and export cloudy/clear pairs with ``data_tools/real_cloud_export.py``, the tool and rules of
+the study's 24 validation pairs (20-80 % cloud + shadow over the area, a clear date within 15 days as the reference,
+Sentinel-1 within 6-12 days). They go to ``cfg.live_real`` and open in the Explorer's real-cloud mode. Same guards:
+live areas only, never near a test site, one Earth Engine job at a time.
 """
 from __future__ import annotations
 
@@ -44,10 +50,15 @@ TEST_MARGIN_DEG = 0.01  # ~1 km around every test footprint
 KEEP_JOBS = 20
 
 DISCLAIMER = ("Live area: pulled from Earth Engine on request, outside the study (no split, never trained on or "
-              "scored in the evaluation). Scores here are agreement with Dynamic World weak labels on synthetic "
-              "clouds, an illustration only, not evidence.")
+              "scored in the evaluation). Scores here, on synthetic clouds or on real clouds checked against a clear "
+              "date some days apart, are agreement with Dynamic World weak labels and that image: an illustration "
+              "only, not evidence.")
 TEST_OVERLAP = ("this box overlaps a site held out for testing; draw it somewhere else "
                 "(the test sites are not shown in this app)")
+REAL_MIN_DAYS, REAL_MAX_DAYS = 30, 3 * 366  # the scan costs about 10 s per year of the window
+REAL_PAIRS = {"min": 1, "max": 4, "default": 2}
+NO_REAL_PAIR = ("no cloudy date with 20-80% cloud and shadow over the area, a clear date within 15 days and radar "
+                "near it was found in this window; try a longer window or the rainy season")
 
 
 class Busy(CAT.WebError):
@@ -174,6 +185,46 @@ def parse_request(body, cfg: WebConfig, today: Optional[dt.date] = None) -> Dict
             "size_km": [round(width, 2), round(height, 2)], "area_km2": round(width * height, 2)}
 
 
+def bbox_of(aoi: str) -> List[float]:
+    """[west, south, east, north] from a live name (the inverse of live_name)."""
+    if not CAT.is_live(aoi):
+        raise CAT.BadRequest("not a live area")
+    parts = aoi[len(CAT.LIVE_PREFIX):].split("_")
+    if len(parts) != 4:
+        raise CAT.BadRequest("not a live area name")
+    try:
+        s, w, n, e = (-float(p[1:].replace("p", ".")) if p.startswith("m") else float(p.replace("p", ".")) for p in parts)
+    except ValueError as exc:
+        raise CAT.BadRequest("not a live area name") from exc
+    return [w, s, e, n]
+
+
+def parse_real_request(body, cfg: WebConfig, catalog, today: Optional[dt.date] = None) -> Dict:
+    """{aoi, start, end, max_pairs?} for a live area that is already pulled -> the job request. Refused near a test
+    site (the box is re-checked: the test split may have grown since the pull)."""
+    if not isinstance(body, dict):
+        raise CAT.BadRequest("send a JSON object: {aoi, start, end, max_pairs?}")
+    aoi = body.get("aoi")
+    if not CAT.is_live(aoi):
+        raise CAT.BadRequest("real clouds are searched for live areas only: pull the area first")
+    catalog.resolve(cfg, aoi)  # well-formed, not a test AOI, pulled (has an S1/S2 date)
+    bbox = bbox_of(aoi)
+    if overlaps_test(cfg, bbox):
+        raise CAT.Refused(TEST_OVERLAP)
+    start, end = _day(body.get("start"), "start"), _day(body.get("end"), "end")
+    first, last = dt.date.fromisoformat(EARLIEST), latest_date(today)
+    if start < first or end > last:
+        raise CAT.BadRequest(f"dates must be between {first.isoformat()} and {last.isoformat()}")
+    span = (end - start).days
+    if not REAL_MIN_DAYS <= span <= REAL_MAX_DAYS:
+        raise CAT.BadRequest(f"the window must be {REAL_MIN_DAYS} days to 3 years long")
+    n = body.get("max_pairs", REAL_PAIRS["default"])
+    if isinstance(n, bool) or not isinstance(n, int) or not REAL_PAIRS["min"] <= n <= REAL_PAIRS["max"]:
+        raise CAT.BadRequest(f"max_pairs must be an integer in {REAL_PAIRS['min']}..{REAL_PAIRS['max']}")
+    return {"aoi": aoi, "bbox": bbox, "start": start.isoformat(), "end": end.isoformat(), "max_pairs": n,
+            "dates": [f"{start.isoformat()}..{end.isoformat()}"]}
+
+
 # ================================================================ files
 def live_dir(cfg: WebConfig) -> str:
     """Create the live folder with a .gitignore of '*' (pulled imagery never goes into git)."""
@@ -232,6 +283,45 @@ def pull_date(cfg: WebConfig, req: Dict, date: str, log: Callable[[str], None]) 
     shutil.rmtree(tmp, ignore_errors=True)  # only this pull's own scratch files
 
 
+def find_real_pairs(cfg: WebConfig, req: Dict, window: str, log: Callable[[str], None]) -> None:
+    """Scan req's window for real cloudy dates of a pulled live area and export up to max_pairs cloudy/clear pairs
+    (data_tools/real_cloud_export.py: its scan, its pair rules, its export). Sets req["result"] = {"pairs": [t, ...]}.
+    Never calls ee.Authenticate()."""
+    from dataclasses import asdict
+
+    import gee_data_collection as gdc
+    from data_tools import real_cloud_export as RCE
+
+    gdc.init()
+    aoi = req["aoi"]
+    live_dir(cfg)  # the live folder's .gitignore covers live_real too
+    grid = RCE.aoi_grid(aoi, data_dir=cfg.live)  # the grid of the area's own pulled S2 files
+    region = RCE.region_of(grid)
+    end_excl = (dt.date.fromisoformat(req["end"]) + dt.timedelta(days=1)).isoformat()
+    rcfg = RCE.Config(start=req["start"], end=end_excl)
+    log(f"scanning Sentinel-2 from {req['start']} to {req['end']} for real clouds over the area")
+    cands, _ = RCE.scan_candidates(region, rcfg, log=log)
+    sel = RCE.plan_dates(cands, rcfg, req["max_pairs"], 0, RCE.s1_lookup_fn(region, rcfg))
+    log(f"{sel['n_candidates']} acquisitions: {sel['n_cloudy']} cloudy enough, {sel['n_clear']} clear, "
+        f"{sel['n_pair_options']} cloudy dates with a clear date within {rcfg.ref_window_days} days")
+    if sel.get("pairs_without_s1"):
+        log(f"no radar near {', '.join(sel['pairs_without_s1'])}: skipped")
+    if not sel["pairs"]:
+        raise RuntimeError(NO_REAL_PAIR)
+    plan = {"config": asdict(rcfg), "aois": [{"aoi": aoi, "split": "live", "grid": grid, "pairs": sel["pairs"],
+                                              "masks": []}]}
+    os.makedirs(cfg.live_real, exist_ok=True)
+    man = RCE.run_export(plan, cfg.live_real, test_aois=CAT.read_splits(cfg)["test"], log=log)
+    done = man["aois"][aoi]["pairs"]
+    req["result"] = {"pairs": sorted(p["t"] for p in sel["pairs"] if (done.get(p["t"]) or {}).get("status") == "ok")}
+    if not req["result"]["pairs"]:
+        raise RuntimeError("the cloudy/clear pairs were found but none could be exported; try again later")
+
+
+def _real_found(cfg: WebConfig, req: Dict, window: str) -> bool:
+    return bool((req.get("result") or {}).get("pairs"))
+
+
 # ================================================================ jobs
 def _now() -> str:
     return dt.datetime.now().isoformat(timespec="seconds")
@@ -259,25 +349,30 @@ class Jobs:
         with self._lock:
             return [self._public(j) for j in reversed(self._jobs.values())]
 
-    def start(self, cfg: WebConfig, req: Dict, puller: Callable = pull_date, background: bool = True) -> Dict:
+    def start(self, cfg: WebConfig, req: Dict, puller: Callable = pull_date, background: bool = True,
+              kind: str = "pull") -> Dict:
+        """kind "pull": req["dates"] are dates to download (puller = pull_date); kind "realclouds": req["dates"] is
+        one window to search for real cloudy dates (puller = find_real_pairs), and job["result"] lists the pairs."""
         with self._lock:
             if any(j["state"] in ("queued", "running") for j in self._jobs.values()):
                 raise Busy("another area is downloading; wait for it to finish")
-            job = {"id": uuid.uuid4().hex[:20], "aoi": req["aoi"], "bbox": list(req["bbox"]), "dates": list(req["dates"]),
+            job = {"id": uuid.uuid4().hex[:20], "kind": kind, "result": None,
+                   "aoi": req["aoi"], "bbox": list(req["bbox"]), "dates": list(req["dates"]),
                    "size_km": req.get("size_km"), "area_km2": req.get("area_km2"), "state": "queued",
                    "done": 0, "total": len(req["dates"]), "ok": [], "failed": {}, "log": [], "error": None,
                    "started": _now(), "finished": None, "seconds": None}
             self._jobs[job["id"]] = job
             while len(self._jobs) > KEEP_JOBS:
                 self._jobs.popitem(last=False)
+        have = _real_found if kind == "realclouds" else (lambda c, r, d: have_date(c, r["aoi"], d))
         if background:
-            threading.Thread(target=self._run, args=(cfg, req, job, puller), daemon=True,
+            threading.Thread(target=self._run, args=(cfg, req, job, puller, have), daemon=True,
                              name=f"live-{job['id']}").start()
         else:
-            self._run(cfg, req, job, puller)
+            self._run(cfg, req, job, puller, have)
         return self.get(job["id"])
 
-    def _run(self, cfg: WebConfig, req: Dict, job: Dict, puller: Callable) -> None:
+    def _run(self, cfg: WebConfig, req: Dict, job: Dict, puller: Callable, have: Callable) -> None:
         t0 = time.time()
 
         def log(msg: str) -> None:
@@ -290,13 +385,13 @@ class Jobs:
         try:
             live_dir(cfg)
             for d in req["dates"]:
-                if have_date(cfg, req["aoi"], d):
+                if have(cfg, req, d):
                     log(f"{d}: already downloaded")
                     ok = True
                 else:
                     try:
                         puller(cfg, req, d, log)
-                        ok = have_date(cfg, req["aoi"], d)
+                        ok = have(cfg, req, d)
                         if not ok:
                             raise RuntimeError("the download finished without all three files")
                         log(f"{d}: done")
@@ -312,8 +407,11 @@ class Jobs:
                         job["ok"].append(d)
             with self._lock:
                 job["state"] = "done" if job["ok"] else "failed"
+                job["result"] = req.get("result")
                 if not job["ok"]:
-                    job["error"] = "no date could be downloaded; try other dates or a box over land"
+                    job["error"] = (next(iter(job["failed"].values()), NO_REAL_PAIR).removeprefix("RuntimeError: ")
+                                    if job["kind"] == "realclouds"
+                                    else "no date could be downloaded; try other dates or a box over land")
         except Exception as exc:
             with self._lock:
                 job["state"] = "failed"
@@ -327,4 +425,5 @@ class Jobs:
 def limits(today: Optional[dt.date] = None) -> Dict:
     return {"min_side_km": MIN_SIDE_KM, "max_side_km": MAX_SIDE_KM, "max_area_km2": MAX_AREA_KM2,
             "earliest": EARLIEST, "latest": latest_date(today).isoformat(), "min_gap_days": MIN_GAP_DAYS,
-            "n_dates": {"min": MIN_DATES, "max": MAX_DATES, "default": DEFAULT_DATES}, "disclaimer": DISCLAIMER}
+            "n_dates": {"min": MIN_DATES, "max": MAX_DATES, "default": DEFAULT_DATES}, "disclaimer": DISCLAIMER,
+            "real": {"min_days": REAL_MIN_DAYS, "max_days": REAL_MAX_DAYS, "pairs": dict(REAL_PAIRS)}}

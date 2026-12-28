@@ -22,6 +22,12 @@
   opacity: 0.55;
 }
 
+/* the ZIP download sits under the readout row, at its start */
+.change-page .change-download {
+  display: flex;
+  margin-top: calc(-1 * var(--s-2));
+}
+
 /* the answer: one lead sentence, then its numbers, then why they read as they do. No box: size and space lead. */
 .change-page .change-verdict {
   display: flex;
