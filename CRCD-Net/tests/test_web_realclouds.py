@@ -204,6 +204,24 @@ def test_zip_download_says_the_reference_is_another_date(env):
     np.testing.assert_array_equal(fill[:, vis], np.moveaxis(pair["s2_in"], -1, 0)[:, vis])  # the cloudy input kept
 
 
+def test_the_pictures_share_one_stretch_over_both_dates():
+    """A cloudy date much darker than its clear reference was drawn black (Nagarjuna Sagar, 2019-05-29). The stretch
+    now covers the visible ground of both dates, and never the cloud."""
+    from backend.web import realclouds as RC
+
+    rng = np.random.default_rng(0)
+    clear = rng.uniform(0.10, 0.20, (40, 40, 4)).astype(np.float32)
+    cloudy = rng.uniform(0.01, 0.06, (40, 40, 4)).astype(np.float32)
+    hide = np.zeros((40, 40), bool)
+    hide[:20] = True
+    cloudy[:20] = 0.9
+    ok = np.ones((40, 40), bool)
+    (lo, hi), out = RC.reference_panels({"target": clear, "s2_in": cloudy, "valid": ok, "valid_in": ok, "hide": hide,
+                                         "cloud": hide, "shadow": ~ok, "labels": None})
+    assert (lo < 0.02).all() and (hi > 0.19).all() and (hi < 0.21).all()
+    assert set(out) == {"true_optical", "input_cloudy", "cloud_mask"}
+
+
 def test_layers_render_before_a_run_and_are_guarded(env):
     c = env["client"]
     for layer in ("cloudy", "clear", "radar", "mask", "labels"):

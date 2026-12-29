@@ -25,7 +25,8 @@ from backend.web.compare import INFERENCE_LOCK, _ckpt_sig, limited_threads, reso
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
-VERSION = 2  # 2 (2026-12-21): GeoTIFFs and the pixel area for the ZIP download
+VERSION = 4  # 2 (2026-12-21): GeoTIFFs and the pixel area for the ZIP download; 4 (2026-12-29): the empty
+#               frame of an export is not ground (dashboard/methods.py valid_mask)
 SOURCES = ("dw", "classifier")
 DISCLAIMER = ("Change between two dates' land-cover maps. With the Dynamic World source the maps are weak labels from "
               "a pretrained model; with the classifier source the agreement figures compare against Dynamic World "

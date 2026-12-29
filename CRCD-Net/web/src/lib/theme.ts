@@ -2,17 +2,18 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 
 export type Theme = 'dark' | 'light'
 const KEY = 'crcd-theme'
+/** The page ground of each theme (--card in styles/tokens.css), for the browser's own chrome. */
+const GROUND: Record<Theme, string> = { light: '#e7e8e4', dark: '#1d1e1b' }
 
 function initial(): Theme {
-  const t = document.documentElement.dataset.theme
-  return t === 'light' ? 'light' : 'dark'
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 }
 
 export function useThemeState(): [Theme, () => void] {
   const [theme, setTheme] = useState<Theme>(initial)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0c0c0e' : '#f6f6f7')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', GROUND[theme])
   }, [theme])
   const toggle = useCallback(() => {
     setTheme((t) => {
@@ -28,5 +29,5 @@ export function useThemeState(): [Theme, () => void] {
   return [theme, toggle]
 }
 
-export const ThemeContext = createContext<Theme>('dark')
+export const ThemeContext = createContext<Theme>('light')
 export const useTheme = () => useContext(ThemeContext)

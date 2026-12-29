@@ -63,3 +63,24 @@ def test_small_frozen_files_still_match_their_fingerprints():
             pytest.skip(f"{p} is not in this checkout")
         with open(path, "rb") as f:
             assert hashlib.sha256(f.read()).hexdigest() == h, f"{p} changed after the protocol was frozen"
+
+
+# Changed after the test run, one optional flag each for post-hoc validation runs (docs/claims.md, section P)
+CHANGED_SINCE = {"fusion/eval_fusion.py": "--out-dir", "evaluation/stats.py": "--downstream"}
+
+
+def test_frozen_scripts_match_or_their_change_is_on_record():
+    """Checked in either line ending, because a checkout may convert them."""
+    with open(os.path.join(ROOT, "docs", "claims.md"), encoding="utf-8") as f:
+        claims = f.read()
+    scripts = {p: h for p, h in _frozen().items() if p.endswith(".py")}
+    assert set(CHANGED_SINCE) < set(scripts)
+    for p, h in scripts.items():
+        with open(os.path.join(ROOT, p), "rb") as f:
+            lf = f.read().replace(b"\r\n", b"\n")
+        same = h in {hashlib.sha256(b).hexdigest() for b in (lf, lf.replace(b"\n", b"\r\n"))}
+        if p in CHANGED_SINCE:
+            assert not same and p in claims and CHANGED_SINCE[p] in claims, f"{p}: its change is not on record"
+            assert not any(CHANGED_SINCE[p] in map(str, j["cmd"]) for j in _jobs() if p in map(str, j["cmd"]))
+        else:
+            assert same, f"{p} changed after the protocol was frozen"

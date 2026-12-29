@@ -1,13 +1,48 @@
+# Made again by running something, so never committed. A file that is already tracked stays tracked.
+
+# Python and editors
 __pycache__/
 *.py[cod]
-*.db
-*.log
-.env
+.pytest_cache/
+.ipynb_checkpoints/
 .venv/
+venv/
+*.egg-info/
+.playwright-mcp/
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
+
+# Secrets. .streamlit/secrets.toml.example has placeholders only and stays in.
+.env
+.streamlit/secrets.toml
+*service_account*.json
+*credentials*.json
+*.pem
+*.key
+
+# Scenes: large, and pulled again from Earth Engine (docs/reproduce.md, step 1).
+# The 12 scenes of the Streamlit demo are tracked; `git add -f` adds another.
+data/*.tif
+data/real_clouds/
+data/live/
+
+# Weights: 18 GB, trained again by program/. The three shipped ones are tracked.
+*.pt
+
+# Output: figures and caches. The scores in logs/*.json and results/ are the evidence and stay in.
+*.log
+*.db
+figures/
 instance/
 outputs/
+web_cache/
 
-# Real secrets only -- never commit a filled-in secrets.toml. The .example
-# template (placeholder values, safe to commit) is intentionally not
-# excluded by this pattern.
-.streamlit/secrets.toml
+# Web app: what the build and the design tools write
+web/node_modules/
+web/dist/
+web/.impeccable/review/
+web/.impeccable/mocks/
+web/.impeccable/questions/
+web/.impeccable/hook.cache.json

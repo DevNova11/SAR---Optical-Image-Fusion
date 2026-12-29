@@ -1,10 +1,9 @@
-// Hand-rolled SVG charts following the dataviz mark specs: bars <= 24px with a 4px rounded data end and a square
-// baseline, 2px surface gaps between touching marks, dots >= 8px with a 2px surface ring, 1px recessive grid,
-// text in text tokens (never the series colour), a legend for >= 2 series, and a hover tooltip on every mark.
-// Every chart sits next to a table with the same numbers.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+// Hand-drawn SVG charts on the dataviz mark specs: bars at most 24px thick with a 4px rounded data end and a square
+// baseline, 2px gaps between touching fills, dots of 11px with a 2px ring of the ground, hairline grid, text in ink
+// (never in a series colour), a legend for two series or more, a tooltip on every mark. The numbers are printed beside
+// the marks or in a table next to the chart.
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { fmtCI, fmtNum, fmtPct, fmtPp, fmtSigned, isNum } from '../lib/format'
-import { useTheme } from '../lib/theme'
 import { TipRows, useTooltip } from './Tooltip'
 
 export function useWidth<T extends HTMLElement>(initial = 600): [React.RefObject<T | null>, number] {
@@ -22,6 +21,66 @@ export function useWidth<T extends HTMLElement>(initial = 600): [React.RefObject
   }, [])
   return [ref, w]
 }
+
+let pen: CanvasRenderingContext2D | null | undefined
+let space = '0px'
+/** Width of a text in the page's own face, measured; an estimate where there is no canvas (tests). */
+function textWidth(text: string, px: number, weight = 440): number {
+  if (pen === undefined) {
+    pen = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent) ? null : document.createElement('canvas').getContext('2d')
+    if (pen) space = getComputedStyle(document.body).wordSpacing || '0px' // the page widens its spaces a little
+  }
+  if (!pen) return text.length * px * 0.56
+  if ('wordSpacing' in pen) pen.wordSpacing = space
+  pen.font = `${weight} ${px}px 'Commissioner Variable', 'Segoe UI', sans-serif`
+  return pen.measureText(text).width
+}
+
+/** Draws again once the web font is in, since the labels are measured with it. */
+function useFontReady() {
+  const [, set] = useState(false)
+  useEffect(() => {
+    let live = true
+    document.fonts?.ready.then(() => live && set(true))
+    return () => {
+      live = false
+    }
+  }, [])
+}
+
+const cut = (text: string, room: number, px: number, weight: number): string => {
+  if (textWidth(text, px, weight) <= room) return text
+  let n = text.length
+  while (n > 4 && textWidth(`${text.slice(0, n)}…`, px, weight) > room) n--
+  return `${text.slice(0, n).trimEnd()}…`
+}
+
+/** A name in one line, or in two when it does not fit: broken before a minus or after a comma where both halves fit,
+ *  else at the last space that does. Only a name too long for two lines is cut. */
+export function twoLines(text: string, fits: (t: string) => boolean, shorten: (t: string) => string): string[] {
+  if (fits(text)) return [text]
+  const words = text.split(' ')
+  const at = (i: number): [string, string] => [words.slice(0, i).join(' '), words.slice(i).join(' ')]
+  let last = 0
+  let best = 0
+  for (let i = 1; i < words.length; i++) {
+    const [a, b] = at(i)
+    if (!fits(a)) break
+    last = i
+    if (fits(b) && (words[i] === '−' || (words[i - 1].endsWith(',') && !words.slice(0, i).includes('−')))) best = i
+  }
+  const i = best || last
+  if (!i) return [shorten(text)]
+  const [a, b] = at(i)
+  return [a, fits(b) ? b : shorten(b)]
+}
+
+const lines = (text: string, room: number, px: number, weight: number) =>
+  twoLines(
+    text,
+    (t) => textWidth(t, px, weight) <= room,
+    (t) => cut(t, room, px, weight),
+  )
 
 /** Clean ticks for [lo, hi]. */
 export function niceTicks(lo: number, hi: number, count = 5): number[] {
@@ -41,16 +100,6 @@ export function tickDigits(ticks: number[], max = 4): number {
   return max
 }
 
-/** Path for a bar with 4px rounded data end and square baseline. Horizontal bars grow from x0 to x1. */
-function hBarPath(x0: number, x1: number, y: number, h: number, r = 4): string {
-  const w = x1 - x0
-  if (Math.abs(w) < 0.5) return ''
-  const dir = Math.sign(w)
-  const rr = Math.min(r, Math.abs(w) / 2, h / 2)
-  const xe = x1 - dir * rr
-  return `M${x0},${y} L${xe},${y} Q${x1},${y} ${x1},${y + rr} L${x1},${y + h - rr} Q${x1},${y + h} ${xe},${y + h} L${x0},${y + h} Z`
-}
-
 function vBarPath(x: number, w: number, y0: number, y1: number, r = 4): string {
   const h = y0 - y1
   if (h < 0.5) return ''
@@ -58,70 +107,104 @@ function vBarPath(x: number, w: number, y0: number, y1: number, r = 4): string {
   return `M${x},${y0} L${x},${y1 + rr} Q${x},${y1} ${x + rr},${y1} L${x + w - rr},${y1} Q${x + w},${y1} ${x + w},${y1 + rr} L${x + w},${y0} Z`
 }
 
-// ================================================================ dot + CI
+// ================================================================ dot + interval
 export interface DotRow {
   id: string
+  /** '' (and no `sub`): another run of the row above it, drawn close under it */
   label: string
   sub?: string
   value: number | null
   ci?: [number, number] | null
   color: string
+  /** a word printed after the numbers, e.g. the saved verdict */
+  mark?: string
   tip?: [ReactNode, ReactNode][]
 }
 
-/** A surface-coloured outline behind text, so grid lines crossing a stacked label do not cut through it. */
-const HALO = { stroke: 'var(--chart-surface)', strokeWidth: 5, paintOrder: 'stroke', strokeLinejoin: 'round' } as const
+const NAME = 16
+const SUB = 14
+const READ = 15.5
+/** the second line of a name */
+const MORE = 19
 
-/** Width of a mono readout at 12.5px (IBM Plex Mono is 0.6em a character). */
-const monoW = (chars: number) => chars * 7.6
-
-/** Horizontal dot plot with 95% CI whiskers and a zero line (for gains / differences) or a free domain. Every row
- *  prints its value and interval at the right, so the numbers can be read from across the room without a hover. */
+/** Values with their 95% intervals, one row each, on one scale with a named zero line (a gain or a difference) or a
+ *  free domain. Every row prints its value and interval at the right, so the numbers can be read across a room. */
 export function DotCIChart({
   rows,
   unit = '',
   digits = 2,
   zero = true,
+  zeroLabel,
   domain,
-  labelWidth = 220,
+  labelWidth = 260,
   valueHead = 'Value',
+  markHead,
   ariaLabel,
 }: {
   rows: DotRow[]
   unit?: string
   digits?: number
   zero?: boolean
+  /** what zero means, printed over its line, e.g. "same as the Gaussian fill" */
+  zeroLabel?: string
   domain?: [number, number]
   labelWidth?: number
   /** heading of the printed values, e.g. "Gain, dB" */
   valueHead?: string
+  /** heading of the words after them */
+  markHead?: string
   ariaLabel: string
 }) {
+  useFontReady()
   const [ref, width] = useWidth<HTMLDivElement>()
   const tip = useTooltip()
-  // Narrow (phone) widths: each run's name and sublabel sit above its own CI line at full width, so a name can never
-  // run into a bar, the zero line or an off-scale marker. Wide: names in a left column, as before.
-  const stacked = width < 600
-  const rowH = stacked ? 74 : 48
-  const top = 34
-  const bottom = 34
-  // the name column is as wide as its longest name or sub-line, up to labelWidth; the plot gets the rest
-  const longest = Math.max(...rows.map((r) => Math.max(r.label.length * 7.75, (r.sub?.length ?? 0) * 7)), 0) + 8
-  const lw = stacked ? 0 : Math.min(labelWidth, width * 0.42, longest)
-  // the printed readout: signed where the plot is about a difference from zero
+  // Narrow (phone) widths: each row's name sits above its own interval at full width, so a name can never run into a
+  // mark. Wide: names in a left column.
+  const stacked = width < 620
+  const top = zeroLabel ? 52 : 34
+  // rows that belong together (the training runs of one model) make one block with one name
+  const blocks: { from: number; n: number }[] = []
+  rows.forEach((r, i) => (r.label || r.sub || !i ? blocks.push({ from: i, n: 1 }) : blocks[blocks.length - 1].n++))
+  const several = blocks.some((b) => b.n > 1)
   const show = (v: number | null) => (zero ? fmtSigned(v, digits) : fmtNum(v, digits))
+  const longest = Math.max(...rows.map((r) => Math.max(textWidth(r.label, NAME, 620), textWidth(r.sub ?? '', SUB))), 0) + 4
+  const lw = stacked ? 0 : Math.min(labelWidth, width * 0.42, longest)
+  const valueW = Math.max(stacked ? 0 : textWidth(valueHead, SUB, 600), ...rows.map((r) => textWidth(show(r.value), READ, 660) + 4))
+  const names = rows.map((r) => (r.label ? lines(r.label, stacked ? width - valueW - 14 : lw, NAME, 620) : []))
+  const oneH = stacked ? 76 : rows.some((r) => r.sub) ? 54 : rows.length > 14 ? 33 : 42
+  const RUN = 24
+  const place: { top: number; h: number; cy: number }[] = []
+  const rules: number[] = []
+  // where the scale's lines are drawn: the whole plot, or, with the names above their marks, only behind the marks
+  const lanes: [number, number][] = []
+  let y = top
+  for (const b of blocks) {
+    if (y > top) rules.push(y)
+    const more = names[b.from].length > 1 ? MORE : 0
+    if (b.n === 1) {
+      const h = stacked || rows[b.from].sub ? oneH + more : Math.max(oneH, more ? 50 : 0)
+      place.push({ top: y, h, cy: stacked ? y + h - 17 : y + h / 2 })
+      lanes.push([y + h - 30, y + h - 4])
+      y += h
+      continue
+    }
+    const lead = stacked ? (rows[b.from].sub ? 48 : 29) + more : 10
+    lanes.push([y + lead - 1, y + lead + b.n * RUN + 1])
+    for (let k = 0; k < b.n; k++) place.push({ top: k ? y + lead + k * RUN : y, h: RUN + (k ? 0 : lead) + (k === b.n - 1 ? 10 : 0), cy: y + lead + k * RUN + RUN / 2 })
+    y += lead + b.n * RUN + 10
+  }
+  const long = y - top > 460 // a long plot repeats its scale at the foot
+  const bottom = long ? 34 : 8
   const hasCI = rows.some((r) => r.ci && isNum(r.ci[0]) && isNum(r.ci[1]))
-  const valueW = monoW(Math.max(stacked ? 0 : valueHead.length, ...rows.map((r) => show(r.value).length)))
-  const ciW = hasCI ? monoW(Math.max(...rows.map((r) => fmtCI(r.ci, digits).length))) + 14 : 0
+  const ciW = hasCI ? Math.max(...rows.map((r) => textWidth(fmtCI(r.ci, digits), SUB + 0.5))) + 22 : 0
+  const markW = rows.some((r) => r.mark) ? Math.max(textWidth(markHead ?? '', SUB, 600), ...rows.map((r) => textWidth(r.mark ?? '', SUB + 0.5))) + 22 : 0
   // the interval column goes first when the plot would get too narrow; it stays in the tooltip
-  const showCI = hasCI && (stacked || width - lw - valueW - ciW > 260)
-  const readW = stacked ? 0 : valueW + (showCI ? ciW : 0) + 24
-  // names are cut to the room they have, not to a fixed count (15px bold Atkinson measures 7.35px a character on
-  // average, 7.75 at most, on the Results run names)
-  const maxChars = Math.max(24, Math.floor((stacked ? width - valueW - 16 : lw) / 7.5))
-  const x0 = stacked ? 10 : lw + 12
-  const x1 = width - 16 - readW
-  const valueX = stacked ? width : width - (showCI ? ciW : 0)
+  const showCI = hasCI && (stacked || width - lw - valueW - ciW - markW > 270)
+  const readW = stacked ? (several ? valueW + (markW ? markW - 10 : 0) + 14 : 0) : valueW + (showCI ? ciW : 0) + markW + 26
+  const x0 = stacked ? 8 : lw + 26
+  const x1 = width - 10 - readW
+  const ciX = width - (stacked && !several ? 0 : markW ? (stacked ? markW - 10 : markW) : 0)
+  const valueX = stacked ? ciX : ciX - (showCI ? ciW : 0)
   const vals = rows.flatMap((r) => [r.value, ...(r.ci ?? [])]).filter(isNum)
   let [lo, hi] = domain ?? [Math.min(...vals, zero ? 0 : Infinity), Math.max(...vals, zero ? 0 : -Infinity)]
   if (!isNum(lo) || !isNum(hi)) [lo, hi] = [0, 1]
@@ -130,113 +213,138 @@ export function DotCIChart({
     lo -= pad
     hi += pad
   }
-  const ticks = niceTicks(lo, hi, Math.max(3, Math.floor((x1 - x0) / 90)))
-  const tickD = tickDigits(ticks)
+  const axisUnit = unit && (stacked || !valueHead.includes(unit)) ? ` ${unit}` : '' // the head of the values may name it already
   const sx = (v: number) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0)
+  const tickText = (all: number[], i: number) => `${zero ? fmtSigned(all[i], tickDigits(all)) : fmtNum(all[i], tickDigits(all))}${i === all.length - 1 ? axisUnit : ''}`
+  const crowded = (all: number[]) => all.some((t, i) => i > 0 && sx(t) - sx(all[i - 1]) < (textWidth(tickText(all, i - 1), SUB) + textWidth(tickText(all, i), SUB)) / 2 + 12)
+  let many = Math.max(5, Math.round((x1 - x0) / 80))
+  let ticks = niceTicks(lo, hi, many)
+  while (many > 2 && crowded(ticks)) ticks = niceTicks(lo, hi, --many)
   const sxc = (v: number) => sx(Math.max(lo, Math.min(hi, v)))
   const off = (v: number) => v < lo || v > hi
-  const h = top + rows.length * rowH + bottom
+  const h = y + bottom
+  const hasZero = zero && lo < 0 && hi > 0
+  // the zero line's name sits on the side of the line that has room for it
+  const zw = zeroLabel ? textWidth(zeroLabel, SUB) : 0
+  const zSide = hasZero && sx(0) - x0 > zw + 8 && sx(0) + zw + 8 > x1 ? 'end' : 'start'
+  const spans: [number, number][] = stacked ? lanes : [[top, h - bottom]]
   return (
-    <div ref={ref} style={{ width: '100%' }}>
+    <div ref={ref} className="chart-box">
       <svg className="chart" width={width} height={h} role="img" aria-label={ariaLabel}>
         <g className="grid">
-          {ticks.map((t) => (
-            <line key={t} x1={sx(t)} x2={sx(t)} y1={top} y2={h - bottom} />
-          ))}
+          {spans.map(([a, b]) => ticks.map((t) => <line key={`${a} ${t}`} x1={sx(t)} x2={sx(t)} y1={a} y2={b} />))}
         </g>
-        {zero && lo < 0 && hi > 0 && <line className="zero" x1={sx(0)} x2={sx(0)} y1={top - 4} y2={h - bottom} />}
-        {/* the axis is labelled at the top too, so a long plot shows its scale in the first screen */}
-        {[top - 14, h - 10].map((ty) => (
+        {rules.map((r) => (
+          <line key={r} className="rule" x1={0} x2={width} y1={r} y2={r} />
+        ))}
+        {hasZero && <line className="zero" x1={sx(0)} x2={sx(0)} y1={zeroLabel ? 8 : top - 6} y2={stacked ? top - 4 : h - bottom} />}
+        {hasZero && stacked && lanes.map(([a, b]) => <line key={a} className="zero" x1={sx(0)} x2={sx(0)} y1={a} y2={b} />)}
+        {hasZero && zeroLabel && (
+          <text x={sx(0) + (zSide === 'start' ? 8 : -8)} y={18} textAnchor={zSide}>
+            {zeroLabel}
+          </text>
+        )}
+        {[top - 12, ...(long ? [h - 10] : [])].map((ty) => (
           <g className="tick" key={ty}>
-            {ticks.map((t) => (
-              <text key={t} x={sx(t)} y={ty} textAnchor="middle">
-                {fmtNum(t, tickD)}
-                {unit && t === 0 ? ` ${unit}` : ''}
-              </text>
-            ))}
+            {ticks.map((t, k) =>
+              t === 0 && zeroLabel && ty < top ? null : ( // zero is named above its line
+                <text key={t} x={Math.min(sx(t), width - textWidth(tickText(ticks, k), SUB) / 2)} y={ty} textAnchor="middle">
+                  {tickText(ticks, k)}
+                </text>
+              ),
+            )}
           </g>
         ))}
         {!stacked && (
-          <g>
-            <text x={valueX} y={top - 14} textAnchor="end">
+          <g className="head">
+            <text x={valueX} y={top - 12} textAnchor="end">
               {valueHead}
             </text>
             {showCI && (
-              <text x={width} y={top - 14} textAnchor="end">
-                95% CI
+              <text x={ciX} y={top - 12} textAnchor="end">
+                95% interval
+              </text>
+            )}
+            {markW > 0 && (
+              <text x={width - markW + 22} y={top - 12}>
+                {markHead}
               </text>
             )}
           </g>
         )}
         {rows.map((r, i) => {
-          const rowTop = top + i * rowH
-          const cy = stacked ? rowTop + rowH - 14 : rowTop + rowH / 2
-          const labelY = stacked ? rowTop + 17 : cy - (r.sub ? 5 : -5)
-          // a row with no label (a later seed of the group above) centres its sub-line on the dot
-          const subY = stacked ? rowTop + (r.label ? 35 : 17) : r.label ? cy + 14 : cy + 5
+          const { top: rowTop, h: rowH, cy } = place[i]
+          const block = blocks.find((b) => i >= b.from && i < b.from + b.n)!
+          const run = block.n > 1
+          const more = names[i].length > 1 ? MORE : 0
+          const labelY = stacked ? rowTop + 20 : run ? cy + 5 : cy - (r.sub ? 4 : -5) - more / 2
+          const subY = stacked ? rowTop + (r.label ? 39 + more : 20) : run ? cy + 24 + more : r.label ? cy + 15 + more / 2 : cy + 5
           const ok = isNum(r.value)
+          const ci = r.ci && isNum(r.ci[0]) && isNum(r.ci[1]) ? r.ci : null
           return (
-            <g key={r.id}>
-              <text x={0} y={labelY} style={{ fill: 'var(--ink)', fontSize: 15, fontWeight: 700, ...(stacked ? HALO : {}) }}>
-                {r.label.length > maxChars ? `${r.label.slice(0, maxChars - 1)}…` : r.label}
-              </text>
+            <g key={r.id} className="dot-row">
+              {names[i].map((line, k) => (
+                <text key={line} className="name" x={0} y={labelY + k * MORE}>
+                  {line}
+                </text>
+              ))}
               {r.sub && (
-                <text x={0} y={subY} style={{ fontSize: 13.5, ...(stacked ? HALO : {}) }}>
-                  {/* stacked (phone): only the first part (the run ID) fits the width; the rest is in the colour and legend */}
-                  {r.sub.split(' · ').slice(0, stacked ? 1 : undefined).map((part, j) => (
-                    <tspan key={j} style={/_/.test(part) ? { fontFamily: 'var(--mono)', fontSize: 12.5 } : undefined}>
-                      {j > 0 ? ` · ${part}` : part}
-                    </tspan>
-                  ))}
+                <text className="sub" x={0} y={subY}>
+                  {cut(r.sub, stacked ? width - (showCI ? ciW : 0) : lw, SUB, 440)}
                 </text>
               )}
               {ok && (
-                <text className="num read" x={valueX} y={stacked ? rowTop + 17 : cy + 4.5} textAnchor="end" style={stacked ? HALO : undefined}>
+                <text className="read" x={valueX} y={stacked && !run ? rowTop + 20 : cy + 5.5} textAnchor="end">
                   {show(r.value)}
                 </text>
               )}
-              {ok && showCI && r.ci && (
-                <text className="num" x={width} y={stacked ? rowTop + 35 : cy + 4.5} textAnchor="end" style={stacked ? HALO : undefined}>
-                  {fmtCI(r.ci, digits)}
+              {ok && showCI && ci && !(stacked && run) && (
+                <text className="ci-read" x={ciX} y={stacked ? rowTop + 39 + more : cy + 5} textAnchor="end">
+                  {fmtCI(ci, digits)}
                 </text>
               )}
-              {ok && !off(r.value!) && r.ci && isNum(r.ci[0]) && isNum(r.ci[1]) && (
-                <g stroke={r.color} strokeWidth={2} strokeLinecap="round">
-                  <line x1={sxc(r.ci[0])} x2={sxc(r.ci[1])} y1={cy} y2={cy} />
-                  {!off(r.ci[0]) && <line x1={sx(r.ci[0])} x2={sx(r.ci[0])} y1={cy - 5} y2={cy + 5} />}
-                  {!off(r.ci[1]) && <line x1={sx(r.ci[1])} x2={sx(r.ci[1])} y1={cy - 5} y2={cy + 5} />}
+              {r.mark && (!stacked || several) && (
+                <text className="ci-read" x={width - markW + (stacked ? 20 : 22)} y={cy + 5}>
+                  {r.mark}
+                </text>
+              )}
+              {ok && !off(r.value!) && ci && (
+                <g fill={r.color}>
+                  <rect className="mv" x={sxc(ci[0])} y={cy - 1} width={Math.max(0, sxc(ci[1]) - sxc(ci[0]))} height={2} />
+                  {!off(ci[0]) && <rect className="mv" x={sx(ci[0]) - 1} y={cy - 6} width={2} height={12} />}
+                  {!off(ci[1]) && <rect className="mv" x={sx(ci[1]) - 1} y={cy - 6} width={2} height={12} />}
                 </g>
               )}
-              {ok && !off(r.value!) && <circle cx={sx(r.value!)} cy={cy} r={5.5} fill={r.color} stroke="var(--chart-surface)" strokeWidth={2} />}
+              {ok && !off(r.value!) && (
+                <circle className="mv" cx={sx(r.value!)} cy={cy} r={6.5} fill={r.color} stroke="var(--chart-surface)" strokeWidth={2} />
+              )}
               {ok && off(r.value!) && (
                 <g>
                   {/* off the scale: an edge marker says so; the value itself is in the readout column */}
-                  <path
-                    d={r.value! < lo ? `M${x0},${cy} l9,-6 l0,12 z` : `M${x1},${cy} l-9,-6 l0,12 z`}
-                    fill={r.color}
-                  />
-                  <text x={r.value! < lo ? x0 + 14 : x1 - 14} y={cy + 4} textAnchor={r.value! < lo ? 'start' : 'end'} style={HALO}>
+                  <path d={r.value! < lo ? `M${x0},${cy} l9,-6 l0,12 z` : `M${x1},${cy} l-9,-6 l0,12 z`} fill={r.color} />
+                  <text className="over" x={r.value! < lo ? x0 + 15 : x1 - 15} y={cy + 5} textAnchor={r.value! < lo ? 'start' : 'end'}>
                     off scale
                   </text>
                 </g>
               )}
               {!ok && (
-                <text x={x0} y={cy + 5} style={{ fontSize: 14 }}>
+                <text x={x0} y={cy + 5}>
                   no value
                 </text>
               )}
               <rect
                 className="hit"
                 x={0}
-                y={cy - rowH / 2}
+                y={rowTop}
                 width={width}
                 height={rowH}
                 {...tip.bind(
                   <TipRows
-                    title={r.label}
+                    title={r.label || r.sub || rows[block.from].label}
                     rows={[
-                      ['Value', `${fmtNum(r.value, digits)}${unit ? ` ${unit}` : ''}`],
-                      ...(r.ci ? ([['95% CI', `${fmtNum(r.ci[0], digits)} to ${fmtNum(r.ci[1], digits)}`]] as [ReactNode, ReactNode][]) : []),
+                      ['Value', `${show(r.value)}${unit ? ` ${unit}` : ''}`],
+                      ...(ci ? ([['95% interval', `${show(ci[0])} to ${show(ci[1])}`]] as [ReactNode, ReactNode][]) : []),
+                      ...(r.mark ? ([[markHead ?? 'Verdict', r.mark]] as [ReactNode, ReactNode][]) : []),
                       ...(r.tip ?? []),
                     ]}
                   />,
@@ -246,7 +354,6 @@ export function DotCIChart({
           )
         })}
       </svg>
-      {tip.node}
     </div>
   )
 }
@@ -264,7 +371,7 @@ export function GroupedBars({
   max = 1,
   format = (v: number) => fmtNum(v, 2),
   ariaLabel,
-  height = 280,
+  height = 270,
 }: {
   categories: string[]
   series: Series[]
@@ -275,10 +382,10 @@ export function GroupedBars({
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const tip = useTooltip()
-  const left = 46
-  const top = 10
+  const left = 42
+  const top = 12
   const bottom = 34
-  const plotW = width - left - 8
+  const plotW = width - left - 4
   const band = plotW / Math.max(categories.length, 1)
   const gap = 2
   const barW = Math.max(4, Math.min(24, (band * 0.72 - gap * (series.length - 1)) / Math.max(series.length, 1)))
@@ -287,26 +394,26 @@ export function GroupedBars({
   const sy = (v: number) => y0 - (Math.max(0, Math.min(v, max)) / max) * (y0 - top)
   const ticks = niceTicks(0, max, 4)
   return (
-    <div ref={ref} style={{ width: '100%' }}>
+    <div ref={ref} className="chart-box">
       {series.length > 1 && (
-        <div className="legend" style={{ marginBottom: 8 }}>
+        <ul className="legend">
           {series.map((s) => (
-            <span key={s.name}>
+            <li key={s.name}>
               <i className="swatch" style={{ background: s.color }} />
               {s.name}
-            </span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       <svg className="chart" width={width} height={height} role="img" aria-label={ariaLabel}>
         <g className="grid">
           {ticks.map((t) => (
-            <line key={t} x1={left} x2={width - 8} y1={sy(t)} y2={sy(t)} />
+            <line key={t} x1={left} x2={width - 4} y1={sy(t)} y2={sy(t)} />
           ))}
         </g>
         <g className="tick">
           {ticks.map((t) => (
-            <text key={t} x={left - 6} y={sy(t) + 4} textAnchor="end">
+            <text key={t} x={left - 8} y={sy(t) + 5} textAnchor="end">
               {format(t)}
             </text>
           ))}
@@ -320,27 +427,26 @@ export function GroupedBars({
                 const x = gx + si * (barW + gap)
                 return (
                   <g key={s.name}>
-                    {isNum(v) && <path className="mark" d={vBarPath(x, barW, y0, sy(v))} fill={s.color} />}
+                    {isNum(v) && <path d={vBarPath(x, barW, y0, sy(v))} fill={s.color} />}
                     <rect
                       className="hit"
                       x={x - gap / 2}
                       y={top}
                       width={barW + gap}
                       height={y0 - top}
-                      {...tip.bind(<TipRows title={`${c} · ${s.name}`} rows={[['Value', isNum(v) ? format(v) : 'not present']]} />)}
+                      {...tip.bind(<TipRows title={`${c}, ${s.name}`} rows={[['Value', isNum(v) ? format(v) : 'not present']]} />)}
                     />
                   </g>
                 )
               })}
-              <text x={left + ci * band + band / 2} y={height - 10} textAnchor="middle">
-                {band < 80 ? (SHORT_CLASS[c] ?? c) : c}
+              <text x={left + ci * band + band / 2} y={height - 11} textAnchor="middle">
+                {band < 84 ? (SHORT_CLASS[c] ?? c) : c}
               </text>
             </g>
           )
         })}
-        <line className="zero" x1={left} x2={width - 8} y1={y0} y2={y0} />
+        <line className="zero" x1={left} x2={width - 4} y1={y0} y2={y0} />
       </svg>
-      {tip.node}
     </div>
   )
 }
@@ -354,7 +460,7 @@ function textOn(hex: string): string {
   })
   const L = 0.2126 * r + 0.7152 * g + 0.0722 * b
   // dark text from L 0.18 up: white on mid-tones (forest green, the mid blues) fell under 4.5:1
-  return L > 0.18 ? '#111214' : '#ffffff'
+  return L > 0.18 ? '#171815' : '#ffffff'
 }
 
 export function CompositionBars({
@@ -366,29 +472,29 @@ export function CompositionBars({
   classes: { name: string; color: string }[]
   ariaLabel: string
 }) {
+  useFontReady()
   const [ref, width] = useWidth<HTMLDivElement>()
   const tip = useTooltip()
-  // as wide as the longest row name needs, so the bars get the rest
-  const lw = Math.min(190, width * 0.36, Math.max(...rows.map((r) => r.name.length), 1) * 8.4 + 6)
-  const barH = 32
-  const rowH = 50
-  const x0 = lw + 10
-  const plotW = width - x0 - 4
+  const lw = Math.min(width * 0.36, Math.max(...rows.map((r) => textWidth(r.name, NAME, 440)), 1))
+  const barH = 24
+  const rowH = 44
+  const x0 = lw + 16
+  const plotW = width - x0
   const get = (r: (typeof rows)[number], i: number): number => {
     if (!r.values) return 0
     const v = Array.isArray(r.values) ? r.values[i] : r.values[classes[i].name]
     return isNum(v) ? v : 0
   }
   return (
-    <div ref={ref} style={{ width: '100%' }}>
-      <div className="legend" style={{ marginBottom: 10 }}>
+    <div ref={ref} className="chart-box">
+      <ul className="legend">
         {classes.map((c) => (
-          <span key={c.name}>
+          <li key={c.name}>
             <i className="swatch" style={{ background: c.color }} />
             {c.name}
-          </span>
+          </li>
         ))}
-      </div>
+      </ul>
       <svg className="chart" width={width} height={rows.length * rowH} role="img" aria-label={ariaLabel}>
         {rows.map((r, ri) => {
           const y = ri * rowH + (rowH - barH) / 2
@@ -396,8 +502,8 @@ export function CompositionBars({
           let x = x0
           return (
             <g key={r.name}>
-              <text x={0} y={y + barH / 2 + 5} style={{ fill: 'var(--ink)', fontSize: 15 }}>
-                {r.name.length > 26 ? `${r.name.slice(0, 25)}…` : r.name}
+              <text className="name plain" x={0} y={y + barH / 2 + 5}>
+                {cut(r.name, lw + 2, NAME, 440)}
               </text>
               {classes.map((c, i) => {
                 const share = get(r, i) / total
@@ -407,23 +513,15 @@ export function CompositionBars({
                 if (w < 0.5) return null
                 const inner = Math.max(0, w - 2)
                 const label = fmtPct(share)
-                const fits = inner > label.length * 8.5 + 14 // the text plus its 7px on both sides
                 return (
                   <g key={c.name}>
-                    <rect x={sx} y={y} width={inner} height={barH} rx={4} fill={c.color} />
-                    {fits && (
-                      <text x={sx + 7} y={y + barH / 2 + 4} style={{ fill: textOn(c.color), fontFamily: 'var(--font)', fontVariantNumeric: 'tabular-nums', fontSize: 13 }}>
+                    <rect x={sx} y={y} width={inner} height={barH} fill={c.color} />
+                    {inner > textWidth(label, SUB, 600) + 14 && (
+                      <text className="in-bar" x={sx + 7} y={y + barH / 2 + 5} style={{ fill: textOn(c.color) }}>
                         {label}
                       </text>
                     )}
-                    <rect
-                      className="hit"
-                      x={sx}
-                      y={y}
-                      width={w}
-                      height={barH}
-                      {...tip.bind(<TipRows title={`${r.name}`} rows={[[c.name, fmtPct(share, 1)]]} />)}
-                    />
+                    <rect className="hit" x={sx} y={y} width={w} height={barH} {...tip.bind(<TipRows title={r.name} rows={[[c.name, fmtPct(share, 1)]]} />)} />
                   </g>
                 )
               })}
@@ -431,107 +529,153 @@ export function CompositionBars({
           )
         })}
       </svg>
-      {tip.node}
     </div>
   )
 }
 
-// ================================================================ diverging bars (signed change per class)
-export function DivergingBars({
+// ================================================================ before and after (one share per class, two dates)
+export function BeforeAfter({
   rows,
+  from,
+  to,
   ariaLabel,
 }: {
-  rows: { name: string; color: string; value: number | null; tip?: [ReactNode, ReactNode][] }[]
+  rows: { name: string; color: string; before: number | null; after: number | null }[]
+  /** names of the two dates */
+  from: string
+  to: string
   ariaLabel: string
 }) {
+  useFontReady()
   const [ref, width] = useWidth<HTMLDivElement>()
   const tip = useTooltip()
-  // names take the room they need, plus the width of a value printed left of a falling class's bar, so the two never meet
-  const lw = 16 + Math.max(...rows.map((r) => r.name.length), 1) * 7.9 + (rows.some((r) => (r.value ?? 0) < 0) ? 58 : 0)
-  const rowH = 40
-  const barH = 22
-  const x0 = lw + 8
-  const x1 = width - 56
-  const m = Math.max(0.01, ...rows.map((r) => Math.abs(r.value ?? 0)))
-  const cx = (x0 + x1) / 2
-  const sx = (v: number) => cx + (v / m) * ((x1 - x0) / 2)
+  const rowH = 44
+  const top = 30
+  const lw = Math.max(...rows.map((r) => textWidth(r.name, NAME, 440)), 1) + 26
+  const readW = Math.max(...rows.map((r) => textWidth(fmtPp(isNum(r.after) && isNum(r.before) ? r.after - r.before : null), READ, 660))) + 6
+  const x0 = lw + 14
+  const x1 = width - readW - 20
+  const max = Math.max(0.05, ...rows.flatMap((r) => [r.before ?? 0, r.after ?? 0])) * 1.04
+  const sx = (v: number) => x0 + (v / max) * (x1 - x0)
+  const ticks = niceTicks(0, max, Math.max(2, Math.floor((x1 - x0) / 80)))
+  const h = top + rows.length * rowH
   return (
-    <div ref={ref} style={{ width: '100%' }}>
-      <svg className="chart" width={width} height={rows.length * rowH + 6} role="img" aria-label={ariaLabel}>
-        <line className="zero" x1={cx} x2={cx} y1={0} y2={rows.length * rowH + 6} />
+    <div ref={ref} className="chart-box">
+      <ul className="legend">
+        <li>
+          <svg width="14" height="14" aria-hidden>
+            <circle cx="7" cy="7" r="5" fill="var(--chart-surface)" stroke="var(--ink)" strokeWidth="2" />
+          </svg>
+          {from}
+        </li>
+        <li>
+          <svg width="14" height="14" aria-hidden>
+            <circle cx="7" cy="7" r="6" fill="var(--ink)" />
+          </svg>
+          {to}
+        </li>
+      </ul>
+      <svg className="chart" width={width} height={h} role="img" aria-label={ariaLabel}>
+        <g className="grid">
+          {ticks.map((t) => (
+            <line key={t} x1={sx(t)} x2={sx(t)} y1={top - 4} y2={h} />
+          ))}
+        </g>
+        <g className="tick">
+          {ticks.map((t) => (
+            <text key={t} x={sx(t)} y={top - 12} textAnchor="middle">
+              {fmtPct(t)}
+            </text>
+          ))}
+          <text x={width} y={top - 12} textAnchor="end">
+            change
+          </text>
+        </g>
         {rows.map((r, i) => {
-          const y = i * rowH + (rowH - barH) / 2 + 3
-          const v = r.value ?? 0
+          const y = top + i * rowH + rowH / 2
+          const both = isNum(r.before) && isNum(r.after)
+          const d = both ? r.after! - r.before! : null
           return (
             <g key={r.name}>
-              <rect x={0} y={y + barH / 2 - 5} width={10} height={10} rx={3} fill={r.color} />
-              <text x={16} y={y + barH / 2 + 5} style={{ fill: 'var(--ink)', fontSize: 15 }}>
+              <rect x={0} y={y - 7} width={14} height={14} fill={r.color} stroke="var(--ink)" strokeOpacity={0.35} />
+              <text className="name plain" x={24} y={y + 5.5}>
                 {r.name}
               </text>
-              {isNum(r.value) && <path d={hBarPath(cx + (v >= 0 ? 1 : -1), sx(v), y, barH)} fill={r.color} />}
-              <text
-                className="num"
-                x={v >= 0 ? Math.max(sx(v), cx) + 6 : Math.min(sx(v), cx) - 6}
-                y={y + barH / 2 + 4}
-                textAnchor={v >= 0 ? 'start' : 'end'}
-              >
-                {fmtPp(r.value)}
+              {both && (
+                <rect className="mv" x={sx(Math.min(r.before!, r.after!))} y={y - 1.5} width={Math.abs(sx(r.after!) - sx(r.before!))} height={3} fill="var(--ink)" />
+              )}
+              {isNum(r.before) && <circle className="mv" cx={sx(r.before)} cy={y} r={5.5} fill="var(--chart-surface)" stroke="var(--ink)" strokeWidth={2} />}
+              {isNum(r.after) && <circle className="mv" cx={sx(r.after)} cy={y} r={6.5} fill="var(--ink)" stroke="var(--chart-surface)" strokeWidth={1.5} />}
+              <text className="read" x={width} y={y + 5.5} textAnchor="end">
+                {fmtPp(d)}
               </text>
               <rect
                 className="hit"
                 x={0}
-                y={i * rowH}
+                y={y - rowH / 2}
                 width={width}
                 height={rowH}
-                {...tip.bind(<TipRows title={r.name} rows={[['Change', fmtPp(r.value, 2)], ...(r.tip ?? [])]} />)}
+                {...tip.bind(
+                  <TipRows
+                    title={r.name}
+                    rows={[
+                      [from, fmtPct(r.before, 1)],
+                      [to, fmtPct(r.after, 1)],
+                      ['Change', fmtPp(d, 2)],
+                    ]}
+                  />,
+                )}
               />
             </g>
           )
         })}
       </svg>
-      {tip.node}
     </div>
   )
 }
 
 // ================================================================ transition matrix (row-normalised heat table)
-const SEQ = ['#cde2fb', '#b7d3f6', '#9ec5f4', '#86b6ef', '#6da7ec', '#5598e7', '#3987e5', '#2a6ed0', '#256abf', '#1c5cab', '#184f95', '#104281', '#0d366b']
-
-export function seqColor(t: number, theme: 'dark' | 'light'): string {
-  const ramp = theme === 'dark' ? [...SEQ].reverse() : SEQ
-  const i = Math.max(0, Math.min(ramp.length - 1, Math.round(t * (ramp.length - 1))))
-  return ramp[i]
-}
-
 /** Short column heads so five classes fit a phone; the full name stays on the abbr. */
 const SHORT_CLASS: Record<string, string> = { Agriculture: 'Agri.', 'Bare Land': 'Bare' }
 
+/** Where each class went. Pixels that kept their class sit on the outlined diagonal; the moves are shaded in ink, the
+ *  largest move darkest. */
 export function TransitionMatrix({
   classes,
   matrix,
   colors,
+  from,
+  to,
 }: {
   classes: string[]
   matrix: number[][] // fractions of all pixels; rows = date 1
   colors: string[]
+  from: string
+  to: string
 }) {
-  const theme = useTheme()
   const tip = useTooltip()
   const rowSum = matrix.map((r) => r.reduce((a, b) => a + b, 0))
+  const share = (i: number, j: number) => (rowSum[i] > 0 ? matrix[i][j] / rowSum[i] : 0)
+  // shaded against at least 20%, so that a few percent never look like a landslide
+  const most = Math.max(0.2, ...matrix.flatMap((r, i) => (rowSum[i] > 0.002 ? r.map((_, j) => (i === j ? 0 : share(i, j))) : [])))
+  // percent of ink in a cell. The middle greys are left out: on them neither black nor white figures read well.
+  const ink = (s: number) => {
+    const k = Math.round(Math.min(1, s / most) * 78)
+    return k > 38 ? Math.round(62 + (k - 38) * 0.4) : k
+  }
   return (
     <div className="table-wrap">
-      <table className="table matrix" aria-label="Where each date-1 class went by date 2 (row percentages)">
+      <table className="matrix" aria-label={`Where each class of ${from} went by ${to}, in percent of that class`}>
         <thead>
           <tr>
-            <th>From, to</th>
+            <th scope="col">
+              <span className="sr-only">Class on </span>
+              {from}
+            </th>
             {classes.map((c, j) => (
-              <th key={c} className="num" scope="col">
-                <span className="row gap-4" style={{ justifyContent: 'center' }}>
-                  <i className="swatch" style={{ background: colors[j] }} aria-hidden />
-                  <abbr title={c} style={{ textDecoration: 'none' }}>
-                    {SHORT_CLASS[c] ?? c}
-                  </abbr>
-                </span>
+              <th key={c} scope="col">
+                <i className="swatch" style={{ background: colors[j] }} aria-hidden />
+                <abbr title={c}>{SHORT_CLASS[c] ?? c}</abbr>
               </th>
             ))}
           </tr>
@@ -539,37 +683,32 @@ export function TransitionMatrix({
         <tbody>
           {matrix.map((r, i) => (
             <tr key={classes[i]}>
-              <th scope="row" style={{ color: 'var(--ink)' }}>
-                <span className="row gap-8">
-                  <i className="swatch" style={{ background: colors[i] }} aria-hidden />
-                  <span className="stack">
-                    <span>{classes[i]}</span>
-                    <span className="muted xs" style={{ fontWeight: 600 }}>
-                      {fmtPct(rowSum[i], 1)} of pixels
-                    </span>
-                  </span>
+              <th scope="row">
+                <i className="swatch" style={{ background: colors[i] }} aria-hidden />
+                <span>
+                  {classes[i]}
+                  <small>{fmtPct(rowSum[i], 1)} of pixels</small>
                 </span>
               </th>
               {r.map((v, j) => {
-                const share = rowSum[i] > 0 ? v / rowSum[i] : 0
-                const bg = rowSum[i] > 0 && share > 0.0005 ? seqColor(share, theme) : 'transparent'
-                const fg = bg === 'transparent' ? 'var(--ink-3)' : textOn(bg)
+                const s = share(i, j)
+                const k = i === j ? 0 : ink(s)
                 return (
                   <td
                     key={j}
-                    className="cell"
-                    style={{ background: bg, color: fg, fontWeight: i === j ? 600 : 400 }}
+                    className={i === j ? 'stayed' : undefined}
+                    style={k > 2 ? { background: `color-mix(in srgb, var(--ink) ${k}%, var(--card))`, color: k > 38 ? 'var(--card)' : undefined } : undefined}
                     {...tip.bind(
                       <TipRows
-                        title={`${classes[i]} → ${classes[j]}`}
+                        title={i === j ? `${classes[i]}, unchanged` : `${classes[i]} to ${classes[j]}`}
                         rows={[
-                          [`Share of ${classes[i]} at date 1`, fmtPct(share, 1)],
+                          [`Share of ${classes[i]} on ${from}`, fmtPct(s, 1)],
                           ['Share of all pixels', fmtPct(v, 2)],
                         ]}
                       />,
                     )}
                   >
-                    {rowSum[i] > 0 ? fmtPct(share) : '—'}
+                    {rowSum[i] > 0 ? (s > 0 && s < 0.005 ? '<1%' : fmtPct(s)) : '—'}
                   </td>
                 )
               })}
@@ -577,7 +716,20 @@ export function TransitionMatrix({
           ))}
         </tbody>
       </table>
-      {tip.node}
     </div>
+  )
+}
+
+/** Rows of name and value, for a tooltip-free list next to a chart. */
+export function Facts({ rows }: { rows: [ReactNode, ReactNode][] }) {
+  return (
+    <dl className="facts">
+      {rows.map(([k, v], i) => (
+        <Fragment key={i}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </Fragment>
+      ))}
+    </dl>
   )
 }

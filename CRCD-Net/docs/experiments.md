@@ -270,7 +270,7 @@ Consequences:
 
 LORO (Stage D) keeps all Gulf AOIs in one fold, so it gives a clean estimate for the region. Fixing the split is the user's decision.
 
-## Correction to the Dubai known-story entry (2026-11-24, Stage C session; `docs/stageC_notes.md` items 6–7)
+## Correction to the Dubai known-story entry (2026-11-24, Stage C session; `docs/notes/stageC_notes.md` items 6–7)
 The earlier "classifier +0.021 vs DW +0.205, sign right but 10x too small" is **not a valid measurement of under-detection**. `story_check.py` compares fractions over different pixel sets per date: DW labels 53% of the AOI in 2016 (43% has no data), but 86% in 2023.
 
 | pixels | DW urban Δ | classifier urban Δ |
@@ -754,7 +754,7 @@ U = urban gain, F = forest loss, W = water change. c05 and c09 behave like c01 a
   - The fill-tuned c08/c09 need the fill. Without Dubai, no fill loses **real** amounts to the fusion fill on urban gain (−0.085 to −0.102).
 - **Calibrated vs argmax** (whole region): higher in 99/117 claims, typically by 0 to +0.03 (true-optical water +0.07). That is real for 12 claims (41 without Dubai, mostly urban gain), the rest suggestive or negligible.
 - **Calibration does not remove the over-prediction on hidden pixels.** With calibrated thresholds, true optical mostly predicts ×0.6 to ×2 the DW change area. The cloudy pipelines with single-date classifiers still predict ×1.1 to ×12 for urban gain and forest loss, and ×4 to ×19 for water.
-  - Likely reason: the thresholds are fitted on the whole region, which is 75% clear at this level, so they mostly correct the clear pixels. Fitting them on hidden pixels would be the next fix. This answers `docs/stageC_notes.md` item 10: no.
+  - Likely reason: the thresholds are fitted on the whole region, which is 75% clear at this level, so they mostly correct the clear pixels. Fitting them on hidden pixels would be the next fix. This answers `docs/notes/stageC_notes.md` item 10: no.
 - **Change heads vs the base classifier** (point estimates only; no paired test, because they are separate files):
   - On true optical, calibrated: urban 0.187 vs 0.171 (c01), forest 0.211 vs 0.205, water **0.176 vs 0.594**.
   - Under cloud with no fill, calibrated: forest 0.190 vs 0.114, urban 0.040 vs 0.035, water 0.054 vs 0.060.
@@ -789,7 +789,7 @@ U = urban gain, F = forest loss, W = water change. c05 and c09 behave like c01 a
 **Decisions after Stage C** (26 Nov 22:17): Stage D was relaunched straight away (34 jobs, its own projection ~14 h).
 
 ## Stage D: robustness (P2, split v2; 2026-11-26 22:18 to 2026-11-27 09:33; `docs/stageD_results.md`, `logs/stageD/`, `logs/stageD/stats/`)
-- **Setup** (`program/stage_d.py`; code in `evaluation/loro.py`, `stress_test.py`, `uncertainty.py`; notes in `docs/stageD_notes.md`):
+- **Setup** (`program/stage_d.py`; code in `evaluation/loro.py`, `stress_test.py`, `uncertainty.py`; notes in `docs/notes/stageD_notes.md`):
   - **LORO:** 6 regions over the 31 train+val AOIs: gulf 4, northwest 4, east_coast 7, deccan_south 6, western_ghats 7, tn_coast 3. Test AOIs are in no fold.
     - Per fold: classifier `train_classifier.py` (default recipe, seed 0) and fusion `train_flex.py` with the Stage A winner's config (d5 w64 early, separate SAR branch, L1+SSIM, refine head; rung-2 budget 1500 it, patch 128, seed 0).
     - Each fold has its own 4-AOI selection slice (held-out slice AOIs replaced by the closest class mix). One eval on the held-out region, with downstream scored by that fold's classifier.
@@ -1599,3 +1599,30 @@ User, 2026-12-20: "make the final model perfect … test and train multiple time
     - **Neither recipe should be used on dunes it was not trained on:** both are well below the Gaussian fill there on every seed (v2 −1.82 dB, Stage A −2.87 dB on the seed means).
   - Changes no decision: the keep rule reads seeds 0 and 1 (+0.049 dB, kept). `--more-seeds` in `evaluation/loro_vs.py` prints no rule for a seed mean.
   - Web app: the Evaluation page listed the LORO seeds one by one, so leaving seed 2 out would have been selective. It is now shown there, marked `seed 2*` (added after the decision), in its own `later` list that the mean and the rule never read (`backend/web/program_m.py`, with a test that a very bad seed 2 changes nothing).
+
+### N. Post hoc check: does the empty frame around the exports inflate the fill's gain? (2026-12-29 10:46 to 11:01; val only)
+Found while checking the web app's pictures: a black line around every optical image and a yellow one around every radar image. No model was trained and no saved score was changed. The test split was not opened.
+- **What it is.** Every exported pair has a frame a few pixels wide of exact zeros (reflectance 0 in all four optical bands and 0 dB in both radar bands) where the resampled picture does not reach the edge of its grid. The study's valid mask only drops −9999, so it counts the frame as ground.
+  - The 116 train and val scenes: 1.5 % of the valid pixels on average, at most 13.7 % (`custom_11p0104_76p6499` 2021-08-20). Val alone: 1.2 %, at most 2.5 % (`dubai_islands_v2` 2016-02-01).
+  - The same export code made the test scenes, so they most likely have the frame too. Not checked.
+- **What it could do.** The radar shows where the frame is, so the model can learn to leave it black. The Gaussian fill cannot know, and smears zeros into any gap near the edge. Both could make the model's gain look larger than it is.
+- **Config.** `evaluation/frame_check.py` (new; the frame itself is found by `utils/frame.py`), split v2, val, 24 scenes at 6 sites, the study's fill `r2_d5_w64_early__l1_ssim__refine` seeds 0 / 1 / 2, the same drawn clouds as `fusion/eval_fusion.py`, all four cloud levels, site-level bootstrap from `evaluation/stats.py` (10,000 draws, no multiplicity correction). Output `logs/frame_check/frame_check_val_{a,b}.json`. No expectation was written down before the run.
+  - `as scored`: the study's protocol. It reproduces the saved `logs/eval_<run>_val.json` to 4e-6 dB on all 576 values.
+  - `not scored`: the same fills, with the frame left out of the scored pixels.
+  - `no data`: the frame treated as missing everywhere. Neither method sees it, and it is not scored.
+- **Result**, PSNR gain over the Gaussian fill on the hidden pixels in dB, seeds 0 / 1 / 2 (seed 0's 95 % interval over sites). All 36 are real:
+
+  | cloud | as scored | not scored | no data |
+  |---|---|---|---|
+  | 10 % | +0.61 / +0.67 / +0.56 [0.21, 1.16] | +0.62 / +0.67 / +0.56 [0.22, 1.16] | +0.70 / +0.68 / +0.59 [0.23, 1.37] |
+  | **25 %** | +0.67 / +0.72 / +0.68 [0.32, 1.23] | +0.67 / +0.72 / +0.68 [0.32, 1.23] | +0.68 / +0.66 / +0.66 [0.32, 1.30] |
+  | 30 % | +0.67 / +0.70 / +0.67 [0.26, 1.24] | +0.67 / +0.70 / +0.67 [0.25, 1.24] | +0.63 / +0.62 / +0.63 [0.24, 1.20] |
+  | 60 % | +0.84 / +0.90 / +0.78 [0.31, 1.54] | +0.84 / +0.91 / +0.78 [0.32, 1.55] | +0.63 / +0.67 / +0.67 [0.15, 1.36] |
+
+- **Reading.**
+  - **The headline gain does not come from the frame.** At 25 % it is +0.66 to +0.68 dB without the frame, against +0.67 to +0.72 with it.
+  - Scoring the frame changes nothing (at most 0.006 dB): it is only 0.05 % of the hidden pixels on average.
+  - Seeing the frame costs both methods, because its zeros bleed into the gaps. As missing data, both do better: at 25 % the model by 0.27 to 0.33 dB and the Gaussian fill by 0.32; at 60 % the model by 0.73 to 0.85 and the Gaussian fill by 0.97.
+  - **"The gain grows with cloud cover" does not hold** (Stage A summary of 26 Nov, item 9: +0.61 dB at 10 %, +0.84 at 60 %). With the frame as missing data the gain is about the same at every level, +0.59 to +0.70 dB. The extra at 60 % was the Gaussian fill's trouble with the frame. That line is corrected in `program_status.md`.
+- **Limits.** PSNR only; land cover and change after the fill were not rerun. The model was trained with the frame counted as ground, so `no data` shows it something it never saw. Retraining with the frame as missing data was not done.
+- **What changed.** Nothing in the study: its valid mask, scores, claims and verdicts stay as registered. The web app and the Streamlit dashboard now treat the frame as missing (`dashboard/methods.py` `valid_mask`), for the methods, the live scores and the pictures. So a live score can differ a little from the study's own score of the same scene.

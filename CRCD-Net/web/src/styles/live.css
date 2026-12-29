@@ -1,421 +1,173 @@
-/* ------------------------------------------------------------ any area (live pulls from Earth Engine) */
-/* Everything for the page sits under .live-page. The header carries the dates; then the caveat, the map with the
-   area and the pull beside it, and the pulled areas as a hairline list. */
-
-/* header: title and purpose on the left, the dates on the right (they wrap under on narrower screens) */
-.live-page .live-head {
-  align-items: flex-start;
-  margin-bottom: var(--s-4);
-}
-
-.live-page .live-dates {
+/* Any area: the bench of explorer.css with a globe for the print; what limits the page stands in its heading, over the
+   column of steps. */
+.live-head {
   display: grid;
-  grid-template-columns: auto auto auto;
-  column-gap: var(--s-3);
-  row-gap: 6px;
+  grid-template-columns: minmax(0, 1fr) var(--side);
+  gap: 18px var(--between);
   align-items: end;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+  margin-bottom: 24px;
 }
 
-.live-page .live-field {
+.live-head .lede {
+  max-width: 44ch;
+}
+
+@media (min-width: 981px) {
+  .live .bench .scene {
+    --scene-h: clamp(340px, 100svh - 366px, 760px);
+  }
+}
+
+.live-tools {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.live-page .live-label {
-  font-size: var(--fs-xs);
-  font-weight: 560;
-  color: var(--ink-2);
-}
-
-/* as tall as the small segmented control beside them, so the three labels line up */
-.live-page .live-dates input[type='date'] {
-  width: 10.5rem;
-  height: 36px;
-}
-
-.live-page .live-dates-note .num,
-.live-page .live-row-name .num {
-  white-space: nowrap;
-}
-
-.live-page .live-count .seg.small button {
-  min-width: 34px;
-}
-
-.live-page .live-dates-note {
-  grid-column: 1 / -1;
-  min-height: 1.5em;
-  max-width: 65ch;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-/* short notes beside a control (limits, how long a pull takes): prose, so 13.5 px and a short measure */
-.live-page .live-hint {
-  max-width: 65ch;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--ink-3);
-}
-
-.live-page input[aria-invalid='true'] {
-  border-color: var(--warn-line);
-}
-
-/* the one caveat hugs its two lines instead of stretching an empty amber band across the page */
-.live-page .callout {
-  width: fit-content;
-  max-width: 100%;
-  margin-bottom: var(--s-4);
-}
-
-/* the map, and the area and pull beside it */
-.live-page .live-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: var(--s-4);
-  align-items: start;
-}
-
-.live-page .live-map {
-  position: relative;
-  height: clamp(460px, 66vh, 700px);
-  border-radius: var(--r-md);
-  overflow: hidden;
-  background: #0c0c0e;
-  border: 1px solid var(--screen-line);
-  scroll-margin-top: var(--s-4);
-}
-
-.live-page .live-tools {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  z-index: 7;
-  display: flex;
-  align-items: center;
-  gap: 10px;
   flex-wrap: wrap;
-  pointer-events: none;
-}
-
-.live-page .live-tools > * {
-  pointer-events: auto;
-}
-
-.live-page .live-tip {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: var(--r-pill);
-  background: rgba(8, 8, 10, 0.78);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: #c9c9d1;
-  font-size: 12px;
-  line-height: 1.4;
+  gap: 8px 16px;
+  margin-bottom: 14px;
 }
 
-.live-page .live-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-5);
+.live-tools p {
+  color: var(--ink-2);
+  font-size: var(--small);
 }
 
-.live-page .live-inputs,
-.live-page .live-act {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-5);
-  min-width: 0;
+/* the globe floats in space, not on paper */
+.live-map .print-frame {
+  background: var(--void);
 }
 
-.live-page .live-act {
-  gap: var(--s-3);
-}
-
-.live-page .live-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  min-width: 0;
-}
-
-.live-page .live-latlon {
+.live-step {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-2);
+  gap: 12px;
 }
 
-.live-page .live-latlon input {
-  width: 100%;
-}
-
-/* the pull: progress, the step it is on (one line, so the panel does not jump), what was skipped */
-.live-page .live-job {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  padding-top: var(--s-3);
+.live-step + .live-step {
+  padding-top: 18px;
   border-top: 1px solid var(--line);
 }
 
-.live-page .live-job-head {
+.live-step h2 {
+  font-size: var(--claim);
+}
+
+.live-point {
+  display: grid;
+  gap: 12px;
+}
+
+.live-place,
+.live-many {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.bad-text {
+  color: var(--bad);
+  font-size: var(--small);
+  line-height: 1.45;
+}
+
+.job {
+  display: grid;
+  gap: 12px;
+  font-size: 16px;
+}
+
+.job-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  gap: var(--s-3);
-  flex-wrap: wrap;
+  gap: 16px;
 }
 
-.live-page .live-progress {
-  height: 6px;
-  border-radius: var(--r-pill);
-  background: var(--panel-2);
-  overflow: hidden;
+.progress {
+  height: 7px;
+  background: var(--shade);
 }
 
-.live-page .live-progress i {
+.progress i {
   display: block;
   height: 100%;
-  background: var(--accent);
-  transition: width 0.4s var(--ease-out);
+  background: var(--ink);
+  transition: width var(--t-slow) var(--ease);
 }
 
-.live-page .live-step,
-.live-page .live-step > [role='status'] {
-  min-width: 0;
-}
-
-.live-page .live-step .small {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.live-page .live-failed {
-  margin: 0;
-  padding-left: 18px;
-  color: var(--ink-2);
-}
-
-.live-page .live-open {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-}
-
-/* real clouds for a pulled area: its own window and count, then the search; under a hairline like the pull */
-.live-page .live-real {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--line);
-}
-
-/* From and To side by side (they share the column, so they fit the narrow panel), the count under them */
-.live-page .live-real-row {
+.job-skipped {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-2) var(--s-3);
-  align-items: end;
-}
-
-.live-page .live-real-row .live-count {
-  grid-column: 1 / -1;
-}
-
-.live-page .live-real-row input[type='date'] {
-  width: 100%;
-  height: 36px;
-}
-
-.live-page .live-real-found {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.live-page .live-how {
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--line);
-}
-
-.live-page .live-how-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  max-width: 65ch;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.live-page .live-how-body ol {
-  margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
   gap: 4px;
+  color: var(--ink-2);
+  font-size: var(--small);
 }
 
-/* pulled areas: one hairline list, a row per area */
-.live-page .live-areas {
-  margin-top: var(--s-6);
-}
-
-.live-page .live-areas h2 {
-  margin-bottom: var(--s-3);
-}
-
-.live-page .live-areas h2 .num {
-  margin-left: 6px;
-  font-weight: 500;
-}
-
-.live-page .live-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.live-page .live-row {
+.open-in {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--s-2) var(--s-4);
   flex-wrap: wrap;
-  padding: var(--s-3) var(--s-2);
+  gap: 8px;
+}
+
+/* ---------------------------------------------------------------- the areas already here */
+.areas {
   border-bottom: 1px solid var(--line);
 }
 
-.live-page .live-row[aria-current='true'] {
-  background: var(--accent-soft);
-}
-
-.live-page .live-row-name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.live-page .live-row-actions {
+.areas li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2);
+  gap: 12px 18px;
+  padding: 13px 14px 13px 12px;
+  border-top: 1px solid var(--line);
 }
 
-/* below 1100 px the area and pull go under the map, side by side until the phone width */
-@media (max-width: 1100px) {
-  .live-page .live-grid {
+/* two areas can have almost the same name: the picture tells them apart */
+.areas-img {
+  position: relative;
+  flex: none;
+  width: 104px;
+  aspect-ratio: 4 / 3;
+  border: 3px solid var(--sheet);
+  background: var(--shade);
+  box-shadow: var(--print-shadow);
+}
+
+.areas-name {
+  flex: 1 1 260px;
+}
+
+.areas li[aria-current='true'] {
+  background: var(--shade);
+}
+
+.areas .link {
+  font-size: var(--body);
+  text-decoration-color: var(--field-line);
+}
+
+.areas p {
+  margin-top: 3px;
+  color: var(--ink-2);
+  font-size: var(--small);
+}
+
+.live-real {
+  display: grid;
+  gap: 14px;
+}
+
+/* only a page's main action waits at the bottom edge, and only once it can be used */
+.live-real .bench-run,
+.live .bench-run:has(> .btn:disabled:not([aria-busy='true'])) {
+  position: static;
+}
+
+@media (max-width: 980px) {
+  .live-head {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* one column: a shorter map keeps the pull within reach */
-  .live-page .live-map {
-    height: clamp(400px, 52vh, 540px);
-  }
-  .live-page .live-side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s-5) var(--s-6);
-  }
-}
 
-@media (max-width: 720px) {
-  .live-page .live-dates {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
+  .live-head .lede {
+    max-width: 62ch;
   }
-  .live-page .live-dates input[type='date'] {
-    width: 100%;
-  }
-  .live-page .live-count {
-    grid-column: 1 / -1;
-  }
-  /* responsive.css turns header segments into a two-column grid; five counts read better in one row */
-  .live-page .live-count .seg {
-    display: flex;
-    width: 100%;
-  }
-  .live-page .live-count .seg button {
-    flex: 1 1 0;
-  }
-  .live-page .live-map {
-    height: 400px;
-  }
-  .live-page .live-side {
-    display: flex;
-  }
-  .live-page .live-row-actions {
-    width: 100%;
-  }
-}
-
-/* ------------------------------------------------------------ rules other pages use (kept here; not page-scoped) */
-.warn-text {
-  color: var(--warn-ink);
-}
-
-.error-text {
-  color: var(--bad);
-}
-
-.btn.ghost {
-  background: transparent;
-  border-color: transparent;
-}
-
-.btn.ghost:hover {
-  background: var(--panel-2);
-}
-
-/* the August 7-stage ablation on the Provenance page */
-.abl-table td {
-  vertical-align: top;
-}
-.abl-share {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 180px;
-}
-.abl-bar {
-  flex: 1;
-  height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--line);
-  overflow: hidden;
-}
-.abl-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: 0 4px 4px 0;
-}
-
-/* measurement inputs keep mono digits, but their hint text is prose */
-input.num::placeholder {
-  font-family: var(--font);
-  font-size: var(--fs-sm);
-}
-
-/* the live-area note between a page's header and its first panel */
-.live-note {
-  margin-bottom: var(--s-4);
-}
-.callout + .live-note {
-  margin-top: var(--s-3);
 }

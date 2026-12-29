@@ -1,51 +1,86 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+/* One tooltip for the whole app. Its content lives outside React's tree of charts, so moving the pointer over a chart
+   re-renders only the small box that follows it, never the chart. */
 interface Tip {
-  x: number
-  y: number
   content: ReactNode
 }
+let tip: Tip | null = null
+let box: HTMLDivElement | null = null
+let at = { x: 0, y: 0 }
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((f) => f())
 
-/** Pointer-following tooltip. `bind(content)` returns handlers to spread on any SVG/HTML element. */
+function move(x: number, y: number) {
+  at = { x, y }
+  if (!box) return
+  const w = box.offsetWidth
+  const h = box.offsetHeight
+  const left = Math.max(8, Math.min(x + 16, window.innerWidth - w - 8))
+  const top = y + 18 + h > window.innerHeight ? Math.max(8, y - h - 14) : y + 18
+  box.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
+}
+
+function show(e: { clientX: number; clientY: number }, content: ReactNode) {
+  tip = { content }
+  emit()
+  move(e.clientX, e.clientY)
+}
+
+function hide() {
+  if (!tip) return
+  tip = null
+  emit()
+}
+
+/** Handlers for a mark: `bind(content)` spreads on any SVG or HTML element. */
 export function useTooltip() {
-  const [tip, setTip] = useState<Tip | null>(null)
-  const show = useCallback((e: { clientX: number; clientY: number }, content: ReactNode) => {
-    setTip({ x: e.clientX, y: e.clientY, content })
-  }, [])
-  const hide = useCallback(() => setTip(null), [])
-  const bind = useCallback(
-    (content: ReactNode) => ({
-      onPointerEnter: (e: React.PointerEvent) => show(e, content),
-      onPointerMove: (e: React.PointerEvent) => show(e, content),
-      onPointerLeave: hide,
+  return useMemo(
+    () => ({
+      show,
+      hide,
+      bind: (content: ReactNode) => ({
+        onPointerEnter: (e: React.PointerEvent) => show(e, content),
+        onPointerMove: (e: React.PointerEvent) => move(e.clientX, e.clientY),
+        onPointerLeave: hide,
+      }),
     }),
-    [show, hide],
+    [],
   )
-  const node =
-    tip &&
-    createPortal(
-      <div
-        className="tooltip"
-        role="tooltip"
-        style={{
-          left: Math.min(tip.x + 14, window.innerWidth - 310),
-          top: tip.y + 16 + 120 > window.innerHeight ? tip.y - 120 : tip.y + 16,
-        }}
-      >
-        {tip.content}
-      </div>,
-      document.body,
-    )
-  return { show, hide, bind, node }
+}
+
+/** Mounted once, in App. */
+export function TooltipHost() {
+  const t = useSyncExternalStore(
+    (f) => {
+      listeners.add(f)
+      return () => listeners.delete(f)
+    },
+    () => tip,
+  )
+  if (!t) return null
+  return createPortal(
+    <div
+      className="tooltip"
+      role="tooltip"
+      ref={(el) => {
+        box = el
+        if (el) move(at.x, at.y)
+      }}
+    >
+      {t.content}
+    </div>,
+    document.body,
+  )
 }
 
 export function TipRows({ title, rows }: { title?: ReactNode; rows: [ReactNode, ReactNode][] }) {
   return (
     <>
-      {title && <div className="t-title">{title}</div>}
+      {title && <div className="tip-title">{title}</div>}
       {rows.map(([k, v], i) => (
-        <div className="t-row" key={i}>
+        <div className="tip-row" key={i}>
           <span>{k}</span>
           <b>{v}</b>
         </div>

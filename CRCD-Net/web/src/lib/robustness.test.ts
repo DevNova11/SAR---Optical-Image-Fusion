@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ProgramM, RobustRow, Robustness } from './api'
-import { carriesSummary, claimText, loroSeedText, mCellText, programMLead, robustnessReadings, spanText, verdictText } from './results'
+import type { FusionEval, ProgramM, RobustRow, Robustness } from './api'
+import { claimText, homeFindings, homeRows, laterFillStory, mCellText, regionSpread, robustnessClaim, robustnessReadings, spanText, verdictText, whyTurnedDown, withVerdictIntervals } from './results'
 
 const row = (group: RobustRow['group'], seed: number, value: number | null, verdict: string | null, extra: Partial<RobustRow> = {}): RobustRow => ({
   group,
@@ -46,7 +46,7 @@ const rb = (over: Partial<Robustness> = {}): Robustness => ({
   ...over,
 })
 
-describe('Fig. 3 readings come from the saved numbers', () => {
+describe('the harder checks read the saved numbers', () => {
   it('spans, verdicts and claims', () => {
     expect(spanText([{ value: 0.716 }, { value: 0.668 }, { value: null }])).toBe('+0.67 to +0.72 dB')
     expect(spanText([{ value: -0.152 }])).toBe('−0.15 dB')
@@ -58,68 +58,73 @@ describe('Fig. 3 readings come from the saved numbers', () => {
     expect(claimText({ value: null, ci: null, verdict: null, n_scenes: null, n_clusters: null })).toBeNull()
   })
 
-  it('one sentence per check, in order, with the numbers as saved', () => {
+  it('says beside the chart only what the chart cannot show', () => {
     const r = robustnessReadings(rb())
-    expect(r.map((x) => x.id)).toEqual(['real', 'loro', 'lolo', 'sar_missing'])
-    expect(r[0].text).toContain('+0.66 to +0.72 dB (real for all 3 seeds)')
-    expect(r[0].text).toContain('+0.67 to +0.72 dB')
-    expect(r[1].text).toContain('smaller than on validation, and not established for any seed')
-    expect(r[2].text).toMatch(/^Leaving out the landscape type cannot be told apart/)
-    expect(r[2].text).toContain('Seeds: full 3, LORO 3, LOLO 3.')
-    expect(r[3].text).toContain('moves −0.82 dB [−1.77, −0.25] (real)')
-    expect(r[3].text).toContain('0.15 dB below the Gaussian fill')
-    expect(r[3].text).toContain('The gain needs the radar.')
+    expect(r.map((x) => x.id)).toEqual(['real', 'lolo', 'sar_missing'])
+    expect(r[0].text).toContain('compared with the nearest clear date')
+    expect(r[1].text).toBe('Leaving a landscape type out of training costs 0.38 dB [0.15, 0.65] (real), leaving out the region 0.21 dB [0.10, 0.34] (real). The two cannot be told apart.')
+    expect(r[2].text).toBe('Against its own score with radar, the fill moves by −0.82 dB [−1.77, −0.25] (real).')
   })
 
-  it('follows the verdicts instead of fixed wording', () => {
+  it('keeps the signs of a cost that may be a gain', () => {
     const d = rb()
-    d.rows = d.rows.map((x) => (x.group === 'loro' && x.seed === 2 ? { ...x, value: 0.9, verdict: 'real' } : x))
+    d.lolo = { ...d.lolo!, full_minus_loro: { ...d.lolo!.full_minus_loro!, value: 0.1, ci: [-0.05, 0.3], verdict: 'noise' } }
+    expect(robustnessReadings(d)[1].text).toContain('leaving out the region +0.10 dB [−0.05, +0.30] (noise).')
+  })
+
+  it('tells the two costs apart only when the test between them does', () => {
+    const d = rb()
     d.lolo = { ...d.lolo!, loro_minus_lolo: { ...d.lolo!.loro_minus_lolo!, value: 0.3, verdict: 'real' } }
-    d.rows = d.rows.map((x) => (x.group === 'sar_missing' ? { ...x, value: 0.29, drop: undefined } : x))
-    const r = robustnessReadings(d)
-    expect(r[1].text).not.toContain('not established')
-    expect(r[1].text).not.toContain('smaller than on validation')
-    expect(r[2].text).toMatch(/^Leaving out the landscape type costs more/)
-    expect(r[3].text).toContain('0.29 dB above')
-    expect(r[3].text).not.toContain('needs the radar')
+    const text = robustnessReadings(d).find((x) => x.id === 'lolo')!.text
+    expect(text).toContain('Between the two: +0.30 dB')
+    expect(text).not.toContain('cannot be told apart')
   })
 
-  it('radar missing over several seeds reads their intervals and verdicts', () => {
+  it('sums the chart up by the saved verdicts, never by the size of a gain', () => {
+    expect(robustnessClaim(rb())).toBe('The gain holds under real clouds. In regions the model never trained on it is not established, and without radar it is gone.')
     const d = rb()
-    d.rows = d.rows.filter((x) => x.group !== 'sar_missing')
-    d.rows.push(
-      row('sar_missing', 0, -0.152, 'noise', { ci: [-0.59, 0.21], drop: { value: -0.82, ci: [-1.77, -0.25], verdict: 'real', n_scenes: 24, n_clusters: 6 } }),
-      row('sar_missing', 1, 0.05, 'noise', { ci: [-0.3, 0.4] }),
-    )
-    const t = robustnessReadings(d).find((x) => x.id === 'sar_missing')!.text
-    expect(t).toContain('ends −0.15 to +0.05 dB against the Gaussian fill (noise for both seeds)')
-    expect(t).toContain('with radar (seed 0) and')
-    expect(t).toContain('The gain needs the radar.')
-    d.rows = d.rows.map((x) => (x.group === 'sar_missing' && x.seed === 1 ? { ...x, value: 0.3, verdict: 'real' } : x))
-    expect(robustnessReadings(d).find((x) => x.id === 'sar_missing')!.text).not.toContain('needs the radar')
+    d.rows = d.rows.map((x) => (x.group === 'loro' && x.seed === 2 ? { ...x, verdict: 'real' } : x.group === 'real' && x.seed === 0 ? { ...x, verdict: 'suggestive' } : x))
+    expect(robustnessClaim(d)).toBe('Under real clouds the gain is not settled. In regions the model never trained on it is not settled, and without radar it is gone.')
+    d.rows = d.rows.map((x) => (x.group === 'loro' || x.group === 'sar_missing' ? { ...x, value: 0.3, verdict: 'real' } : x))
+    expect(robustnessClaim(d)).toContain('It holds in regions the model never trained on, and some of it is left without radar.')
+    expect(robustnessClaim(rb({ rows: [] }))).toBeNull()
+    expect(robustnessClaim(null)).toBeNull()
   })
 
-  it("Home's line on how far the gain carries", () => {
-    expect(carriesSummary(rb())).toBe(
-      'On 24 real cloudy scenes, checked against a clear date nearby, the gain holds: +0.66 to +0.72 dB (real for all 3 seeds). ' +
-        'In a region the model never trained on it is +0.17 to +0.29 dB (suggestive / noise / suggestive for seeds 0 / 1 / 2), smaller and not established.',
-    )
-    expect(carriesSummary(rb({ rows: [] }))).toBeNull()
-    expect(carriesSummary(null)).toBeNull()
+  it("Home's chart: one row per check, the first training run with its interval, the range underneath", () => {
+    const rows = homeRows(rb())
+    expect(rows.map((r) => r.id)).toEqual(['val', 'real', 'loro', 'sar_missing'])
+    expect(rows[0]).toMatchObject({ value: 0.668, sub: '24 scenes, +0.67 to +0.72 dB' }) // seed 0, although seed 1 comes first in the file
+    expect(rows[2].sub).toBe('115 scenes, +0.17 to +0.29 dB')
+    expect(rows[3]).toMatchObject({ value: -0.152, ci: null, sub: '24 scenes' })
+    expect(homeRows(null)).toEqual([])
   })
 
-  it('a check with no data has no sentence', () => {
+  it("Home's findings follow the verdicts, and the two claims of record stay with their test scores", () => {
+    const f = homeFindings(rb())
+    expect(f.map((x) => x.title)).toEqual(['The gain holds under real clouds', 'It is not established in new regions', 'Radar adds about 0.3 dB', 'The land-cover map does not clearly improve'])
+    expect(f[1].text).toContain('+0.17 to +0.29 dB')
+    expect(f[1].text).toContain('No run shows that this is more than chance.')
+    expect(f[2].text).toContain('+0.48 and +0.20')
+    expect(f[3].text).toContain('−0.050 [−0.108, +0.033] on the test sites')
+    const d = rb()
+    d.rows = d.rows.map((x) => (x.group === 'loro' ? { ...x, verdict: 'real' } : x))
+    expect(homeFindings(d)[1].title).toBe('It carries over to new regions')
+    expect(homeFindings(null).map((x) => x.id)).toEqual(['radar', 'landcover'])
+  })
+
+  it('a check with no data has no reading', () => {
     const r = robustnessReadings(rb({ rows: rb().rows.filter((x) => x.group === 'val'), lolo: null }))
     expect(r).toEqual([])
   })
 })
 
-describe('program M on the Evaluation page reads the saved decision', () => {
+describe('the later search reads the saved decision', () => {
   const cell = (seed: number, value: number, verdict: string) => ({ seed, value, ci: [value - 0.1, value + 0.1] as [number, number], verdict, source: 'f' })
   const pm = (loro: ProgramM['loro']): ProgramM => ({
     candidates: [
-      { id: 'm1_long3k', recipe: '3000 iterations', flags: null, qualifies: true, reasons: [], winner: false, val: [cell(0, 0.13, 'real')], real: [], radar: [] },
-      { id: 'm3_long3k_sardrop', recipe: '3000 iterations, radar dropout 0.2', flags: null, qualifies: true, reasons: [], winner: true, val: [], real: [], radar: [] },
+      { id: 'm1_long3k', recipe: 'Trained twice as long', detail: '3000 iterations', flags: null, qualifies: true, reasons: [], winner: false, val: [cell(0, 0.13, 'real')], real: [], radar: [] },
+      { id: 'm3_long3k_sardrop', recipe: 'Trained twice as long, radar sometimes hidden', detail: '3000 iterations, radar dropout 0.2', flags: null, qualifies: true, reasons: [], winner: true, val: [], real: [], radar: [] },
     ],
     winner: 'm3_long3k_sardrop',
     loro,
@@ -127,7 +132,7 @@ describe('program M on the Evaluation page reads the saved decision', () => {
     errors: [],
     missing: [],
   })
-  const lo = (seeds: number[], status: 'pending' | 'interim' | 'decided', kept: boolean | null) => ({
+  const lo = (seeds: number[], status: 'pending' | 'interim' | 'decided', kept: boolean | null): NonNullable<ProgramM['loro']> => ({
     seeds: seeds.map((v, i) => ({ ...cell(i, v, 'noise'), gain_vs_gaussian: null, n_scenes: 115 })),
     mean: seeds.length ? seeds.reduce((a, b) => a + b, 0) / seeds.length : null,
     status,
@@ -136,29 +141,62 @@ describe('program M on the Evaluation page reads the saved decision', () => {
     rule: 'r',
   })
 
-  it('cells and the lead line follow the LORO status', () => {
+  it('one difference as text', () => {
     expect(mCellText(cell(0, 0.174, 'real'))).toBe('+0.17 [+0.07, +0.27] real')
     expect(mCellText(undefined)).toBe('—')
     expect(mCellText({ seed: 0, value: 0.0175, ci: [-0.0043, 0.0262], verdict: 'suggestive', source: 'f' }, 3)).toBe('+0.018 [−0.004, +0.026] suggestive')
-    expect(programMLead(pm(lo([], 'pending', null)))).toContain('is still running; until it is decided, the Stage A model stays the default')
-    expect(programMLead(pm(lo([-0.02], 'interim', null)))).toContain('First LORO reading, candidate − Stage A recipe: seed 0 −0.02')
-    expect(programMLead(pm(lo([-0.02, 0.04], 'decided', true)))).toContain('mean +0.01 dB, within the 0.10 dB tolerance, so it meets the keep rule')
-    expect(programMLead(pm(lo([-0.2, -0.1], 'decided', false)))).toContain('below −0.10 dB: not kept')
-    expect(programMLead({ ...pm(null), winner: null, candidates: pm(null).candidates.map((c) => ({ ...c, winner: false })) })).toContain('No candidate met the rule')
-    expect(programMLead(null)).toBeNull()
+  })
+
+  it('the story says what was tried, what the rule chose and how far its check has come', () => {
+    const start = 'After the study, two other ways of training the same network were tried on the validation sites. The rule written down beforehand chose one: trained twice as long, radar sometimes hidden.'
+    expect(laterFillStory(pm(lo([], 'pending', null)))).toBe(`${start} Its check in regions it never trained on is still running, and until then the study’s fill stays the default.`)
+    expect(laterFillStory(pm(null))).toContain('is still running')
+    expect(laterFillStory(pm(lo([-0.02], 'interim', null)))).toBe(
+      `${start} In regions it never trained on it scores −0.02 dB against the study’s way of training in its first run. The second run decides, and until then the study’s fill stays the default.`,
+    )
+    expect(laterFillStory(pm(lo([-0.02, 0.04], 'decided', true)))).toBe(
+      `${start} In regions it never trained on it scores +0.01 dB against the study’s way of training (mean of 2 runs). A loss of up to 0.10 dB was allowed, so the Explorer now uses it. It was never scored on the test sites.`,
+    )
+    expect(laterFillStory(pm(lo([-0.2, -0.1], 'decided', false)))).toContain('−0.15 dB against the study’s way of training (mean of 2 runs), worse than the loss of 0.10 dB that was allowed')
+    expect(laterFillStory({ ...pm(null), winner: null, candidates: pm(null).candidates.map((c) => ({ ...c, winner: false })) })).toContain('None met the rule written down beforehand')
+    expect(laterFillStory(null)).toBeNull()
+  })
+
+  it('says why a way of training was turned down, once per reason', () => {
+    expect(whyTurnedDown(['s0: val PSNR -0.253 dB below the baseline', 's0: composite SSIM -0.0069, lower by more than 0.005', 's1: val PSNR -0.168 dB below the baseline'])).toBe('lower PSNR and lower composite SSIM')
+    expect(whyTurnedDown(['s0: with current SAR missing the fill is -0.100 dB against the Gaussian fill'])).toBe('worse than a Gaussian fill without radar')
+    expect(whyTurnedDown(['val eval file missing'])).toBe('val eval file missing')
+  })
+
+  it('says how evenly the gain in unseen regions is spread, only when the files have it', () => {
+    const l = lo([0.13, -0.03], 'decided', true)
+    expect(regionSpread(pm(l))).toBeNull()
+    const more = (r: (typeof l.seeds)[number], ahead: number, left: number) => ({ ...r, n_regions: 6, regions_ahead: ahead, without_top: { region: 'northwest', value: left } })
+    const full = { ...l, seeds: [more(l.seeds[0], 3, 0.0197), more(l.seeds[1], 2, 0.0165)], later: [more({ ...l.seeds[0], seed: 2, after: true }, 3, -0.0301)] }
+    expect(regionSpread(pm(full))).toBe('In the 6 regions it never trained on, its runs lead in 3, 2 and 3; without the one region that moves the mean most, +0.02, +0.02 and −0.03 dB is left.')
+    expect(regionSpread(pm({ ...l, seeds: [{ ...l.seeds[0], n_regions: 6, regions_ahead: 3, without_top: null }] }))).toBe('In the 6 regions it never trained on, its run leads in 3.')
+    expect(regionSpread(null)).toBeNull()
   })
 })
 
-describe('loroSeedText', () => {
-  const x = { seed: 0, value: 0.1255, ci: [-0.0787, 0.387] as [number, number], verdict: 'suggestive', source: 'f',
-    gain_vs_gaussian: 0.343, n_scenes: 115, n_baseline_seeds: 3 }
-  it('adds the region fields only when the file has them', () => {
-    expect(loroSeedText(x)).toBe('seed 0 +0.13 [−0.08, +0.39] suggestive dB')
-    expect(loroSeedText({ ...x, seed: 2, after: true })).toBe('seed 2* +0.13 [−0.08, +0.39] suggestive dB') // trained after the decision
-    expect(loroSeedText({ ...x, n_regions: 6, regions_ahead: 3, without_top: { region: 'northwest', value: 0.0201 } }))
-      .toBe('seed 0 +0.13 [−0.08, +0.39] suggestive dB (ahead in 3 of 6 held‑out regions; +0.02 without northwest)')
-    expect(loroSeedText({ ...x, n_regions: 6, regions_ahead: 2, without_top: { region: 'tn_coast', value: -0.2 } }))
-      .toBe('seed 0 +0.13 [−0.08, +0.39] suggestive dB (ahead in 2 of 6 held‑out regions; −0.20 without tn coast)')
-    expect(loroSeedText({ ...x, n_regions: 6, regions_ahead: 3, without_top: null })).toContain('(ahead in 3 of 6 held‑out regions)')
+describe('one interval per number', () => {
+  const ev = (run: string, mean: number): FusionEval =>
+    ({ run, file: `${run}.json`, levels: { headline_25: { gain: { psnr: { mean, aoi_ci95: [0.321, 1.233] }, ssim: { mean: 0.02, aoi_ci95: [0.01, 0.03] } } }, low_10: { gain: { psnr: { mean, aoi_ci95: [0.1, 0.9] } } } } }) as unknown as FusionEval
+  const saved = rb({ rows: [row('val', 0, 0.6676, 'real', { ci: [0.323, 1.231] })] })
+
+  it("gives the study's gain at 25% cloud the interval saved with its verdict, and leaves everything else alone", () => {
+    const [a, b] = withVerdictIntervals([ev('win_s0', 0.6676), ev('other_s0', 0.6676)], saved, 'fusion/weights/win_s0.pt')
+    expect(a.levels.headline_25.gain.psnr.aoi_ci95).toEqual([0.323, 1.231])
+    expect(a.levels.headline_25.gain.ssim.aoi_ci95).toEqual([0.01, 0.03])
+    expect(a.levels.low_10.gain.psnr.aoi_ci95).toEqual([0.1, 0.9])
+    expect(b.levels.headline_25.gain.psnr.aoi_ci95).toEqual([0.321, 1.233])
+  })
+
+  it('never puts an interval on a different gain', () => {
+    const other = ev('win_s0', 0.7)
+    expect(withVerdictIntervals([other], saved, 'win_s0')[0]).toBe(other)
+    const seed1 = ev('win_s1', 0.6676)
+    expect(withVerdictIntervals([seed1], saved, 'win_s0')[0]).toBe(seed1)
+    expect(withVerdictIntervals([other], null, 'win_s0')).toEqual([other])
   })
 })

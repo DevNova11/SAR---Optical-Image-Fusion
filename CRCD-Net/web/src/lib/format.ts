@@ -6,15 +6,15 @@ export function isNum(x: unknown): x is number {
   return typeof x === 'number' && Number.isFinite(x)
 }
 
-/** 17.9412 -> "17.94° N"; -3.5 -> "3.50° S". */
+/** 17.9412 -> "17.94° N"; -3.5 -> "3.50° S". The space is non-breaking, so the letter never stands on a line alone. */
 export function fmtLat(lat: number | null | undefined, digits = 2): string {
   if (!isNum(lat)) return '—'
-  return `${Math.abs(lat).toFixed(digits)}° ${lat >= 0 ? 'N' : 'S'}`
+  return `${Math.abs(lat).toFixed(digits)}°\u00a0${lat >= 0 ? 'N' : 'S'}`
 }
 
 export function fmtLon(lon: number | null | undefined, digits = 2): string {
   if (!isNum(lon)) return '—'
-  return `${Math.abs(lon).toFixed(digits)}° ${lon >= 0 ? 'E' : 'W'}`
+  return `${Math.abs(lon).toFixed(digits)}°\u00a0${lon >= 0 ? 'E' : 'W'}`
 }
 
 /** Fixed decimals with a real minus sign; '—' for missing values. */
@@ -58,6 +58,12 @@ export function fmtP(p: number | null | undefined): string {
 export function fmtInt(x: number | null | undefined): string {
   if (!isNum(x)) return '—'
   return Math.round(x).toLocaleString('en-US')
+}
+
+/** "4.4 × 4.5 km", never split across lines; a side under 1 km shows that it is ("0.96"), one over 100 km no decimals. */
+export function fmtSides(ew: number, ns: number): string {
+  const side = (x: number) => (x >= 100 ? fmtInt(x) : x.toFixed(x < 1 ? 2 : 1))
+  return `${side(ew)}\u00a0×\u00a0${side(ns)}\u00a0km`
 }
 
 export function fmtSeconds(x: number | null | undefined): string {

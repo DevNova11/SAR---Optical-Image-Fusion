@@ -1,193 +1,81 @@
-/* ------------------------------------------------------------ change */
-/* Reading order: header (site, purpose, picker, then one row of From / To / maps-from), the answer (story verdict or
-   how much changed), Fig. 1 swipe beside Fig. 2 map, the readout row, Figs. 3 and 4, the one caveat, then the
-   August baseline as a separate, quieter section. Everything is scoped under .change-page. */
-
-/* header: the shared site header (page.css), with From, To and the land-cover source as its control row */
-
-/* "Updating…" sits at the end of the row while a new date pair loads; the old figures stay, dimmed */
-.change-page .change-busy {
-  display: inline-flex;
-  align-items: center;
-  height: 40px;
-}
-
-.change-page .change-results,
-.change-page .change-verdict {
-  transition: opacity 0.2s var(--ease-out);
-}
-
-.change-page .change-results[aria-busy='true'],
-.change-page .change-verdict[aria-busy='true'] {
-  opacity: 0.55;
-}
-
-/* the ZIP download sits under the readout row, at its start */
-.change-page .change-download {
-  display: flex;
-  margin-top: calc(-1 * var(--s-2));
-}
-
-/* the answer: one lead sentence, then its numbers, then why they read as they do. No box: size and space lead. */
-.change-page .change-verdict {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  margin-bottom: var(--s-6);
-}
-
-.change-page .change-claim {
-  max-width: 34em;
-  font-size: 24px;
-  font-weight: 620;
-  line-height: 1.25;
-  letter-spacing: -0.014em;
-  color: var(--ink);
-  text-wrap: balance;
-}
-
-.change-page .change-facts {
-  max-width: 65ch;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.change-page .change-facts .num {
-  font-weight: 560;
-  color: var(--ink);
-}
-
-.change-page .change-prose {
-  max-width: 65ch;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.change-page .change-prose b {
-  font-weight: 620;
-  color: var(--ink);
-}
-
-/* states before the first result: the classifier's run button, a spinner or an error, in the figures' place */
-.change-page .change-pending {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-3) var(--s-4);
-}
-
-.change-page .change-pending:empty {
-  display: none;
-}
-
-.change-page .change-pending > .notice {
-  flex: 1 1 100%;
-}
-
-/* the figures */
-.change-page .change-results {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-5);
-}
-
-.change-page .change-top {
+/* Change: the bench of explorer.css, plus the answer in numbers and the class-by-class figures. */
+.answer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--s-5);
-}
-
-.change-page .change-fig {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
-}
-
-/* both figure heads share one height, so the swipe and the map start on the same line */
-.change-page .change-fighead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--s-2) var(--s-4);
-  min-height: 36px;
-}
-
-.change-page .change-square {
-  aspect-ratio: 1 / 1;
-}
-
-.change-page .change-detail {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-4);
-}
-
-/* the one caveat hugs its two lines instead of stretching an empty box across the page */
-.change-page .change-results > .caveat {
-  align-self: flex-start;
-}
-
-.change-page .change-subhead {
-  margin-top: var(--s-3);
-}
-
-.change-page .telemetry .change-subhead {
-  margin: 10px 0 4px;
-}
-
-/* the August baseline: a quieter section under a hairline */
-.change-page .change-baseline {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  margin-top: var(--s-7);
-  padding-top: var(--s-6);
+  gap: 16px;
+  padding-top: 20px;
   border-top: 1px solid var(--line);
 }
 
-.change-page .change-figure {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  margin: 0;
-  min-width: 0;
+/* the answer's room, held while it is worked out */
+.answer-wait {
+  min-height: 330px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
 }
 
-.change-page .change-figure figcaption {
-  font-size: var(--fs-sm);
-  line-height: 1.4;
-  color: var(--ink-2);
-}
-
-/* the blends are imagery: a dark screen like every other image */
-.change-page .base-img {
-  display: block;
+.tally {
   width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: contain;
-  border-radius: var(--r-md);
-  background: var(--screen);
-  border: 1px solid var(--screen-line);
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 1180px) {
-  .change-page .change-detail {
+.tally th,
+.tally td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tally th:first-child {
+  text-align: left;
+}
+
+.tally thead th {
+  padding-top: 0;
+  color: var(--ink-2);
+  font-size: var(--fine);
+  font-weight: 560;
+}
+
+.tally tbody th {
+  font-weight: 440;
+}
+
+.tally .sum > * {
+  border-bottom: 0;
+  font-weight: 640;
+}
+
+.change-classes {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 40px clamp(32px, 5vw, 80px);
+  align-items: start;
+}
+
+.change-classes h3 {
+  margin-bottom: 14px;
+}
+
+.story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side, 412px);
+  gap: 24px var(--between, 48px);
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .change-classes,
+  .story {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-@media (max-width: 1020px) {
-  .change-page .change-top {
-    grid-template-columns: minmax(0, 1fr);
+  .answer-wait {
+    min-height: 0;
   }
 }
 
-@media (max-width: 720px) {
-  .change-page .change-claim {
-    font-size: 20px;
-  }
+.change-classes .note {
+  margin-top: 12px;
 }

@@ -11,6 +11,8 @@ Read (validation split only; ``*_test.json`` files and the ``results/`` folder a
     robustness                         how far the final fill's gain carries (backend/web/robustness.py): real
                                        clouds, unseen regions and landscape types, radar missing; train + val only
     program_m                          the post-hoc search for a better fill recipe (backend/web/program_m.py)
+    study                              which models the study is about, its split sizes and its classifiers by name;
+                                       from the code and the split file, so it holds without the weights or the scenes
 
 Every file is parsed on its own: a missing, partial or malformed file becomes an entry in ``errors`` or
 ``missing`` and never takes the page down. AOI names from the test split are scrubbed from the output.
@@ -138,10 +140,13 @@ def parse_run(d: Dict, path: str) -> Optional[Dict]:
     if not isinstance(metrics, dict):
         return None
     cfg = d.get("config") or {}
+    sets = {k: _pick(v, FILL_METRICS) for k, v in metrics.items() if isinstance(v, dict)}
+    if not sets and _num(metrics.get("psnr")) is not None:  # the network search saved one flat set: the model's own
+        sets = {"trained_crcdnet": _pick(metrics, FILL_METRICS)}
     return {"file": os.path.basename(path), "name": d.get("name") or _stem(path), "config": _config(cfg),
             "protocol": cfg.get("protocol", "P1"), "params": d.get("params"), "seconds": d.get("seconds"),
             "best_iter": d.get("best_iter"), "final": d.get("final"), "metrics_on": where,
-            "metrics": {k: _pick(v, FILL_METRICS) for k, v in metrics.items() if isinstance(v, dict)}}
+            "metrics": sets}
 
 
 def parse_story(d: Dict, path: str) -> Dict:
@@ -231,10 +236,24 @@ def supersede_rescored(evals: List[Dict]) -> tuple:
     return [e for e in evals if id(e) not in drop], replaced
 
 
+def study(cfg: WebConfig) -> Dict:
+    from backend.web import catalog as CAT
+    from backend.web import compare as CMP
+    from backend.web import robustness as RB
+
+    splits = CAT.read_splits(cfg)
+    return {"fusion": RB.WINNER, "classifier": CMP.STUDY_CLASSIFIER, "classifiers": dict(CMP.CLASSIFIER_NAMES),
+            **{k: len(splits[k]) for k in ("train", "val", "test")}}
+
+
 def collect(cfg: WebConfig, banned: set) -> Dict:
     out: Dict[str, Any] = {"fusion_eval": [], "landcover": [], "classifier_benchmark": [], "training_runs": [],
                            "stories": [], "stage_a": None, "errors": [], "missing": [], "superseded": [],
-                           "robustness": None, "program_m": None, "levels": LEVELS, "disclaimer": DISCLAIMER}
+                           "robustness": None, "program_m": None, "study": None, "levels": LEVELS, "disclaimer": DISCLAIMER}
+    try:
+        out["study"] = study(cfg)
+    except Exception as exc:  # never takes the page down
+        out["errors"].append({"file": "study", "error": f"{type(exc).__name__}: {exc}"[:300]})
     if not os.path.isdir(cfg.logs_dir):
         out["missing"].append("logs/ (no saved results yet)")
         return out

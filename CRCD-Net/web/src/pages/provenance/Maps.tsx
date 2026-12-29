@@ -1,93 +1,108 @@
-// The five provenance maps (transition, persistence, sensor evidence, confidence, priority), one at a time over the
-// greyed last optical date, with each level's share of the site printed beside its swatch.
-import { useState } from 'react'
-import { Segmented } from '../../components/ui'
-import type { ProvMapId, ProvenanceResult } from '../../lib/api'
-import { fmtPct } from '../../lib/format'
+// The five maps of the whole period, and what the picture on show means: one sentence and its levels with their shares.
+import type { ProvFrameImage, ProvMapId, ProvenanceResult } from '../../lib/api'
+import { fmtDate, fmtNum, fmtPct } from '../../lib/format'
 import { legendShares } from '../../lib/provenance'
-import { ScreenImg } from './common'
+import { KINDS } from './Timeline'
 
-const MAPS: { id: ProvMapId; label: string; what: string }[] = [
+export const MAPS: { id: ProvMapId; label: string; what: string }[] = [
+  {
+    id: 'priority',
+    label: 'Priority',
+    what: 'Where the rules would look first. A fixed sum: kind of change 0.30, persistence 0.25, size of the signal change 0.20, confidence 0.15, area 0.10.',
+  },
   {
     id: 'transition',
-    label: 'Transition',
-    what: 'What each pixel became between the first and the last date, grouped. “Changed, then changed back” marks pixels that left their class at a middle date and returned.',
+    label: 'Kind of change',
+    what: 'What each pixel became between the first and the last date.',
   },
   {
     id: 'persistence',
     label: 'Persistence',
-    what: 'How steadily a change held: when it began, then the share of later dates in the final class. Drawn over every pixel that changed at any date.',
+    what: 'How steadily a change held, for every pixel that changed at any date.',
   },
   {
     id: 'evidence',
-    label: 'Sensor evidence',
-    what: 'Where the class changed, which signal moved: radar backscatter, optical reflectance, both, or neither by much.',
+    label: 'Evidence',
+    what: 'Which signal moved where the class changed: radar, optical, both, or neither by much.',
   },
   {
     id: 'confidence',
     label: 'Confidence',
-    what: 'A fixed weighted sum: classifier margin 0.35, persistence 0.30, sensor agreement 0.20, change size 0.15. A score, not a probability.',
-  },
-  {
-    id: 'priority',
-    label: 'Priority',
-    what: 'A fixed weighted sum: transition severity 0.30, persistence 0.25, change size 0.20, confidence 0.15, area 0.10, cut into four levels.',
+    what: 'A fixed sum, not a probability: classifier margin 0.35, persistence 0.30, sensor agreement 0.20, size of the signal change 0.15.',
   },
 ]
 
-export function Maps({ r }: { r: ProvenanceResult }) {
-  const [m, setM] = useState<ProvMapId>('priority')
-  const def = MAPS.find((x) => x.id === m)!
-  const last = r.frames[r.frames.length - 1]
-  const first = r.frames[0]
-  const rows = legendShares(r.legends[m], r.map_shares[m])
-  const max = Math.max(1e-9, ...rows.map((x) => x.fraction ?? 0))
+/** The levels a map really draws here, for the key in its corner. */
+export function levelsOnMap(r: ProvenanceResult, map: ProvMapId): { label: string; color: string }[] {
+  return named(r, map).filter((x) => x.fraction)
+}
+
+const named = (r: ProvenanceResult, map: ProvMapId) =>
+  legendShares(r.legends[map], r.map_shares[map]).map((x) => ({ ...x, label: x.label.replace('SAR', 'Radar') }))
+
+interface Level {
+  id: string
+  label: string
+  color?: string
+  fraction: number | null
+}
+
+function Levels({ head, rows }: { head: string; rows: Level[] }) {
   return (
-    <div className="stack gap-20">
-      <Segmented label="Map" value={m} onChange={setM} options={MAPS.map((x) => ({ value: x.id, label: x.label }))} />
-      <div className="prov-map">
-        <figure className="figure">
-          <div className="screen">
-            <ScreenImg className="under" src={last.images.optical} alt={`Optical image, ${last.date}`} />
-            <ScreenImg className="over" src={r.maps[m]} alt={`${def.label} map over the last date`} />
-          </div>
-          <figcaption>
-            {def.label} over the optical image of <span className="num">{last.date}</span>, greyed. Pixels with nothing to show are left
-            clear.
-          </figcaption>
-        </figure>
-        <div className="stack gap-16">
-          <div className="stack gap-8">
-            <h3 className="title-s">{def.label}</h3>
-            <p className="prov-prose muted">{def.what}</p>
-          </div>
-          <div className="levels" role="list" aria-label={`${def.label} levels, share of the site`}>
-            {rows.map((x) => (
-              <div className="level-row" role="listitem" key={x.id}>
+    <table className="tally">
+      <thead>
+        <tr>
+          <th scope="col">{head}</th>
+          <th scope="col">Share of the site</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((x) => (
+          <tr key={x.id}>
+            <th scope="row">
+              <span className="series">
                 <i className="swatch" style={{ background: x.color }} aria-hidden />
-                <span>{x.label}</span>
-                <span className="v">{x.fraction === null ? '—' : fmtPct(x.fraction, 1)}</span>
-                <span className="bar" aria-hidden>
-                  <i style={{ width: `${((x.fraction ?? 0) / max) * 100}%`, background: x.color }} />
-                </span>
-              </div>
-            ))}
-          </div>
-          <p className="xs faint">Share of the whole site, counted over the pixels this map draws.</p>
-        </div>
-      </div>
-      <div className="grid cols-2">
-        {[first, last].map((fr, k) => (
-          <figure className="figure" key={fr.date}>
-            <figcaption>
-              <b>{k === 0 ? 'First date' : 'Last date'}</b> · land cover, rule classifier · <span className="num">{fr.date}</span>
-            </figcaption>
-            <div className="screen">
-              <ScreenImg src={fr.images.landcover} alt={`Rule land cover, ${fr.date}`} />
-            </div>
-          </figure>
+                {x.label}
+              </span>
+            </th>
+            <td>{x.fraction === null ? '—' : x.fraction === 0 ? '0%' : x.fraction < 0.0005 ? '<0.1%' : fmtPct(x.fraction, 1)}</td>
+          </tr>
         ))}
-      </div>
-    </div>
+      </tbody>
+    </table>
+  )
+}
+
+export function MapReading({ r, map }: { r: ProvenanceResult; map: ProvMapId }) {
+  const def = MAPS.find((x) => x.id === map)!
+  return (
+    <section className="reading" aria-labelledby="pv-reading">
+      <h3 id="pv-reading">{def.label}</h3>
+      <p>{def.what}</p>
+      <Levels head="Level" rows={named(r, map)} />
+    </section>
+  )
+}
+
+export function DateReading({ r, kind, at, colors }: { r: ProvenanceResult | null; kind: ProvFrameImage; at: number; colors: { name: string; color: string }[] }) {
+  const def = KINDS.find((x) => x.id === kind)!
+  const f = r?.frames[at]
+  return (
+    <section className="reading" aria-labelledby="pv-reading">
+      <h3 id="pv-reading">
+        {def.label}
+        {f && `, ${fmtDate(f.date)}`}
+      </h3>
+      <p>
+        {def.what}
+        {f && kind === 'w_sar' && ` Mean weights on this date: radar ${fmtNum(f.w_sar_mean, 2)}, optical ${fmtNum(f.w_opt_mean, 2)}.`}
+      </p>
+      {f && kind === 'landcover' && (
+        <Levels
+          head="Class"
+          rows={r!.classes.map((c, i) => ({ id: c, label: c, color: colors.find((x) => x.name === c)?.color, fraction: f.class_fractions[i] }))}
+        />
+      )}
+    </section>
   )
 }

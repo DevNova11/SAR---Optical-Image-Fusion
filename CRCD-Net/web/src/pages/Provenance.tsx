@@ -1,24 +1,21 @@
-import { Play } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ImageTile } from '../components/ImageTile'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Facts } from '../components/charts'
+import { Thumbs } from '../components/Print'
 import { SiteHeader, SiteSelect } from '../components/SiteHeader'
-import { Callout, Disclosure, ErrorNote, LiveNote, Spinner } from '../components/ui'
-import { ApiError, api, layerUrl, type Aoi, type ProvenanceResult, type SavedProvRun } from '../lib/api'
+import { Callout, Chip, Disclosure, Empty, ErrorNote, LinkList, LiveNote, Spinner, Takeaway } from '../components/ui'
+import { ApiError, api, layerUrl, type Aoi, type ProvenanceResult, type ProvFrameImage, type ProvMapId, type SavedProvRun } from '../lib/api'
 import { useAsync, useData } from '../lib/data'
-import { fmtDate, fmtInt, fmtNum, fmtPct, isNum, prettyAoi } from '../lib/format'
-import { isSavedRun, MAX_DATES, MIN_DATES, openerRun, pickDates, toggleDate } from '../lib/provenance'
+import { fmtDate, fmtInt, fmtPct, isNum, prettyAoi } from '../lib/format'
+import { boxPicture, heldShare, hotspotAt, isSavedRun, MAX_DATES, MIN_DATES, openerRun, pickDates, toggleDate } from '../lib/provenance'
 import type { Navigate } from '../lib/router'
+import { goTo } from '../lib/view'
+import { SceneMap } from '../map/SceneMap'
 import { Ablation } from './provenance/Ablation'
 import { Drill } from './provenance/Drill'
-import { Maps } from './provenance/Maps'
+import { DateReading, levelsOnMap, MapReading, MAPS } from './provenance/Maps'
 import { Register } from './provenance/Register'
-import { Timeline } from './provenance/Timeline'
-import { rovingIndex } from './provenance/common'
-
-const STATIC_DISCLAIMER =
-  'Rule-based screening, not an evaluated result. The land-cover maps here come from the hand-set NDVI/SAR rule classifier and the fusion weights from hand-built reliability maps, not the trained models; persistence, sensor evidence, confidence and priority are rule-based scores. None of it was checked against a reference.'
-
-type Tab = 'register' | 'drill' | 'maps' | 'ablation'
+import { KINDS, Timeline, type Frame } from './provenance/Timeline'
+import { Elapsed } from './explorer/Setup'
 
 export function Provenance({ params, navigate }: { params: Record<string, string>; navigate: Navigate }) {
   const { aois, meta } = useData()
@@ -30,13 +27,14 @@ export function Provenance({ params, navigate }: { params: Record<string, string
     [aois.data],
   )
   // the runs already in the cache: the page opens on one of them, and offers them wherever nothing has run yet
-  const runs = useAsync((s) => api.provenanceRuns(s), [])
+  const runs = useAsync((s) => api.provenanceRuns(s), [], 'prov-runs')
   const saved = useMemo(() => (runs.data?.runs ?? []).filter((r) => list.some((a) => a.aoi === r.aoi)), [runs.data, list])
   const asked = list.find((a) => a.aoi === params.aoi)
   const listing = runs.loading && !runs.data
   const opener = asked ? undefined : openerRun(saved)
   const aoi = asked ?? (listing ? undefined : (list.find((a) => a.aoi === opener?.aoi) ?? list[0]))
-  const wantedDates = params.dates ?? opener?.dates.join(',')
+  // a saved run of the asked site opens before its default dates do
+  const wantedDates = params.dates ?? opener?.dates.join(',') ?? saved.find((r) => r.aoi === asked?.aoi)?.dates.join(',')
   const dates = useMemo(() => (aoi ? pickDates(wantedDates, aoi.dates) : []), [aoi, wantedDates])
   const datesKey = dates.join(',')
   const set = useCallback(
@@ -44,15 +42,16 @@ export function Provenance({ params, navigate }: { params: Record<string, string
     [navigate, aoi?.aoi, datesKey],
   )
 
-  // A cached run shows at once; a fresh one (about a minute on the CPU) waits for a click. When the list of cached
-  // runs is known, a selection that is not in it is not asked for at all.
+  // A cached run shows at once; a fresh one waits for a click. When the list of cached runs is known, a selection that
+  // is not in it is not asked for at all.
+  const runKey = aoi ? `${aoi.aoi}|${datesKey}` : ''
   const unsaved = !!aoi && !!runs.data && !isSavedRun(saved, aoi.aoi, dates)
   const peekable = !!aoi && !listing && !unsaved
-  const peek = useAsync(peekable ? (s) => api.provenance({ aoi: aoi.aoi, dates, peek: true }, s) : null, [aoi?.aoi, datesKey, peekable])
-  const [requested, setRequested] = useState<string | null>(null)
-  const runKey = aoi ? `${aoi.aoi}|${datesKey}` : null
-  const wantRun = requested !== null && requested === runKey
-  const run = useAsync(wantRun ? (s) => api.provenance({ aoi: aoi!.aoi, dates }, s) : null, [runKey, wantRun])
+  const peek = useAsync(peekable ? (s) => api.provenance({ aoi: aoi.aoi, dates, peek: true }, s) : null, [runKey, peekable], `prov|${runKey}`)
+  const [requested, setRequested] = useState('')
+  const [since, setSince] = useState(0)
+  const wantRun = !!aoi && requested === runKey
+  const run = useAsync(wantRun ? (s) => api.provenance({ aoi: aoi.aoi, dates }, s) : null, [runKey, wantRun])
   const notRunYet = unsaved || (peek.error instanceof ApiError && peek.error.status === 404)
   // a fresh run is in the cache now, so the list has one more
   const freshKey = run.data && !run.data.cached ? run.data.key : null
@@ -60,304 +59,298 @@ export function Provenance({ params, navigate }: { params: Record<string, string
   useEffect(() => {
     if (freshKey) reloadRuns()
   }, [freshKey, reloadRuns])
-  const result: ProvenanceResult | null = run.data ?? peek.data
 
-  const [elapsed, setElapsed] = useState(0)
-  useEffect(() => {
-    if (!run.loading) return
-    const t0 = Date.now()
-    setElapsed(0)
-    const id = setInterval(() => setElapsed((Date.now() - t0) / 1000), 500)
-    return () => clearInterval(id)
-  }, [run.loading])
-
-  const [tab, setTab] = useState<Tab>('register')
-  const [hotspotId, setHotspotId] = useState<string | null>(null)
-  useEffect(() => setHotspotId(null), [result?.key])
-
-  if (aois.error)
+  if (aois.error || !aoi)
     return (
       <div className="page">
-        <ErrorNote error={aois.error} onRetry={aois.reload} />
-      </div>
-    )
-  if (!aoi)
-    return (
-      <div className="page">
-        {aois.loading || listing ? (
-          <Spinner label="Loading sites…" />
+        {aois.error ? (
+          <ErrorNote error={aois.error} onRetry={aois.reload} />
+        ) : aois.loading || listing ? (
+          <Spinner label="Loading the sites" />
         ) : (
-          <Callout tone="warn">No site has two dates, and provenance needs at least two.</Callout>
+          <Empty title="Nothing to compare">No site has images from two dates.</Empty>
         )}
       </div>
     )
 
-  const openHotspot = (id: string) => {
-    setHotspotId(id)
-    setTab('drill')
-  }
-  const shown = result && result.settings.aoi === aoi.aoi ? result : null
-  const canRun = !shown && notRunYet && !run.loading && !run.error
+  const same = (r: ProvenanceResult | null) => (r?.settings.aoi === aoi.aoi && r.settings.dates.join() === datesKey ? r : null)
+  const result = same(run.data) ?? same(peek.data)
+  const canRun = !result && notRunYet && !run.loading && !run.error
 
   return (
-    <div className="page prov">
+    <div className="page operate prov">
       <SiteHeader
         aoi={aoi}
-        sub="Provenance across this site’s dates: what changed, when it began and whether it held."
-        site={
-          <SiteSelect
-            aois={list}
-            value={aoi.aoi}
-            withheld={meta.data?.counts.test_withheld}
-            onChange={(a) => navigate('provenance', { aoi: a }, true)}
-          />
-        }
-        note={
-          <div className="prov-caveat">
-            <Callout tone="warn">
-              <span>
-                <b>Rule‑based screening, not an evaluated result.</b> Hand‑set rules, not the trained models, and never checked against a
-                reference.
-              </span>
-              <Disclosure summary="What exactly is rule‑based">
-                <p className="prov-prose">{shown?.disclaimer ?? STATIC_DISCLAIMER}</p>
-              </Disclosure>
-            </Callout>
-            {aoi.split === 'live' && <LiveNote />}
-          </div>
-        }
-      >
-        <div className="field prov-dates">
-          <span className="field-label" id="pv-dates-label">
-            <span>
-              Dates{' '}
-              <span className="prov-hint">
-                {dates.length} of {aoi.dates.length} picked, {MIN_DATES} to {MAX_DATES} real observations
-              </span>
-            </span>
+        site={<SiteSelect aois={list} value={aoi.aoi} withheld={meta.data?.counts.test_withheld} onChange={(a) => navigate('provenance', { aoi: a }, true)} />}
+        note={aoi.split === 'live' ? <LiveNote /> : undefined}
+      />
+      <Screening key={`${aoi.aoi}|${result?.key ?? 'none'}`} aoi={aoi} dates={dates} r={result}>
+        <Callout tone="warn">
+          <b>Rule‑based screening, not an evaluated result.</b> Hand‑set rules, not the trained models, and never checked against a reference.
+        </Callout>
+        <div className="field">
+          <span className="field-label" id="pv-dates">
+            Dates compared
           </span>
-          <div className="date-picks" role="group" aria-labelledby="pv-dates-label">
+          <div className="date-picks" role="group" aria-labelledby="pv-dates">
             {aoi.dates.map((d) => {
               const on = dates.includes(d)
               const locked = (on && dates.length <= MIN_DATES) || (!on && dates.length >= MAX_DATES)
               return (
-                <button
+                <Chip
                   key={d}
-                  type="button"
-                  className="chip"
-                  aria-pressed={on}
-                  disabled={locked}
+                  mark
+                  pressed={on}
+                  disabled={locked || run.loading}
                   title={locked ? (on ? `At least ${MIN_DATES} dates` : `At most ${MAX_DATES} dates`) : undefined}
                   onClick={() => set({ dates: toggleDate(dates, d).join(',') })}
                 >
                   {fmtDate(d)}
-                </button>
+                </Chip>
               )
             })}
           </div>
         </div>
-        {(canRun || run.loading) && (
-          <button type="button" className="btn primary prov-run" disabled={run.loading} onClick={() => setRequested(runKey)}>
-            {run.loading ? <span className="spinner" aria-hidden /> : <Play size={16} strokeWidth={2.2} aria-hidden />}
-            {run.loading ? 'Running…' : 'Run provenance'}
-          </button>
+        {run.error ? (
+          <ErrorNote error={run.error} onRetry={run.reload} />
+        ) : result ? null : canRun || run.loading ? (
+          <>
+            <div className="bench-run">
+              <button
+                type="button"
+                className="btn primary large"
+                disabled={run.loading}
+                aria-busy={run.loading}
+                onClick={() => {
+                  setSince(Date.now())
+                  setRequested(runKey)
+                }}
+              >
+                {run.loading ? 'Screening' : 'Screen these dates'}
+              </button>
+              <p aria-live="polite">{run.loading ? <Elapsed from={since}>{(s) => `${s} s so far, usually about a minute.`}</Elapsed> : 'Takes about a minute on this computer. The result is kept.'}</p>
+            </div>
+            <SavedRuns runs={saved.filter((r) => r.aoi !== aoi.aoi)} navigate={navigate} />
+          </>
+        ) : peek.error ? (
+          <ErrorNote error={peek.error} onRetry={peek.reload} />
+        ) : (
+          <Spinner label="Opening the saved run" />
         )}
-        <div className="prov-status" aria-live="polite">
-          {run.loading ? (
-            <p className="small muted">
-              Screening {dates.length} dates of {prettyAoi(aoi.aoi)} with the rule‑based engine:{' '}
-              <span className="num">{Math.floor(elapsed)} s</span>. A fresh run takes about a minute; the result is cached, so the next
-              visit is instant.
-            </p>
-          ) : run.error ? (
-            <ErrorNote error={run.error} onRetry={run.reload} />
-          ) : !shown && (peek.loading || listing) ? (
-            <Spinner label="Looking for a cached run…" />
-          ) : canRun ? (
-            <p className="small muted">
-              Not run yet for these {dates.length} dates. Run builds the timeline, maps, hotspot register and ablation in about a minute;
-              the result is cached after.
-            </p>
-          ) : !shown && peek.error ? (
-            <ErrorNote error={peek.error} onRetry={peek.reload} />
-          ) : null}
-        </div>
-      </SiteHeader>
-
-      {shown && (
-        <Report
-          key={shown.key}
-          result={shown}
-          tab={tab}
-          setTab={setTab}
-          hotspotId={hotspotId}
-          openHotspot={openHotspot}
-          setHotspotId={setHotspotId}
-        />
-      )}
-      {!shown && (canRun || run.loading) && (
-        <BeforeRun aoi={aoi} dates={dates} saved={saved.filter((r) => r.aoi !== aoi.aoi)} navigate={navigate} />
-      )}
+      </Screening>
     </div>
   )
 }
 
-/** Before a run: the images it will read, and the saved runs that open at once. */
-function BeforeRun({ aoi, dates, saved, navigate }: { aoi: Aoi; dates: string[]; saved: SavedProvRun[]; navigate: Navigate }) {
+function SavedRuns({ runs, navigate }: { runs: SavedProvRun[]; navigate: Navigate }) {
+  if (!runs.length) return null
   return (
-    <section className="prov-sec" aria-labelledby="pv-before">
-      <div className="prov-sec-head">
-        <h2 id="pv-before" className="title-m">
-          What a run will compare
-        </h2>
-        <p className="small faint">Sentinel‑2 true colour, each date with its own stretch</p>
-      </div>
-      <div className="prov-before" style={{ ['--n' as string]: dates.length }}>
-        {dates.map((d) => (
-          <ImageTile
-            key={d}
-            src={layerUrl(aoi.aoi, d, 's2_rgb')}
-            alt={`Sentinel-2 image of ${prettyAoi(aoi.aoi)}, ${fmtDate(d)}`}
-            caption={fmtDate(d)}
-          />
-        ))}
-      </div>
-      {saved.length > 0 && (
-        <p className="prov-prose prov-saved">
-          Already run, open at once:{' '}
-          {saved.map((r, i) => (
-            <span key={`${r.aoi}|${r.dates.join()}`}>
-              {i > 0 && ', '}
-              <a
-                href={`#/provenance?aoi=${r.aoi}&dates=${r.dates.join(',')}`}
-                onClick={(e) => {
-                  e.preventDefault()
-                  navigate('provenance', { aoi: r.aoi, dates: r.dates.join(',') }, true)
-                }}
-              >
-                {prettyAoi(r.aoi)}
-              </a>{' '}
-              ({r.dates.length} dates)
-            </span>
-          ))}
-          .
-        </p>
-      )}
-    </section>
+    <p className="field-hint">
+      Already screened:{' '}
+      <LinkList items={runs.map((r) => ({ key: `${r.aoi}|${r.dates.join()}`, label: prettyAoi(r.aoi), onClick: () => navigate('provenance', { aoi: r.aoi, dates: r.dates.join(',') }, true) }))} />
+    </p>
   )
 }
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'register', label: 'Hotspot register' },
-  { id: 'drill', label: 'Hotspot detail' },
-  { id: 'maps', label: 'Provenance maps' },
-  { id: 'ablation', label: 'Ablation' },
-]
+/** The picture on show, the strip of dates under it and what it says; after a run also the maps of the whole period and
+ *  the hotspots. `children` are the controls. */
+function Screening({ aoi, dates, r, children }: { aoi: Aoi; dates: string[]; r: ProvenanceResult | null; children: React.ReactNode }) {
+  const { meta } = useData()
+  const colors = meta.data?.classes ?? []
+  const [map, setMap] = useState<ProvMapId>('priority')
+  const [kind, setKind] = useState<ProvFrameImage>('optical')
+  const [date, setDate] = useState<number | null>(r ? null : dates.length - 1) // null: a map of the whole period
+  const [picked, setPicked] = useState(r?.hotspots[0]?.hotspot_id ?? '')
+  const [boxed, setBoxed] = useState(false) // the box joins the map once someone picks a hotspot
 
-function Report({
-  result: r,
-  tab,
-  setTab,
-  hotspotId,
-  openHotspot,
-  setHotspotId,
-}: {
-  result: ProvenanceResult
-  tab: Tab
-  setTab: (t: Tab) => void
-  hotspotId: string | null
-  openHotspot: (id: string) => void
-  setHotspotId: (id: string) => void
-}) {
-  const ps = r.priority_summary
-  const highish = (ps.critical_hotspots ?? 0) + (ps.high_hotspots ?? 0)
-  const pers = r.map_shares.persistence
-  const held = pers.filter((x) => x.id === 'Persistent' || x.id === 'Confirmed').reduce((s, x) => s + x.fraction, 0)
-  const heldShare = r.moved_fraction > 0 ? held / r.moved_fraction : null
-  const counts: Partial<Record<Tab, number>> = { register: r.hotspots_total, ablation: 7 }
-  const tabEls = useRef<(HTMLButtonElement | null)[]>([])
-  const onTabKey = (e: React.KeyboardEvent) => {
-    const i = TABS.findIndex((t) => t.id === tab)
-    const k = rovingIndex(e.key, i, TABS.length, true)
-    if (k === null) return
-    e.preventDefault()
-    setTab(TABS[k].id)
-    tabEls.current[k]?.focus()
+  const frames: Frame[] = r ? r.frames : dates.map((d) => ({ date: d, images: { optical: layerUrl(aoi.aoi, d, 's2_rgb'), sar: layerUrl(aoi.aoi, d, 's1_false') } }))
+  const at = date === null ? null : Math.min(date, frames.length - 1)
+  const hot = r?.hotspots.find((h) => h.hotspot_id === picked)
+  const last = frames[frames.length - 1]
+  const place = prettyAoi(aoi.aoi)
+  const def = MAPS.find((m) => m.id === map)!
+  const kindName = KINDS.find((k) => k.id === kind)!.label
+  const pick = (id: string) => {
+    setPicked(id)
+    setBoxed(true)
   }
+  const mapOn = r !== null && at === null
+  const key = mapOn ? levelsOnMap(r, map) : kind === 'landcover' ? colors.map((c) => ({ label: c.name, color: c.color })) : []
+
   return (
     <>
-      <Timeline r={r} />
-
-      <section className="prov-sec" aria-labelledby="pv-flagged">
-        <div className="prov-sec-head">
-          <h2 id="pv-flagged" className="title-m">
-            What the rules flagged
-          </h2>
-          <p className="small faint">
-            <span className="num">{r.settings.dates[0]}</span> to{' '}
-            <span className="num">{r.settings.dates[r.settings.dates.length - 1]}</span>
-          </p>
-        </div>
-
-        <div className="stat-row">
-          <div className="stat">
-            <span className="label">Changed, first to last date</span>
-            <span className="value">
-              {isNum(r.metrics.changed_area_hectares) ? fmtInt(r.metrics.changed_area_hectares) : '—'}
-              <small> ha</small>
-            </span>
-            <span className="sub">{fmtPct(r.changed_fraction, 1)} of the site</span>
-          </div>
-          <div className="stat">
-            <span className="label">Hotspots</span>
-            <span className="value">{fmtInt(r.hotspots_total)}</span>
-            <span className="sub">{fmtInt(highish)} rated high or critical</span>
-          </div>
-          <div className="stat">
-            <span className="label">Held to the last date</span>
-            <span className="value">{heldShare === null ? '—' : fmtPct(heldShare, 0)}</span>
-            <span className="sub">of pixels that changed at any date</span>
-          </div>
-          <div className="stat">
-            <span className="label">Mean confidence score</span>
-            <span className="value">{fmtNum(r.confidence_breakdown.mean_composite_confidence, 2)}</span>
-            <span className="sub">0 to 1, rule‑based, not a probability</span>
-          </div>
-        </div>
-
-        <div className="utabs" role="tablist" aria-label="Hotspots, maps and ablation" onKeyDown={onTabKey}>
-          {TABS.map((t, k) => (
-            <button
-              key={t.id}
-              ref={(el) => {
-                tabEls.current[k] = el
-              }}
-              type="button"
-              role="tab"
-              id={`ptab-${t.id}`}
-              aria-selected={tab === t.id}
-              aria-controls="prov-tabpanel"
-              tabIndex={tab === t.id ? 0 : -1}
-              onClick={() => setTab(t.id)}
+      <div className="bench">
+        <div className="bench-main">
+          <div className={r ? 'viewer' : undefined}>
+            <SceneMap
+              bounds={aoi.bounds}
+              scene={aoi.aoi}
+              label={`Map of ${place}`}
+              pictures={[
+                mapOn
+                  ? { url: last.images.optical ?? null, label: `Satellite image, ${fmtDate(last.date)}`, dim: true }
+                  : { url: frames[at ?? frames.length - 1]?.images[kind] ?? null, label: `${kindName}, ${fmtDate(frames[at ?? frames.length - 1].date)}`, pixels: kind === 'landcover' },
+                { url: mapOn ? r.maps[map] : null, label: `${def.label}, over the satellite image`, pixels: true },
+                { url: boxed && hot && r ? boxPicture(hot.bounding_box, r.shape) : null, label: hot ? `Box around hotspot ${hot.rank}` : '' },
+              ]}
+              onPick={
+                r
+                  ? (x, y) => {
+                      const h = hotspotAt(r.hotspots, Math.floor(y * r.shape[0]), Math.floor(x * r.shape[1]))
+                      if (h) pick(h.hotspot_id)
+                    }
+                  : undefined
+              }
+              strip={
+                <>
+                  <b>{place}</b>
+                  {mapOn ? `${fmtDate(frames[0].date)} to ${fmtDate(last.date)}` : `${kindName}, ${fmtDate(frames[at ?? frames.length - 1].date)}`}
+                </>
+              }
             >
-              {t.label}
-              {counts[t.id] !== undefined && <span className="count">{counts[t.id]}</span>}
-            </button>
-          ))}
+              {key.length > 0 && (
+                <div className="map-key">
+                  <ul className="legend" aria-label="What the colours mean">
+                    {key.map((x) => (
+                      <li key={x.label}>
+                        <i className="swatch" style={{ background: x.color }} aria-hidden />
+                        {x.label}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </SceneMap>
+            {r && (
+              <Thumbs
+                label="Map of the whole period"
+                items={MAPS.map((m) => ({ id: m.id, label: m.label, src: r.maps[m.id], under: r.frames[r.frames.length - 1].images.optical, pixels: true }))}
+                value={mapOn ? map : ''}
+                onChange={(id) => {
+                  setMap(id as ProvMapId)
+                  setDate(null)
+                }}
+              />
+            )}
+          </div>
+          <Timeline
+            frames={frames}
+            kind={kind}
+            setKind={(k) => {
+              setKind(k)
+              setDate((x) => x ?? frames.length - 1)
+            }}
+            at={at}
+            setAt={setDate}
+          />
         </div>
 
-        <div role="tabpanel" id="prov-tabpanel" aria-labelledby={`ptab-${tab}`}>
-          {tab === 'register' && <Register r={r} onOpen={openHotspot} />}
-          {tab === 'drill' && <Drill r={r} hotspotId={hotspotId} onPick={setHotspotId} />}
-          {tab === 'maps' && <Maps r={r} />}
-          {tab === 'ablation' && <Ablation r={r} />}
-        </div>
-      </section>
+        <section className="bench-side" aria-labelledby="pv-title">
+          <h2 id="pv-title">What the rules flag across the dates</h2>
+          {children}
+          {r && <Answer r={r} />}
+          {mapOn ? <MapReading r={r} map={map} /> : r && <DateReading r={r} kind={kind} at={at ?? 0} colors={colors} />}
+          {r && boxed && hot && (
+            <p className="field-hint">
+              In the box: {hot.previous_class.toLowerCase()} to {hot.current_class.toLowerCase()}, rank {hot.rank}.{' '}
+              <button type="button" className="link" onClick={toHotspots}>
+                Read about it below
+              </button>
+            </p>
+          )}
+        </section>
+      </div>
 
-      <p className="prov-engine xs faint">
-        Engine: {r.engine.classifier}; {r.engine.fusion}; evaluated: no. Run{' '}
-        {r.cached ? 'read from the cache' : `in ${fmtNum(r.elapsed, 0)} s`} · key <span className="prov-code">{r.key}</span>
-      </p>
+      {r && (
+        <>
+          <section className="section ruled" aria-labelledby="hotspots">
+            <div className="section-head">
+              <div>
+                <h2 id="hotspots">Hotspots</h2>
+                <p>Patches of changed pixels, ranked by the average priority of their pixels. Pick one here or on the map.</p>
+              </div>
+            </div>
+            {hot ? (
+              <div className="hotspots">
+                <Register r={r} picked={hot.hotspot_id} onPick={pick} />
+                <Drill r={r} h={hot} colors={colors} />
+              </div>
+            ) : (
+              <p>The rules found no hotspot on these dates.</p>
+            )}
+          </section>
+          <section className="section prov-more" aria-label="More about this screening">
+            <Disclosure summary="Land cover on each date" note="from the rules, share of the site">
+              <ClassTable r={r} colors={colors} />
+            </Disclosure>
+            <Disclosure summary="What each step of the rules adds" note="seven stages, run on request">
+              <Ablation r={r} />
+            </Disclosure>
+            <Disclosure summary="What is rule‑based here">
+              <p className="note">{r.disclaimer}</p>
+            </Disclosure>
+          </section>
+        </>
+      )}
     </>
+  )
+}
+
+function toHotspots() {
+  goTo(document.getElementById('hotspots'))
+}
+
+function Answer({ r }: { r: ProvenanceResult }) {
+  const [first, last] = [r.settings.dates[0], r.settings.dates[r.settings.dates.length - 1]]
+  const top = (r.priority_summary.critical_hotspots ?? 0) + (r.priority_summary.high_hotspots ?? 0)
+  const held = heldShare(r)
+  const ha = r.metrics.changed_area_hectares
+  return (
+    <div className="answer">
+      <Takeaway label="Result" claim={`The rules flag ${fmtPct(r.changed_fraction, 1)} of this site as changed between ${fmtDate(first)} and ${fmtDate(last)}.`} />
+      <Facts
+        rows={[
+          ['Area', isNum(ha) ? `${fmtInt(ha)} ha` : '—'],
+          ['Hotspots', `${fmtInt(r.hotspots_total)}, of which ${fmtInt(top)} high or critical`],
+          ['Held', held === null ? 'nothing changed at any date' : `${fmtPct(held, 0)} of what changed at any date held to the last one`],
+        ]}
+      />
+    </div>
+  )
+}
+
+function ClassTable({ r, colors }: { r: ProvenanceResult; colors: { name: string; color: string }[] }) {
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Class</th>
+            {r.frames.map((f) => (
+              <th key={f.date} className="num">
+                {fmtDate(f.date)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {r.classes.map((c, i) => (
+            <tr key={c}>
+              <th scope="row">
+                <span className="series">
+                  <i className="swatch" style={{ background: colors.find((x) => x.name === c)?.color }} aria-hidden />
+                  {c}
+                </span>
+              </th>
+              {r.frames.map((f) => (
+                <td key={f.date} className="num">
+                  {fmtPct(f.class_fractions[i], 1)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

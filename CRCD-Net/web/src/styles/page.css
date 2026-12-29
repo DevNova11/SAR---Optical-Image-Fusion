@@ -1,338 +1,287 @@
-/* ------------------------------------------------------------ page */
+/* What every page is made of: a measured column, a title, sections set apart by space and one hairline. */
 .page {
-  max-width: var(--maxw);
-  padding: var(--s-6) 40px var(--s-8);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 38px var(--page-x) var(--s8);
 }
 
 .page-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--s-4) var(--s-5);
-  flex-wrap: wrap;
-  margin-bottom: var(--s-5);
-}
-
-.page-title {
-  font-size: var(--fs-title-l);
-  font-weight: 650;
-  letter-spacing: -0.024em;
-  line-height: 1.06;
-}
-
-.page-sub {
-  margin-top: 8px;
-  max-width: 65ch;
-  color: var(--ink-2);
-  font-size: var(--fs-body);
-}
-
-.title-l,
-.title-m,
-.title-s {
-  font-weight: 620;
-  line-height: 1.12;
-}
-
-.title-l {
-  font-size: var(--fs-title-l);
-  font-weight: 650;
-  letter-spacing: -0.024em;
-  line-height: 1.06;
-}
-
-.title-m {
-  font-size: var(--fs-title-m);
-  letter-spacing: -0.016em;
-}
-
-.title-s {
-  font-size: var(--fs-title-s);
-  letter-spacing: -0.01em;
-}
-
-.lede {
-  font-size: 17px;
-  line-height: 1.45;
-  color: var(--ink-2);
   max-width: 62ch;
+  margin-bottom: var(--s5);
 }
 
-.measure {
-  max-width: 70ch;
-}
-
-.muted {
+.page-head h1 + p,
+.lede {
+  margin-top: 12px;
+  max-width: 62ch;
   color: var(--ink-2);
-}
-
-.faint {
-  color: var(--ink-3);
-}
-
-.small {
-  font-size: var(--fs-sm);
-}
-
-.xs {
-  font-size: var(--fs-xs);
-}
-
-.stack {
-  display: flex;
-  flex-direction: column;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-}
-
-.wrap {
-  flex-wrap: wrap;
-}
-
-.gap-4 {
-  gap: var(--s-1);
-}
-.gap-8 {
-  gap: var(--s-2);
-}
-.gap-12 {
-  gap: var(--s-3);
-}
-.gap-16 {
-  gap: var(--s-4);
-}
-.gap-20 {
-  gap: 20px;
-}
-.gap-28 {
-  gap: 28px;
-}
-
-.grow {
-  flex: 1 1 auto;
-  min-width: 0;
+  font-size: 18px;
 }
 
 .section {
-  margin-top: var(--s-7);
+  margin-top: var(--s7);
+}
+
+.section.ruled {
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+
+.section > h2 + p,
+.section-head p {
+  margin-top: 8px;
+  max-width: 65ch;
+  color: var(--ink-2);
 }
 
 .section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--s-4);
-  flex-wrap: wrap;
-  margin-bottom: var(--s-4);
+  gap: 14px 28px;
+  margin-bottom: 20px;
 }
 
-.grid {
-  display: grid;
-  gap: var(--s-4);
-}
-
-.grid.cols-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.grid.cols-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-/* an instrument panel: flat, hairline, small corners */
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-}
-
-.card {
-  padding: var(--s-5);
-}
-
-.card.tight {
-  padding: var(--s-4) 18px;
-}
-
-/* figure titles: "Fig. 2" in mono, then the claim */
-.fig-title {
-  font-size: var(--fs-title-m);
-  font-weight: 620;
-  letter-spacing: -0.016em;
-  line-height: 1.18;
-}
-
-.fig-title .fig-no {
-  font-family: var(--mono);
-  font-size: max(13px, 0.66em);
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--accent-ink);
-  margin-right: 0.7em;
-  white-space: nowrap;
-  vertical-align: 0.14em;
-}
-
-.fig-title.small {
-  font-size: 17px;
-}
-
-/* a jump lands with air above the title; on a phone it also clears the bar that sticks to the top */
-.fig-title,
-.title-m {
-  scroll-margin-top: var(--s-5);
-}
-
-.fig-title:focus:not(:focus-visible),
-.title-m:focus:not(:focus-visible) {
-  outline: none;
-}
-
-/* "On this page": quiet text buttons that jump to a figure of a long page */
-.jump-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px var(--s-4);
-  margin: var(--s-3) 0 var(--s-1);
-  font-size: var(--fs-sm);
-}
-
-.jump-nav .jump-label {
-  color: var(--ink-3);
-}
-
-.jump-nav .btn.link {
-  min-height: 32px;
-  font-size: var(--fs-sm);
-}
-
-/* the takeaway: the one sentence a viewer should leave with */
-.takeaway {
-  background: var(--panel);
-  border: 1px solid var(--accent-line);
-  border-radius: var(--r-lg);
-  padding: 16px 18px;
-}
-
-.takeaway .claim {
-  font-size: 17.5px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  text-wrap: balance;
-}
-
-/* ---- the study-site header (Explorer, Change, Provenance; components/SiteHeader.tsx): the site's name and split
-   with one line under it, the labelled site picker on the right, an optional full-width note, then the page's own
-   labelled controls in one row, closed by a hairline. Flex wrap rather than grid areas, so a header without a note
-   or controls leaves no empty row. */
+/* ---------------------------------------------------------------- the header of a study-site page */
 .site-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px 32px;
+  margin-bottom: 26px;
+}
+
+.site-head h1 {
+  overflow-wrap: anywhere;
+}
+
+.site-head-sub {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--s-5);
-  margin-bottom: var(--s-5);
-  padding-bottom: var(--s-5);
-  border-bottom: 1px solid var(--line);
-}
-
-.site-head-title {
-  flex: 1 1 320px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.site-head .site-name {
-  font-size: var(--fs-title-l);
-  font-weight: 650;
-  letter-spacing: -0.024em;
-  line-height: 1.06;
-}
-
-/* one line of prose under the name; Explorer's is a measurement readout (.coords), so mono */
-.site-head-sub {
-  max-width: 65ch;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-
-.site-head-sub .coords {
-  font-family: var(--mono);
-  font-size: 13px;
-}
-
-.site-head-site {
-  flex: 0 1 auto;
-  gap: 6px;
+  gap: 4px 18px;
+  margin-top: 8px;
+  color: var(--ink-2);
 }
 
 .site-head-site .select {
-  min-width: 260px;
-  max-width: 100%;
+  min-width: 270px;
 }
 
 .site-head-note,
 .site-head-controls {
-  flex: 1 0 100%;
-  min-width: 0;
+  grid-column: 1 / -1;
 }
 
 .site-head-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--s-4) var(--s-6);
+  gap: 14px 26px;
 }
 
-.site-head .field {
-  gap: 6px;
+/* the split of a site: a filled dot is scored, a hollow one was trained on, an ochre one is outside the study */
+.split {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.site-head .field-label {
-  font-size: 13.5px;
+.split-dot {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+.split-dot.val {
+  background: var(--ink);
+}
+
+.split-dot.live {
+  border-color: var(--warn-line);
+  background: var(--warn-line);
+}
+
+.split-dot.unassigned {
+  border-style: dotted;
+}
+
+/* ---------------------------------------------------------------- notes */
+/* how to read the numbers on a page: plain text, once */
+.note {
+  max-width: 72ch;
   color: var(--ink-2);
+  font-size: var(--small);
+  line-height: 1.48;
 }
 
-.takeaway > :not(.score-rows),
-.caveat > div,
-.callout > div {
-  max-width: 65ch;
+.note b {
+  color: var(--ink);
 }
 
-.takeaway .claim.quiet {
-  font-size: var(--fs-body);
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-/* the standing caveat: a note with an info glyph */
-.caveat {
+/* boxed only where something limits what the results mean: never evaluated, outside the study, failed */
+.callout,
+.notice {
   display: flex;
-  gap: var(--s-3);
   align-items: flex-start;
-  background: var(--ground-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: 13px var(--s-4);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  line-height: 1.5;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r);
+  font-size: 16px;
+  line-height: 1.46;
 }
 
-.caveat svg {
+.callout > svg,
+.notice > svg {
   flex: none;
   margin-top: 3px;
-  color: var(--ink-3);
 }
 
-.caveat b {
-  font-weight: 620;
-  color: var(--ink);
+.callout > div {
+  max-width: 82ch;
+}
+
+.callout.warn {
+  border-color: var(--warn-line);
+  background: var(--warn-ground);
+}
+
+.callout.warn > svg {
+  color: var(--warn-ink);
+}
+
+.notice.error {
+  align-items: center;
+  border-color: var(--bad);
+}
+
+.notice.error > svg {
+  margin-top: 0;
+  color: var(--bad);
+}
+
+/* the sentence a viewer should leave with */
+.claim {
+  max-width: 34em;
+  font-size: var(--claim);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.006em;
+}
+
+.claim.quiet {
+  color: var(--ink-2);
+  font-size: 18px;
+  font-weight: 440;
+}
+
+.empty {
+  max-width: 60ch;
+  padding: 22px 0;
+}
+
+.empty p {
+  margin-top: 6px;
+  color: var(--ink-2);
+}
+
+.empty .btn {
+  margin-top: 14px;
+}
+
+/* ---------------------------------------------------------------- name and value pairs */
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 7px 22px;
+  font-size: 16px;
+}
+
+.facts dt {
+  color: var(--ink-2);
+}
+
+.facts dd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- waiting */
+.wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-2);
+}
+
+.spinner {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 2px solid var(--line);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: turn 0.8s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* a block that holds the place of something still loading, at the size it will have */
+.skel {
+  border-radius: 2px;
+  background: var(--shade);
+  animation: wait 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes wait {
+  to {
+    background: var(--mount);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+
+  .skel {
+    animation: none;
+  }
+}
+
+/* the previous result, while the next one is on its way */
+.stale {
+  opacity: 0.45;
+  transition: opacity var(--t) linear 0.15s;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding-top: 26px;
+    padding-bottom: var(--s7);
+  }
+
+  .section {
+    margin-top: 54px;
+  }
+
+  .site-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .site-head-site .select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .claim,
+  .bench-side > h2 {
+    font-size: 20px;
+  }
 }

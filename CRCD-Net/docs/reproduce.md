@@ -52,7 +52,7 @@ GEE collections are reprocessed over time, so a re-export is **not guaranteed to
    - `python -u pull_training_aois.py` pulls the 8 screened rural AOIs (`pull_training_aois.AOIS`; 4 dry-season dates; resumable).
    - The other 30 AOIs were pulled with `gee_data_collection.collect_pair(aoi_geometry, date1, date2, name)`. That covers the original demo AOIs and the dashboard's custom-AOI pull (`dashboard/Home.py` names them `custom_<lat>_<lon>`, with `p` for the decimal point).
    - Their names and dates are the file names in `data/`. The footprint of each AOI is in `evaluation/folds/aoi_meta.json` (train/val only).
-   - **Gap:** there is no single script that re-exports all 38 AOIs. See `docs/repro_notes.md`.
+   - **Gap:** there is no single script that re-exports all 38 AOIs. See `docs/notes/repro_notes.md`.
 3. Dynamic World labels for every cached scene (skips existing files):
    ```
    python -I -m semantics.dw_labels

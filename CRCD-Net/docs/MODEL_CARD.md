@@ -4,6 +4,8 @@
 > **Val and out-of-region (LORO) numbers filled on 2026-11-27**, from `logs/` via `evaluation/stats.py` (AOI-cluster 95 % CI and verdict), for the checkpoints frozen in `docs/final_protocol.md`. All claims with their no-Dubai versions are in `docs/claims.md`. **Test numbers filled on 2026-12-04 from the one Phase 5 run** (`results/`, `docs/claims.md` section P).
 > When a checkpoint ships, copy the relevant sections into `docs/model_cards/<kind>_<id>.md`.
 
+The study's fill network as a picture: [architecture.png](architecture.png).
+
 ## 1. Identity
 | field | fusion gap-fillers | land-cover classifiers |
 |---|---|---|
@@ -70,7 +72,7 @@
 | composite SSIM | 0.504 ± 0.002 | 0.486 | +0.020 / +0.017 / +0.018 ([+0.015, +0.025]) | real ×3 | +0.013, real |
 | RMSE / SAM (deg) | 0.049 / 8.08 ± 0.19 | 0.052 / 8.43 | secondary (not in the claim family) | – | 0.042 / 7.09 |
 | downstream mIoU vs DW (c01 s0) | 0.417 ± 0.006 | 0.358 | +0.052 / +0.064 / +0.061 (s1 [+0.024, +0.086]) | suggestive / real / suggestive | −0.007, noise |
-| same, at 10 / 30 / 60 % | PSNR 21.79 / 21.38 / 20.64; mIoU 0.422 / 0.417 / 0.384 | 21.18 / 20.69 / 19.80; 0.350 / 0.373 / 0.338 | PSNR +0.61 / +0.68 / +0.84 | (strata, descriptive) | |
+| same, at 10 / 30 / 60 % | PSNR 21.79 / 21.38 / 20.64; mIoU 0.422 / 0.417 / 0.384 | 21.18 / 20.69 / 19.80; 0.350 / 0.373 / 0.338 | PSNR +0.61 / +0.68 / +0.84 | (strata, descriptive; the extra at 60 % comes from the empty frame around the exports, `experiments.md` section N) | |
 
 At 25%, the no-fill cloud-aware classifier scores 0.441 and true optical 0.594 on the same pixels. Against P2 CRCDNet (s0 vs s0), the Stage A winner gains +0.36 dB (real).
 
@@ -141,6 +143,7 @@ The fusion fill beats the Gaussian fill by +0.01 to +0.03 F1 in 54 of 60 claims 
   - Test `bailadila_mining_test` contains val `custom_18p6600_81p2000` wholly (the same centre; 14 % of the test footprint), and 2 of their 4 dates are identical. Found from the test headers on 2026-12-05, after Phase 5 (`results/test_meta.json`).
   - So the Dubai val and test results are **not geographically independent** of training or of each other. Report results with and without the Dubai AOIs. LORO keeps all four in one `gulf` fold.
   - Also: train `custom_11p0100_76p9505` and `custom_11p0104_76p9499` are 94 % the same footprint, i.e. one scene counted twice.
+- **An empty frame around every scene:** the exports hold zeros a few pixels wide at their edges, which the study counts as ground (about 1.2 % of the val pixels). It does not make the headline gain, but it did make the gain look larger at 60 % cloud than at 25 % (`docs/DATA_CARD.md`, known issue 6).
 - **One train scene with 89 % nodata:** `custom_11p0104_76p6499`, 2021-08-20. It fails `validate_export.py`'s 60 % gate but was used as exported.
 - **Small CPU models.** The models are small and the budgets short. Stage A's short rungs favour fast learners, and the loss presets were swept on the top-3 architectures only.
 - **Better reconstruction is not better land cover.** With an untuned classifier, the Stage A fill's +0.69 dB gives +0.05–0.06 mIoU on val (1 of 3 seeds real). That gain is noise out of region (−0.007) and, once the classifier is fine-tuned on fills, suggestive on all AOIs and noise without Dubai. No fill cannot be told apart from either fill on all AOIs (suggestive advantage without Dubai). **On test** the fill helps again (+0.046 to +0.049 mIoU, real for 2 of 3 seeds) and no fill trails both fills (suggestive), so the land-cover effect holds on val and test but not in held-out regions.

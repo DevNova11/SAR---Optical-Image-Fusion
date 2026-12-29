@@ -42,7 +42,7 @@ describe('live areas', () => {
     expect(liveNameOf([77.5946, 12.9716, 77.61, 13.0012])).toBe('live_12p9716_77p5946_13p0012_77p6100')
     expect(liveNameOf([-0.1, -1.5, 0.1, -1.4])).toBe('live_m1p5000_m0p1000_m1p4000_0p1000')
     expect(liveBox('live_m1p5000_m0p1000_m1p4000_0p1000')).toEqual({ s: -1.5, w: -0.1, n: -1.4, e: 0.1 })
-    expect(prettyAoi('live_17p4150_78p4650_17p4350_78p4950')).toBe('Area 17.425° N 78.480° E')
+    expect(prettyAoi('live_17p4150_78p4650_17p4350_78p4950')).toBe('Area 17.425°\u00a0N 78.480°\u00a0E')
     expect(liveBox('custom_18p6600_81p2000')).toBeNull()
   })
 

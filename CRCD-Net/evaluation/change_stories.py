@@ -2,7 +2,7 @@
 
     python -I -u evaluation/change_stories.py --name c05 \
         --clf semantics/weights/exp/c05_p2_storyholdout_s0.pt ... --fusion fusion/weights/exp/p2_crcdnet_s0.pt \
-        --thresholds logs/change_thresholds_c05.json
+        --thresholds logs/change_thresholds_c05_p2_storyholdout.json
 
 Stories (semantics/story_check.STORIES), first -> last cached date:
     dubai_islands_v2    Urban +   val AOI: held out from every classifier -> scored with any model

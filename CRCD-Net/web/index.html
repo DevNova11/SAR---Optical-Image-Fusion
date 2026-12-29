@@ -1,19 +1,23 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0c0c0e" />
-    <meta name="description" content="CRCD-Net: Sentinel-1 SAR and Sentinel-2 optical fusion for cloud gap-filling, land cover and change." />
-    <title>CRCD-Net · SAR–optical fusion</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#e7e8e4" />
+    <meta name="description" content="CRCD-Net, a student research project: Sentinel-1 radar fills the gaps that clouds leave in Sentinel-2 satellite images. Try it on real sites and check the scores." />
+    <title>CRCD-Net · Radar fills the gaps that clouds leave</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <!-- the typeface before the first paint: found only through the stylesheet, it came late and the menu moved -->
+    <link rel="preload" href="/node_modules/@fontsource-variable/commissioner/files/commissioner-latin-flar-normal.woff2" as="font" type="font/woff2" crossorigin />
     <script>
-      // Set the theme before first paint (no flash). A stored choice wins; otherwise dark, the console's own theme.
-      // The light theme is one click away on the rail, for projectors that wash dark interfaces out.
+      // Set the theme before first paint (no flash). A stored choice wins; otherwise light, which stays readable on a
+      // projector in a lit room.
       try {
-        var t = localStorage.getItem('crcd-theme')
-        document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'
+        if (localStorage.getItem('crcd-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+          document.querySelector('meta[name="theme-color"]').content = '#1d1e1b'
+        }
       } catch (e) {}
     </script>
   </head>

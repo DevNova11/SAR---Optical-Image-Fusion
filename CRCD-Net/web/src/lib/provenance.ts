@@ -1,6 +1,7 @@
 // Pure helpers for the Provenance page (unit-tested in provenance.test.ts). The engine behind it is rule-based and
 // was never evaluated, so nothing here turns its scores into claims: descriptions repeat what the rules found.
-import type { Hotspot, LegendEntry, SavedProvRun } from './api'
+import type { Hotspot, LegendEntry, ProvenanceResult, SavedProvRun } from './api'
+import { fmtDate } from './format'
 
 export const MIN_DATES = 2
 export const MAX_DATES = 8
@@ -68,6 +69,26 @@ export function cropAround(bbox: [number, number, number, number], shape: [numbe
   }
 }
 
+/** The hotspot at a pixel of the site grid: the smallest box that holds it (boxes of neighbours overlap). */
+export function hotspotAt(hs: Hotspot[], row: number, col: number): Hotspot | undefined {
+  const inside = hs.filter(({ bounding_box: [r0, c0, r1, c1] }) => row >= r0 && row <= r1 && col >= c0 && col <= c1)
+  return inside.sort((a, b) => boxArea(a) - boxArea(b))[0]
+}
+const boxArea = ({ bounding_box: [r0, c0, r1, c1] }: Hotspot) => (r1 - r0 + 1) * (c1 - c0 + 1)
+
+/** A hotspot's box as a picture of the whole site, so that it can lie over the map and move with it. */
+export function boxPicture([r0, c0, r1, c1]: Hotspot['bounding_box'], [H, W]: [number, number], pad = 3): string {
+  const rect = `x="${c0 - pad}" y="${r0 - pad}" width="${c1 - c0 + 1 + 2 * pad}" height="${r1 - r0 + 1 + 2 * pad}" fill="none" vector-effect="non-scaling-stroke"`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><rect ${rect} stroke="#171815" stroke-width="5"/><rect ${rect} stroke="#fff" stroke-width="2.5"/></svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
+/** Of the pixels that changed at any date, the share whose change held to the last one. */
+export function heldShare(r: Pick<ProvenanceResult, 'map_shares' | 'moved_fraction'>): number | null {
+  const held = r.map_shares.persistence.filter((x) => x.id === 'Persistent' || x.id === 'Confirmed').reduce((s, x) => s + x.fraction, 0)
+  return r.moved_fraction > 0 ? held / r.moved_fraction : null
+}
+
 const level = (s: string) => s.toLowerCase()
 
 /** A plain description of one hotspot, from its fields only. The engine's own text calls a transition "verified"
@@ -82,10 +103,9 @@ export function describeHotspot(h: Hotspot): string {
           ? 'the optical signal moved more than the radar one'
           : 'neither signal moved much'
   return (
-    `${h.previous_class} to ${h.current_class} over ${fmtHa(h.area_hectares)}, first seen ${h.first_detected}` +
-    `${h.first_detected !== h.last_confirmed ? ` and still there on ${h.last_confirmed}` : ''}. ` +
-    `The rules rate it ${level(h.persistence_level)} in persistence; ${sensors}. ` +
-    `Rule‑based priority: ${level(h.priority_level)}.`
+    `${h.previous_class} to ${level(h.current_class)} over ${fmtHa(h.area_hectares)}, first seen on ${fmtDate(h.first_detected)}` +
+    `${h.first_detected !== h.last_confirmed ? ` and still there on ${fmtDate(h.last_confirmed)}` : ''}. ` +
+    `The rules call its persistence “${level(h.persistence_level)}”; ${sensors}.`
   )
 }
 

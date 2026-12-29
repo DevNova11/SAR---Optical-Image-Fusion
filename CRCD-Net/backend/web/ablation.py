@@ -35,12 +35,11 @@ from backend.web.catalog import Catalog, NotFound, SceneCache
 from backend.web.compare import INFERENCE_LOCK, limited_threads
 from backend.web.config import WebConfig
 
-VERSION = 2
+VERSION = 4  # 4 (2026-12-29): wording; the empty frame of an export is not ground
 PIXEL_KM2 = 1e-4  # one 10 m pixel
-DISCLAIMER = ("An ablation in the sense of the August suite: each stage adds one piece and the table shows how much "
-              "of the site that stage flags. None of these maps was checked against a reference, so a smaller or "
-              "larger share is not better or worse; the classifier, persistence, evidence and priority steps are "
-              "hand-set rules that were never evaluated.")
+DISCLAIMER = ("Each stage adds one piece, and the table shows how much of the site that stage flags. None of these maps "
+              "was checked against a reference, so a smaller or larger share is not better or worse; the classifier, "
+              "persistence, evidence and priority steps are hand-set rules that were never evaluated.")
 
 
 def _share(mask: np.ndarray, valid: np.ndarray) -> Dict:

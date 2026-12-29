@@ -23,13 +23,14 @@ from backend.web.catalog import BadRequest, Catalog, SceneCache, scene_dir
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
-VERSION = 2  # 2: GeoTIFF outputs (fills, land-cover maps, hidden mask) next to the PNGs (2026-12-21)
+VERSION = 4  # 2: GeoTIFF outputs (fills, land-cover maps, hidden mask) next to the PNGs (2026-12-21); 4: the empty frame
+#               of an export is not ground, for the methods, the scores and the pictures (dashboard/methods.py valid_mask, 2026-12-29)
 CLOUD_MIN, CLOUD_MAX, CLOUD_DEFAULT = 0.05, 0.60, 0.25
 SEED_MAX = 10_000
 DISCLAIMER = ("Synthetic rectangular clouds on a cloud-free scene, so the hidden optical is known. Land-cover scores "
               "are agreement with Dynamic World weak labels (a pretrained model), not ground truth. One scene and one "
               "mask illustrate the methods; they are not evidence either way. The evaluated numbers are on the "
-              "Results page.")
+              "Evaluation page.")
 
 INFERENCE_LOCK = threading.Lock()  # one on-demand inference at a time: the CPU belongs to the training program
 
@@ -61,13 +62,15 @@ _UNET_VARIANTS = {"full": "full recipe", "d2": "depth 2", "nomask": "no cloud-ma
                   "nossim": "no SSIM loss term", "saronly": "radar only (optical zeroed)"}
 _EARLY_FUSION = {"e01_crcdnet_v2": "CRCD-Net, revised (run e01)", "e02_unet_d4": "U-Net, depth 4", "e03_unet_d4_nosar": "U-Net, depth 4, no radar",
                  "e04_unet_d3": "U-Net, depth 3", "e05_unet_d2": "U-Net, depth 2", "e06_unet_d4_plain": "U-Net, depth 4, plain loss"}
-_CLASSIFIERS = {"c01_p2_saropt": "radar + optical", "c02_p2_optonly": "optical only", "c03_p2_focal": "focal loss",
-                "c04_p2_temporal": "with multi-date features", "c05_p2_storyholdout": "two story sites held out",
-                "c06_p2_balanced": "class-balanced sampling", "c07_p2_stack2": "two other dates stacked",
-                "c08_p2_ftgauss": "fine-tuned on Gaussian fills", "c09_p2_ftfusion": "fine-tuned on CRCD-Net fills"}
+CLASSIFIER_NAMES = {"c01_p2_saropt": "radar + optical", "c02_p2_optonly": "optical only", "c03_p2_focal": "focal loss",
+                    "c04_p2_temporal": "with multi-date features", "c05_p2_storyholdout": "two story sites held out",
+                    "c06_p2_balanced": "class-balanced sampling", "c07_p2_stack2": "two other dates stacked",
+                    "c08_p2_ftgauss": "fine-tuned on Gaussian fills", "c09_p2_ftfusion": "fine-tuned on CRCD-Net fills"}
+STUDY_CLASSIFIER = "c01_p2_saropt"
 _LOSSES = {"l1_ssim": "L1 + SSIM", "l1_ssim_sam": "L1 + SSIM + SAM"}
 
-GROUP_STUDY, GROUP_V2 = "The study's model", "Post-hoc v2 candidate"
+GROUP_STUDY, GROUP_V2 = "The study's model", "Trained after the study"
+GROUP_EARLIER, GROUP_FIRST = "Earlier models", "First runs (weights picked on validation)"
 
 # Program M's keep decision (docs/experiments.md section M). None would keep the Stage A winner as the web app's default
 # fill. Set 2026-12-28 08:47: the LORO keep rule kept v2 (candidate − Stage A recipe, pooled out of region: seed 0
@@ -87,31 +90,31 @@ def describe_checkpoint(kind: str, path: str) -> Dict[str, str]:
     sd = f", seed {seed}" if seed is not None else ""
     if kind == "fusion":
         if stem == "r2_d5_w64_early__l1_ssim__refine":
-            return {"label": f"Stage A winner{sd}", "group": GROUP_STUDY}
+            return {"label": f"Final model{sd}", "group": GROUP_STUDY}
         if stem in ("m3_long3k_sardrop", "v2"):
-            return {"label": f"Longer training + radar dropout (program M v2){sd}", "group": GROUP_V2}
+            return {"label": f"Longer training with radar dropout{sd}", "group": GROUP_V2}
         a = re.match(r"^r2_d(\d+)_w(\d+)_(early|late|mid)__(.+?)(__refine)?$", stem)
         if a:
             loss = _LOSSES.get(a.group(4), a.group(4))
             head = ", refine head" if a.group(5) else ""
             return {"label": f"Depth {a.group(1)}, width {a.group(2)}, {a.group(3)} fusion, {loss}{head}{sd}",
-                    "group": "Stage A finalists"}
+                    "group": "The study's other finalists"}
         if stem == "p2_crcdnet":
-            return {"label": f"CRCD-Net (first design){sd}", "group": "Earlier models (protocol P2)"}
+            return {"label": f"CRCD-Net (first design){sd}", "group": GROUP_EARLIER}
         u = re.match(r"^p2_unet_(.+)$", stem)
         if u:
             return {"label": f"Dual-encoder U-Net, {_UNET_VARIANTS.get(u.group(1), u.group(1))}{sd}",
-                    "group": "Earlier models (protocol P2)"}
+                    "group": GROUP_EARLIER}
         if stem in _EARLY_FUSION:
-            return {"label": _EARLY_FUSION[stem] + sd, "group": "Early runs (before protocol P2)"}
+            return {"label": _EARLY_FUSION[stem] + sd, "group": GROUP_FIRST}
         if stem == "crcdnet_maskrec":
-            return {"label": "CRCD-Net, mask-reconstruction training", "group": "Early runs (before protocol P2)"}
+            return {"label": "CRCD-Net, mask-reconstruction training", "group": GROUP_FIRST}
     else:
-        if stem in _CLASSIFIERS:
-            group = "The study's classifier" if stem == "c01_p2_saropt" else "Stage B classifiers"
-            return {"label": f"Classifier, {_CLASSIFIERS[stem]}{sd}", "group": group}
+        if stem in CLASSIFIER_NAMES:
+            group = "The study's classifier" if stem == STUDY_CLASSIFIER else "Other classifiers"
+            return {"label": f"Classifier, {CLASSIFIER_NAMES[stem]}{sd}", "group": group}
         if stem == "classifier_dw":
-            return {"label": "First classifier (all 25 train sites)", "group": "Early runs (before protocol P2)"}
+            return {"label": "First classifier (all 25 train sites)", "group": GROUP_FIRST}
     return {"label": name, "group": "Other"}
 
 

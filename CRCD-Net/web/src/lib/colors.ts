@@ -1,14 +1,15 @@
-// Series colours. Same validated slots and rules as dashboard/charts.py (dataviz palette checker, light and dark):
-// a method keeps one colour everywhere: fusion = blue, Gaussian fill = orange, cloud-aware / no fill = aqua,
+// Series colours. The same roles as dashboard/charts.py, stepped for this app's two grounds (#e7e8e4 and #1d1e1b)
+// and checked there with the dataviz palette checker (lightness, chroma, colour-blind separation, 3:1 contrast).
+// A method keeps one colour everywhere: fusion = blue, Gaussian fill = orange, cloud-aware / no fill = aqua,
 // mean fill = yellow; references (true optical, Dynamic World) are neutral grey; further fusion runs take
-// magenta, violet, red, green in that order. Canonical order keeps magenta away from aqua (a deutan collision).
+// magenta, violet, red, teal in that order. Canonical order keeps magenta away from aqua (a deutan collision).
 import type { Theme } from './theme'
 
 export const SLOTS: Record<Theme, string[]> = {
-  light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
-  dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#0ca30c', '#9085e9', '#e66767'],
+  light: ['#1f62b8', '#cf5a14', '#12896a', '#a87400', '#b43f78', '#0080a4', '#6250d6', '#c2373a'],
+  dark: ['#4a8fe8', '#dd6a35', '#25a37a', '#c08c1e', '#d8628f', '#2aa3b8', '#9085e9', '#e06060'],
 }
-export const REFERENCE: Record<Theme, string> = { light: '#898781', dark: '#c3c2b7' }
+export const REFERENCE: Record<Theme, string> = { light: '#6f7168', dark: '#b4b6ac' }
 const RUN_SLOTS = [0, 4, 6, 7, 5]
 
 export type Kind = 'reference' | 'cloud_aware' | 'baseline' | 'fusion' | 'mean_fill' | 'other'
@@ -60,14 +61,4 @@ export function seriesColors(names: string[], theme: Theme): Record<string, stri
     out[n] = s[i]
   }
   return out
-}
-
-// Splits: validation sites (the ones the numbers are about) take the accent blue; training sites a light neutral,
-// like the ordinary city lights around them. Hue and lightness both differ, and a split is always named next to
-// its swatch.
-// Live areas (pulled on request, outside the study) take the warning amber: they are the one kind of site whose
-// numbers are never evidence.
-export const SPLIT_COLORS: Record<Theme, Record<'train' | 'val' | 'unassigned' | 'live', string>> = {
-  dark: { train: '#c9c9d1', val: '#5b93ff', unassigned: '#7c7c86', live: '#e0a447' },
-  light: { train: '#8a8a94', val: '#2563eb', unassigned: '#b4b4bc', live: '#b26b00' },
 }

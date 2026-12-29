@@ -1,4 +1,5 @@
-# PROPOSED .gitignore -- not active. Review, then copy to the repo root you choose (see repo_root_migration.md).
+# PROPOSED .gitignore of November 2026, kept for the record. Part A went into CRCD-Net/.gitignore on 2026-12-29, shortened and
+# brought up to date: that file is the one in force. Part B (a guard at the home folder) was not applied.
 # Paths are relative to the CRCD-Net folder (the proposed new repo root).
 # Part B at the bottom is an INTERIM guard if the git root stays at C:\Users\pragd for now.
 

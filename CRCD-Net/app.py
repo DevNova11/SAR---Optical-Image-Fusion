@@ -1,3 +1,5 @@
+import os
+
 from flask import Flask, jsonify
 from config import Config
 from backend.api.routes import api
@@ -24,4 +26,6 @@ def index():
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    # This computer only, unless HOST says otherwise (a container needs 0.0.0.0). FLASK_DEBUG=1 adds the reloader and
+    # Flask's debugger, which runs any code typed into it: never together with an open HOST.
+    app.run(host=os.getenv('HOST', '127.0.0.1'), port=int(os.getenv('PORT', '5000')), debug=os.getenv('FLASK_DEBUG') == '1')

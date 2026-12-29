@@ -7,11 +7,17 @@ same image works as a map overlay and as a card on a dark or light background.
 from __future__ import annotations
 
 import io
+import os
 from typing import Dict, Optional, Tuple
 
 import numpy as np
 
+from dashboard import methods as MT
+from utils import frame as F
 from utils import visualization as V
+
+# when the code behind a map layer last changed: a layer drawn before that is drawn again (backend/api/web_routes.py)
+CODE_MTIME = max(os.path.getmtime(f) for f in (__file__, MT.__file__, F.__file__, V.__file__))
 
 LAYERS = {
     "s2_rgb": "Sentinel-2 true colour (B4, B3, B2)",

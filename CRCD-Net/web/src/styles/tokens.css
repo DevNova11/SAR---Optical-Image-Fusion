@@ -1,109 +1,103 @@
-/* ------------------------------------------------------------ tokens */
+/* The palette of a photo-interpreter's table: satellite images are prints on neutral grey card, and the interface
+   around them is black ink. Neutral grey, because colours are judged against what surrounds them. Each colour has one
+   job; the only strong colours on a page are in the images, the class maps and the charts (lib/colors.ts). */
 :root {
-  --font: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
-  --code: var(--mono);
-  --fs-xs: 13px;
-  --fs-sm: 14px;
-  --fs-body: 16px;
-  --fs-title-s: 17px;
-  --fs-title-m: 22px;
-  --fs-title-l: 30px;
-  --s-1: 4px;
-  --s-2: 8px;
-  --s-3: 12px;
-  --s-4: 16px;
-  --s-5: 24px;
-  --s-6: 32px;
-  --s-7: 52px;
-  --s-8: 80px;
-  --r-xs: 4px;
-  --r-sm: 6px;
-  --r-md: 8px;
-  --r-lg: 10px;
-  --r-xl: 14px;
-  --r-pill: 999px;
-  --rail-w: 208px;
-  --maxw: 1380px;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  /* imagery screens are dark in both themes, like a monitor in a lit room */
-  --screen: #08080a;
-  --screen-line: #232328;
-  --tick: rgba(236, 236, 240, 0.45);
-}
-
-:root,
-[data-theme='dark'] {
-  --ground: #0c0c0e;
-  --ground-2: #111114;
-  --panel: #151518;
-  --panel-2: #1b1b1f;
-  --line: #25252b;
-  --line-2: #34343b;
-  --ink: #ececef;
-  --ink-2: #a9a9b3;
-  --ink-3: #96969f; /* lifted from #85858f for the projector: 6.1:1 on the panel */
-  --field-line: #6a6a74; /* input and select borders, above 3:1 */
-  /* the one accent: actions, selection, focus */
-  --accent: #2f6ae0;
-  --accent-hover: #2a63d6; /* hover darkens: white text stays above 4.5:1 */
-  --accent-ink: #85adff;
-  --on-accent: #ffffff;
-  --accent-soft: rgba(61, 123, 245, 0.13);
-  --accent-line: rgba(133, 173, 255, 0.5);
-  --link: #85adff;
-  --ok: #46b884;
-  --bad: #f07470;
-  --bad-soft: rgba(240, 116, 112, 0.1);
-  --warn: #e0a447;
-  --warn-ink: #e8b25e;
-  --warn-line: rgba(224, 164, 71, 0.45);
-  --warn-soft: rgba(224, 164, 71, 0.08);
-  --focus: #85adff;
-  --chart-surface: #151518;
-  --grid: #222228;
-  --axis: #4c4c56;
-  --glass: rgba(17, 17, 20, 0.8);
-  --glass-line: rgba(255, 255, 255, 0.08);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-  --selection: rgba(61, 123, 245, 0.35);
-  --inset: inset 0 1px 2px rgba(0, 0, 0, 0.45);
-  color-scheme: dark;
-}
-
-[data-theme='light'] {
-  --ground: #f6f6f7;
-  --ground-2: #efeff1;
-  --panel: #ffffff;
-  --panel-2: #f7f7f8;
-  --line: #e3e3e7;
-  --line-2: #cfcfd6;
-  --ink: #17171a;
-  --ink-2: #4d4d57;
-  --ink-3: #686872;
-  --field-line: #8e8e98;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-ink: #1d4ed8;
-  --on-accent: #ffffff;
-  --accent-soft: rgba(37, 99, 235, 0.09);
-  --accent-line: rgba(37, 99, 235, 0.45);
-  --link: #1d4ed8;
-  --ok: #1d8a55;
-  --bad: #c62f22;
-  --bad-soft: rgba(198, 47, 34, 0.08);
-  --warn: #b7791f;
-  --warn-ink: #8a5a10;
-  --warn-line: rgba(183, 121, 31, 0.45);
-  --warn-soft: rgba(214, 150, 40, 0.1);
-  --focus: #2563eb;
-  --chart-surface: #ffffff;
-  --grid: #ececf0;
-  --axis: #a1a1aa;
-  --glass: rgba(255, 255, 255, 0.85);
-  --glass-line: rgba(23, 23, 26, 0.1);
-  --shadow: 0 12px 30px rgba(23, 23, 26, 0.12);
-  --selection: rgba(37, 99, 235, 0.22);
-  --inset: inset 0 1px 2px rgba(23, 23, 26, 0.07);
   color-scheme: light;
+
+  /* grounds */
+  --card: #e7e8e4; /* the page */
+  --shade: #dadcd5; /* hover, table stripes, skeletons */
+  --mount: #cdcfc8; /* behind large prints */
+  --sheet: #fbfbf9; /* print borders, form fields, menus */
+
+  /* ink: words, buttons, selection */
+  --ink: #171815;
+  --ink-2: #454740;
+  --ink-3: #55574f;
+  --act: #171815;
+  --act-hover: #41443b;
+  --on-act: #fbfbf9;
+
+  /* lines */
+  --line: #b1b3ab; /* separates */
+  --field-line: #6f7168; /* outlines something you can operate */
+
+  /* meanings */
+  --model: #1d5cae; /* the model's fill, in words; its marks take the series blue */
+  --warn-ink: #714500; /* outside the study, not evaluated */
+  --warn-ground: #f0dfb0;
+  --warn-line: #b98a2c;
+  --bad: #a3221c;
+  --focus: #1d5cae;
+
+  /* images */
+  --void: #0e0f0d; /* no picture yet, space around the globe */
+  --print-shadow: 0 1px 2px rgba(23, 24, 21, 0.2), 0 12px 28px -16px rgba(23, 24, 21, 0.5);
+  --float-shadow: 0 2px 4px rgba(23, 24, 21, 0.16), 0 14px 32px -12px rgba(23, 24, 21, 0.4);
+  --chart-surface: var(--card);
+  --grid: #d0d2cb;
+
+  /* type: one family. Titles use its flared cut, everything else its plain one. */
+  --font: 'Commissioner Variable', 'Commissioner', 'Segoe UI', system-ui, sans-serif;
+  --display: clamp(36px, 3.95vw, 62px);
+  --h1: clamp(30px, 2.9vw, 42px);
+  --h2: 27px;
+  --claim: 22px; /* the sentence that states a result, and the title of a panel */
+  --h3: 19px;
+  --body: 17px;
+  --small: 15px;
+  --fine: 13.5px; /* the floor */
+
+  /* space */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 18px;
+  --s5: 28px;
+  --s6: 44px;
+  --s7: 72px;
+  --s8: 108px;
+  --page-x: clamp(18px, 3.9vw, 56px);
+  --page-max: 1560px;
+  --bar-h: 62px;
+  --r: 3px;
+
+  /* motion: feedback, state, continuity. Nothing moves on scroll or on load. */
+  --t-fast: 120ms;
+  --t: 200ms;
+  --t-slow: 320ms;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --card: #1d1e1b;
+  --shade: #2a2b27;
+  --mount: #2b2c28;
+  --sheet: #363732;
+  --ink: #eeefe9;
+  --ink-2: #c3c5bc;
+  --ink-3: #a9aba1;
+  --act: #eeefe9;
+  --act-hover: #cfd1c8;
+  --on-act: #171815;
+  --line: #4a4c45;
+  --field-line: #8b8d83;
+  --model: #8ab6f5;
+  --warn-ink: #edbd62;
+  --warn-ground: #3b301a;
+  --warn-line: #8a6a2a;
+  --bad: #f49a92;
+  --focus: #8ab6f5;
+  --print-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 14px 30px -16px rgba(0, 0, 0, 0.8);
+  --float-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 34px -12px rgba(0, 0, 0, 0.8);
+  --grid: #34352f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0.01ms;
+    --t: 0.01ms;
+    --t-slow: 0.01ms;
+  }
 }

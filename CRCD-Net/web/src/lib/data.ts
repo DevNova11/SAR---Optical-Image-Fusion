@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import type { Aoi, Meta, ResultsPayload } from './api'
+import example from '../assets/home/example.json'
+import type { Aoi, ChangeSource, Meta, ResultsPayload } from './api'
 
 export interface AsyncState<T> {
   data: T | null
@@ -8,26 +9,42 @@ export interface AsyncState<T> {
   reload: () => void
 }
 
-/** Run an abortable request when deps change; the previous one is aborted. */
-export function useAsync<T>(fn: ((signal: AbortSignal) => Promise<T>) | null, deps: unknown[]): AsyncState<T> {
-  const [state, setState] = useState<{ data: T | null; error: Error | null; loading: boolean }>({
-    data: null,
+/** Answers kept for the life of the tab, by key, so a page that was open before shows them at once when it is opened
+ *  again. Only for requests whose answer does not change on its own (reload() asks again and replaces it). */
+const kept = new Map<string, unknown>()
+
+/** Run an abortable request when deps change; the previous one is aborted. With `key`, the answer is kept and reused. */
+export function useAsync<T>(fn: ((signal: AbortSignal) => Promise<T>) | null, deps: unknown[], key?: string): AsyncState<T> {
+  const have = fn && key !== undefined && kept.has(key)
+  const [state, setState] = useState<{ data: T | null; error: Error | null; loading: boolean }>(() => ({
+    data: have ? (kept.get(key!) as T) : null,
     error: null,
-    loading: !!fn,
-  })
+    loading: !!fn && !have,
+  }))
   const [tick, setTick] = useState(0)
-  const fnRef = useRef(fn)
-  fnRef.current = fn
+  const lastTick = useRef(0)
+  const now = useRef({ fn, key })
+  now.current = { fn, key }
   useEffect(() => {
-    const f = fnRef.current
+    const { fn: f, key: k } = now.current
+    const again = tick !== lastTick.current // reload() was called: ask again even when an answer is kept
+    lastTick.current = tick
     if (!f) {
       setState({ data: null, error: null, loading: false })
+      return
+    }
+    if (k !== undefined && !again && kept.has(k)) {
+      setState({ data: kept.get(k) as T, error: null, loading: false })
       return
     }
     const ac = new AbortController()
     setState((s) => ({ data: s.data, error: null, loading: true }))
     f(ac.signal).then(
-      (data) => !ac.signal.aborted && setState({ data, error: null, loading: false }),
+      (data) => {
+        if (ac.signal.aborted) return
+        if (k !== undefined) kept.set(k, data)
+        setState({ data, error: null, loading: false })
+      },
       (error: Error) => !ac.signal.aborted && setState({ data: null, error, loading: false }),
     )
     return () => ac.abort()
@@ -51,9 +68,17 @@ export function useData(): AppData {
   return d
 }
 
-/** Default AOI for a page: the requested one if valid, else the first validation AOI, else the first one. */
+/** The site a page opens on: the requested one if valid, else the one Home's first screen shows (a visitor lands on a
+ *  place they have just seen), else the first validation site, else the first one. */
 export function pickAoi(aois: Aoi[], wanted?: string): Aoi | undefined {
-  return aois.find((a) => a.aoi === wanted) ?? aois.find((a) => a.split === 'val') ?? aois[0]
+  return aois.find((a) => a.aoi === wanted) ?? aois.find((a) => a.aoi === example.aoi) ?? aois.find((a) => a.split === 'val') ?? aois[0]
+}
+
+/** Whose land-cover maps Change compares: Dynamic World's, unless the visitor asks for the classifier's or a date has no
+ *  labels here. (A clone of the repository has the demo scenes without them; a pulled area may miss some.) */
+export function changeSource(aoi: Aoi | undefined, dates: (string | undefined)[], wanted?: string): { labelled: boolean; source: ChangeSource } {
+  const labelled = !!aoi && dates.every((d) => !!d && aoi.dw_dates.includes(d))
+  return { labelled, source: wanted === 'classifier' || !labelled ? 'classifier' : 'dw' }
 }
 
 /** Default AOI for the Change page: the requested one if valid, else a site with a known change story (validation

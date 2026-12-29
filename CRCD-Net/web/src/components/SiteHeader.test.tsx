@@ -31,7 +31,7 @@ describe('SiteSelect', () => {
 describe('SiteHeader', () => {
   it('names the site as the page heading and renders the note before the controls', () => {
     render(
-      <SiteHeader aoi={AOIS[1]} sub="Land-cover change between two dates" site={<span>picker</span>} note={<p>the caveat</p>}>
+      <SiteHeader aoi={AOIS[1]} site={<span>picker</span>} note={<p>the caveat</p>}>
         <button type="button">Run</button>
       </SiteHeader>,
     )
@@ -42,7 +42,7 @@ describe('SiteHeader', () => {
   })
 
   it('leaves out the note and control rows when there are none', () => {
-    const { container } = render(<SiteHeader aoi={AOIS[0]} sub="x" site={<span>picker</span>} />)
+    const { container } = render(<SiteHeader aoi={AOIS[0]} site={<span>picker</span>} />)
     expect(container.querySelector('.site-head-note')).toBeNull()
     expect(container.querySelector('.site-head-controls')).toBeNull()
   })

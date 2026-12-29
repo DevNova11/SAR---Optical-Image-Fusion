@@ -26,7 +26,7 @@ from backend.web.catalog import BadRequest, Catalog, SceneCache, source_mtime
 from backend.web.compare import INFERENCE_LOCK, limited_threads
 from backend.web.config import WebConfig
 
-VERSION = 1
+VERSION = 3  # 3 (2026-12-29): the empty frame of an export is not ground (dashboard/methods.py valid_mask)
 CHANGED = (255, 55, 95)
 DISCLAIMER = ("Baseline from the August dashboard: each date's radar and optical are blended 50/50, the two blends are "
               "differenced pixel by pixel, and Otsu's threshold splits changed from unchanged. It finds any change in "

@@ -495,7 +495,19 @@ export interface Story {
   dates: { date: string; clf: Record<string, number> | null; dw: Record<string, number> | null }[]
 }
 
+/** What the study is about: its models by run name, the sizes of its split and its classifiers in plain words. It comes
+ *  from the code and the split file, so the pages say the same on a computer without the weights or the scenes. */
+export interface Study {
+  fusion: string
+  classifier: string
+  classifiers: Record<string, string>
+  train: number
+  val: number
+  test: number
+}
+
 export interface ResultsPayload {
+  study?: Study | null
   fusion_eval: FusionEval[]
   landcover: Benchmark[]
   classifier_benchmark: Benchmark[]
@@ -516,8 +528,7 @@ export interface ResultsPayload {
 
 export type Verdict = 'real' | 'suggestive' | 'noise' | 'insufficient' | string
 
-/** One saved stats claim, copied as written (mean difference, cluster 95% CI, verdict). */
-/** One seed's candidate − Stage A difference, copied from a stats file. */
+/** One training run's difference from the study's fill, copied from a stats file. */
 export interface MCell {
   seed: number
   value: number | null
@@ -530,7 +541,9 @@ export interface MCell {
 
 export interface MCandidate {
   id: string
+  /** the way of training in plain words, and its settings */
   recipe: string
+  detail?: string
   flags: string | null
   qualifies: boolean
   reasons: string[]
@@ -570,6 +583,7 @@ export interface ProgramM {
   note?: string
 }
 
+/** One saved stats claim, copied as written (mean difference, cluster 95% CI, verdict). */
 export interface SavedClaim {
   value: number | null
   ci: [number | null, number | null] | null
@@ -591,8 +605,21 @@ export interface RobustRow extends SavedClaim {
   drop?: SavedClaim
 }
 
+export interface FrameGain {
+  seed: number
+  as_scored: Pick<SavedClaim, 'value' | 'ci' | 'verdict'>
+  no_data: Pick<SavedClaim, 'value' | 'ci' | 'verdict'>
+  source: string
+}
+
 export interface Robustness {
   rows: RobustRow[]
+  /** The study's fill against the Gaussian fill on land cover (mIoU, validation, 25% cloud), one per training run,
+   *  with the interval over sites. Missing from an older server. */
+  landcover?: (SavedClaim & { seed: number; source: string })[]
+  /** Per cloud level, the gain of the study's training runs as scored and with the empty border of the exported scenes
+   *  marked as missing data (docs/experiments.md, section N). Missing from an older server. */
+  frame?: Record<string, FrameGain[]>
   groups: Record<RobustGroup, string>
   lolo: {
     source: string
@@ -616,6 +643,12 @@ export class ApiError extends Error {
   }
 }
 
+/** A request that got no answer at all: the browser's own words for it ("Failed to fetch") help nobody. */
+function unreachable(e: unknown): never {
+  if (e instanceof TypeError) throw new ApiError('No answer from the app’s server.', 0)
+  throw e // a cancelled request
+}
+
 async function handle<T>(r: Response): Promise<T> {
   let body: unknown = null
   try {
@@ -631,7 +664,7 @@ async function handle<T>(r: Response): Promise<T> {
 }
 
 export function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
-  return fetch(url, { signal, headers: { Accept: 'application/json' } }).then((r) => handle<T>(r))
+  return fetch(url, { signal, headers: { Accept: 'application/json' } }).then((r) => handle<T>(r), unreachable)
 }
 
 export function postJSON<T>(url: string, payload: unknown, signal?: AbortSignal): Promise<T> {
@@ -640,7 +673,7 @@ export function postJSON<T>(url: string, payload: unknown, signal?: AbortSignal)
     signal,
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
-  }).then((r) => handle<T>(r))
+  }).then((r) => handle<T>(r), unreachable)
 }
 
 export const api = {

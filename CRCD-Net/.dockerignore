@@ -1,0 +1,20 @@
+# Keeps 20 GB of weights, scenes and caches out of the image. The three demo sites stay in (28 MB).
+.git
+.pytest_cache
+**/__pycache__
+**/*.pt
+data/*.tif
+!data/bengaluru_sarjapur_*.tif
+!data/chennai_oragadam_*.tif
+!data/chimakurthy_quarry_*.tif
+data/real_clouds
+data/live
+figures
+instance
+outputs
+web_cache
+web/node_modules
+web/.impeccable
+logs/program
+.streamlit/secrets.toml
+.env

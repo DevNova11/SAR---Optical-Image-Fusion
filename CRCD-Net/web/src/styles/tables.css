@@ -1,72 +1,163 @@
-/* ------------------------------------------------------------ tables: a ledger with mono numbers */
+/* Tables are ledgers: hairlines, no box, numbers in columns that line up. */
 .table-wrap {
   overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
-table.table {
+.table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-sm);
+  font-size: 16px;
+  line-height: 1.4;
 }
 
-.table th {
-  text-align: left;
-  font-weight: 620;
-  font-size: 12.5px;
+.table caption {
+  padding-bottom: 8px;
   color: var(--ink-2);
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--line-2);
-  white-space: nowrap;
+  text-align: left;
 }
 
+.table th,
 .table td {
-  padding: 11px 12px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: middle;
+  padding: 10px 18px 10px 0;
+  text-align: left;
+  vertical-align: top;
 }
 
-.table tr:last-child td {
-  border-bottom: 0;
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
 }
 
-.table td.num,
-.table th.num {
+.table thead th {
+  border-bottom: 1.5px solid var(--ink);
+  color: var(--ink-2);
+  font-size: var(--small);
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.table tbody th {
+  font-weight: 440;
+}
+
+.table tbody tr + tr > *,
+.table tbody + tbody > tr:first-child > * {
+  border-top: 1px solid var(--line);
+}
+
+.table .num {
   text-align: right;
   white-space: nowrap;
 }
 
-.table td.num {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
+.table .num.left {
+  text-align: left;
 }
 
-.table tbody tr:hover {
-  background: var(--panel-2);
+.table tr.best > * {
+  font-weight: 660;
 }
 
-.table tr.best td {
-  background: var(--accent-soft);
+.table td small,
+.table th small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--fine);
+  font-weight: 440;
 }
 
-.table tr.picked td {
-  background: var(--accent-soft);
+.table .faint {
+  color: var(--ink-3);
 }
 
-.table tbody tr.clickable {
+/* a table whose spare columns give way, so that its last one is never cut off; what they held stands in the row's own
+   panel, or under its name */
+.table-wrap.fits {
+  container-type: inline-size;
+}
+
+.table .narrow {
+  display: none;
+}
+
+@container (max-width: 780px) {
+  .table .spare {
+    display: none;
+  }
+}
+
+@container (max-width: 610px) {
+  .table .wide {
+    display: none;
+  }
+
+  .table .narrow {
+    display: block;
+  }
+}
+
+@media (max-width: 760px) {
+  .table th,
+  .table td {
+    padding-right: 14px;
+  }
+}
+
+/* a row that opens something */
+.table tr.opens {
   cursor: pointer;
 }
 
+.table tr.opens:hover > *,
+.table tr.opens[aria-current='true'] > * {
+  background: var(--shade);
+}
+
+.table tr.opens:focus-visible {
+  outline-offset: -3px;
+}
+
+/* what the colours of a map or chart mean */
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2) 18px;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
+  gap: 5px 20px;
+  font-size: var(--small);
+  line-height: 1.4;
 }
 
-.legend span {
+.legend li {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+}
+
+.legend li svg {
+  flex: none;
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 34%, transparent);
+}
+
+.swatch.round {
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.swatch.blank {
+  background: conic-gradient(var(--mount) 25%, var(--sheet) 0 50%, var(--mount) 0 75%, var(--sheet) 0) 0 0 / 8px 8px;
+}
+
+/* a method's name with its colour */
+.series {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
 }

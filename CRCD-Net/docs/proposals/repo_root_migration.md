@@ -37,7 +37,7 @@ Problems this causes:
 | later commits by the main session | | CRCD-Net | kept |
 
 Every SHA changes. `git filter-repo` writes `.git/filter-repo/commit-map` (old → new), so keep it next to
-`docs/` if any document quotes an old SHA (for example `docs/helper_notes.md`).
+`docs/` if any document quotes an old SHA (for example `docs/notes/helper_notes.md`).
 
 ## Options
 

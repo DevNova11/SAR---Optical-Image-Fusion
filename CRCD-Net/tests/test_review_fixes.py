@@ -1,4 +1,4 @@
-"""Regression tests for the fixes made by the correctness review (docs/review_findings.md). Synthetic, no data/ reads.
+"""Regression tests for the fixes made by the correctness review (docs/notes/review_findings.md). Synthetic, no data/ reads.
 
 F1  `--eval-only --split test` in semantics/train_classifier.py and fusion/train_fusion.py loaded the frozen test AOIs
     with no Phase 5 gate (every other tool requires --phase5-confirmed). Both now refuse before anything is loaded.

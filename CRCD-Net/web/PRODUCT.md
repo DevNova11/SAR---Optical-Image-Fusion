@@ -36,15 +36,15 @@ An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware b
 
 ## Capabilities and Constraints
 
-- **Views:** Home (globe, sites, three findings), Explorer (map, imagery layers, method comparison), Change (two dates), Provenance (many dates, rule-based), Evaluation (validation split, per cloud level, PSNR, SSIM and composite SSIM), Any area (Earth Engine pulls outside the study).
+- **Views:** Home (one real cloudy scene as cloud, radar, fill and clear day; what the evidence shows, with intervals; a map of the sites), Explorer (imagery layers, then the ways of handling a gap side by side), Change (two dates), Provenance (many dates, rule-based), Evaluation (validation split, per cloud level, PSNR, SSIM and composite SSIM; the harder checks), Any area (Earth Engine pulls outside the study).
 - **Clouds are synthetic, or real at 6 validation sites.** A real cloud is scored against the nearest clear date (2 to 10 days away), so compare methods, not absolute numbers. Land-cover scores are agreement with Dynamic World weak labels from a pretrained model, not ground truth.
 - **The 7 test-split sites never appear.** Phase 5 scored them once (2 Dec 2026); Home quotes only their pooled scores, cited from `docs/claims.md`.
-- **Scope of design work:** `web/` (Vite, React 19, TypeScript, MapLibre, framer-motion) and, where a page needs it, the web API routes (`backend/api/web_routes.py`, `backend/web/`). The Streamlit dashboard (`dashboard/`) and all model, training, evaluation and data code are out of scope.
+- **Scope of design work:** `web/` (Vite, React 19, TypeScript, MapLibre) and, where a page needs it, the web API routes (`backend/api/web_routes.py`, `backend/web/`). The Streamlit dashboard (`dashboard/`) and all model, training, evaluation and data code are out of scope.
 - **Terminology:** Gaussian fill, fusion fill, no fill (cloud-aware classifier), Dynamic World (DW), hidden pixels, validation and training split, cloud level (10/25/30/60 %).
 
 ## Evidence on Hand
 
-- **Real:** evaluation results in `logs/`, served by the API; Sentinel-1/2 scenes and Dynamic World labels for 31 sites; basemaps from Esri World Imagery and NASA GIBS.
+- **Real:** evaluation results in `logs/`, served by the API; Sentinel-1/2 scenes and Dynamic World labels for 31 sites; the basemap from Esri World Imagery. Home's example scene is picked by rule (the middle of 24 real cloudy scenes by gain; `tools/make_home_example.py`).
 - **Absent:** no testimonials, users or deployment claims exist, and none may be invented. Every number shown comes from the API, or is a claim of record quoted from `docs/claims.md` with its ID.
 
 ## Product Principles

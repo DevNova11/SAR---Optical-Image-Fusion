@@ -1,193 +1,229 @@
-/* ------------------------------------------------------------ charts */
+.chart-box {
+  width: 100%;
+}
+
+.chart-box > .legend {
+  margin-bottom: 14px;
+}
+
 .chart {
+  display: block;
   width: 100%;
   overflow: visible;
 }
 
 .chart text {
-  font-family: var(--font);
-  font-size: 13px;
   fill: var(--ink-2);
-}
-
-.chart .tick text,
-.chart text.num {
-  font-family: var(--mono);
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
-  fill: var(--ink-2);
 }
 
-/* the value printed at the end of a dot-plot row */
-.chart text.num.read {
-  font-size: 13.5px;
-  font-weight: 500;
+.chart .name {
   fill: var(--ink);
+  font-size: 16px;
+  font-weight: 620;
+}
+
+.chart .name.plain {
+  font-weight: 440;
+}
+
+.chart .read {
+  fill: var(--ink);
+  font-size: 15.5px;
+  font-weight: 660;
+}
+
+.chart .ci-read {
+  font-size: 14.5px;
+}
+
+.chart .head text {
+  font-weight: 600;
+}
+
+.chart .in-bar {
+  font-weight: 600;
 }
 
 .chart .grid line {
   stroke: var(--grid);
-  stroke-width: 1;
+}
+
+.chart .rule {
+  stroke: var(--line);
 }
 
 .chart .zero {
-  stroke: var(--axis);
-  stroke-width: 1.5;
-}
-
-.chart .hit {
-  fill: transparent;
-  cursor: default;
-}
-
-.chart .hit:hover + .mark,
-.chart .mark.hover {
   stroke: var(--ink);
   stroke-width: 1.5;
 }
 
+/* a word that lies on the lines of the scale clears a space for itself */
+.chart .over {
+  paint-order: stroke;
+  stroke: var(--chart-surface);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+
+.chart .hit {
+  fill: transparent;
+}
+
+.chart .dot-row .hit:hover {
+  fill: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+/* a new cloud level or metric: the same mark goes to its new place */
+.chart .mv {
+  transition:
+    x var(--t-slow) var(--ease),
+    y var(--t-slow) var(--ease),
+    cx var(--t-slow) var(--ease),
+    cy var(--t-slow) var(--ease),
+    width var(--t-slow) var(--ease);
+}
+
 .tooltip {
   position: fixed;
-  z-index: 100;
-  pointer-events: none;
-  padding: 10px 13px;
-  border-radius: var(--r-md);
-  font-size: var(--fs-sm);
+  left: 0;
+  top: 0;
+  z-index: 60;
+  max-width: 340px;
+  padding: 9px 13px 10px;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--card);
+  box-shadow: var(--float-shadow);
+  font-size: var(--small);
   line-height: 1.45;
-  max-width: 320px;
-  color: var(--ink);
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border: 1px solid var(--glass-line);
-  box-shadow: var(--shadow);
+  pointer-events: none;
 }
 
-.tooltip .t-title {
-  font-weight: 620;
-  margin-bottom: 2px;
+.tip-title {
+  font-weight: 640;
 }
 
-.tooltip .t-row {
+.tip-row {
   display: flex;
   justify-content: space-between;
-  gap: var(--s-4);
-  color: var(--ink-2);
+  gap: 22px;
 }
 
-.tooltip .t-row b {
-  font-family: var(--mono);
+.tip-row b {
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  color: var(--ink);
-}
-
-/* telemetry: label left, mono readout right */
-.telemetry {
-  display: grid;
-}
-
-.telemetry .t-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--s-3);
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: var(--fs-sm);
-}
-
-.telemetry .t-line:last-child {
-  border-bottom: 0;
-}
-
-.telemetry .t-key {
-  color: var(--ink-2);
-}
-
-.telemetry .t-val {
-  min-width: 0;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  text-align: right;
   overflow-wrap: anywhere;
-}
-
-.kv {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px var(--s-3);
-  margin: 0;
-  font-size: var(--fs-sm);
-}
-
-.kv dt {
-  color: var(--ink-2);
-}
-
-.kv dd {
-  margin: 0;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.meta {
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-}
-
-/* a row of readouts: label above, mono value below, hairlines between */
-.stat-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 18px 16px;
-  border-right: 1px solid var(--line);
-  min-width: 0;
-}
-
-.stat:last-child {
-  border-right: 0;
-}
-
-.stat .label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-size: 12px;
-  font-weight: 560;
-  color: var(--ink-3);
-}
-
-.stat .value {
-  font-family: var(--mono);
+/* ---------------------------------------------------------------- where each class went */
+.matrix {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
-  font-size: 22.5px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-  color: var(--ink);
 }
 
-.stat .value small {
-  font-size: 0.55em;
-  color: var(--ink-3);
-  margin-left: 4px;
-  letter-spacing: 0;
+.matrix th {
+  padding: 4px 10px 6px 0;
+  font-size: var(--small);
+  font-weight: 560;
+  line-height: 1.25;
+  text-align: left;
 }
 
-.stat .sub {
-  font-size: 12px;
-  color: var(--ink-3);
+.matrix thead th {
+  min-width: 74px;
+  color: var(--ink-2);
+  vertical-align: bottom;
+}
+
+.matrix thead th + th {
+  padding: 4px 0 6px;
+  text-align: center;
+}
+
+.matrix thead .swatch {
+  display: block;
+  margin: 0 auto 5px;
+}
+
+.matrix abbr {
+  text-decoration: none;
+}
+
+.matrix tbody th {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  min-width: 150px;
+  padding-top: 5px;
+}
+
+.matrix tbody .swatch {
+  margin-top: 3px;
+}
+
+.matrix small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--fine);
+  font-weight: 440;
+}
+
+.matrix td {
+  height: 46px;
+  padding: 0 6px;
+  background: color-mix(in srgb, var(--shade) 55%, transparent);
+  text-align: center;
+}
+
+.matrix td.stayed {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--field-line);
+}
+
+/* five classes fit beside the chart on a small laptop, and a phone, without scrolling */
+@media (max-width: 1180px) {
+  .matrix {
+    width: 100%;
+    max-width: 580px;
+    table-layout: fixed;
+  }
+
+  .matrix thead th {
+    min-width: 0;
+  }
+
+  .matrix thead th:first-child {
+    width: 34%;
+  }
+
+  .matrix tbody th {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .matrix {
+    font-size: var(--small);
+  }
+
+  .matrix thead th {
+    font-size: var(--fine);
+  }
+
+  .matrix thead th:first-child {
+    width: 37%;
+  }
+
+  .matrix tbody th {
+    gap: 7px;
+    padding-right: 4px;
+  }
+
+  .matrix td {
+    padding: 0;
+  }
 }

@@ -713,6 +713,12 @@ this data**, not about SAR–optical fusion in general.
   stories are training AOIs for the shipped classifier.
 - **Multiple comparisons across tables:** Holm is applied per reported table (family), not across the whole
   report.
+- **The empty border of the exports.** Every exported scene has a frame a few pixels wide of exact zeros, and the
+  study's valid mask counts it as ground (1.2 % of the val pixels). A post hoc check on val (`docs/experiments.md`
+  section N) shows that the headline gain does not come from it: at 25 % cloud it is +0.66 to +0.68 dB with the frame
+  treated as missing data, +0.67 to +0.72 dB as scored. The apparent growth of the gain with cloud cover does come from
+  it: at 60 % cloud +0.63 to +0.67 dB instead of +0.78 to +0.90. The test scenes most likely have the frame too; that was
+  not checked, because the test split is spent.
 - **Dashboard illustrations** run on one scene and one mask. They show behaviour, not evidence.
 - **The post-hoc search for a better fill (program M; `docs/claims.md` section S)** came after the test split was
   spent. Three recipe changes were compared on the same 6 val AOIs that chose the Stage A model, with 2 seeds each, and

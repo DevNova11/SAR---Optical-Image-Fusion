@@ -1,208 +1,206 @@
-/* ------------------------------------------------------------ maps */
+/* Maps sit inside a print's frame. The scene's own pictures lie over the basemap and move with it (map/SceneMap.tsx). */
 .map {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  font-family: var(--font);
 }
 
-/* labels over imagery: frosted plates (the imagery passes under them) */
-.map-tag {
+.scene .print-frame {
+  height: var(--scene-h, clamp(380px, 66svh, 740px));
+}
+
+.scene-layer {
   position: absolute;
-  top: 14px;
-  z-index: 5;
-  padding: 5px 10px;
-  border-radius: var(--r-xs);
-  background: rgba(8, 8, 10, 0.72);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(232, 232, 238, 0.16);
-  color: #ececef;
-  font-size: 12px;
-  font-weight: 580;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
-  max-width: 44%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.map-tag.left {
-  left: 14px;
-}
-
-.map-tag.right {
-  right: 14px;
-}
-
-.map-reset {
+.scene-box {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
-  z-index: 7;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: var(--r-pill);
-  border: 1px solid rgba(232, 232, 238, 0.2);
-  background: rgba(8, 8, 10, 0.78);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: #ececef;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 580;
-  cursor: pointer;
+  left: 0;
+  top: 0;
 }
 
-.map-reset:hover {
-  background: rgba(30, 30, 36, 0.9);
+.scene-box img.fade {
+  object-fit: fill;
 }
 
-.map-credit {
+/* the edge of the scene, where the basemap begins */
+.scene-box.edge::after {
+  content: '';
   position: absolute;
-  right: 48px;
-  bottom: 8px;
-  z-index: 7;
-  max-width: calc(100% - 150px);
-  padding: 2px 8px;
-  border-radius: var(--r-xs);
-  background: rgba(8, 8, 10, 0.82);
-  color: #c3c3cb;
-  font-size: 12px;
-  line-height: 1.5;
+  inset: -1px;
+  border: 1.5px solid #ffffff;
 }
 
-.map-credit a {
-  color: inherit;
+/* a paper tag on the picture: which side is which */
+.tag {
+  position: absolute;
+  top: 12px;
+  z-index: 5;
+  max-width: calc(50% - 40px);
+  padding: 4px 10px 5px;
+  border-radius: 2px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--small);
+  font-weight: 600;
+  line-height: 1.25;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
-.maplibregl-ctrl-attrib {
-  font-family: var(--font) !important;
-  font-size: 12px !important;
-  background: rgba(8, 8, 10, 0.82) !important;
-  color: #c3c3cb !important;
-  border-radius: var(--r-xs) !important;
+.tag.left {
+  left: 12px;
 }
 
-.maplibregl-ctrl-attrib a {
-  color: #c3c3cb !important;
+.tag.right {
+  right: 12px;
 }
 
-.maplibregl-ctrl-attrib-button {
-  filter: invert(1);
-}
-
-.maplibregl-ctrl-group {
-  background: rgba(8, 8, 10, 0.78) !important;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(232, 232, 238, 0.16);
-  border-radius: var(--r-sm) !important;
-  box-shadow: none !important;
-}
-
-.maplibregl-ctrl-group button + button {
-  border-top: 1px solid rgba(232, 232, 238, 0.14) !important;
-}
-
-.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
-  filter: invert(1);
-}
-
-.maplibregl-ctrl-scale {
-  background: rgba(8, 8, 10, 0.82) !important;
-  color: #ececef !important;
-  border-color: #c3c3cb !important;
-  font-family: var(--mono) !important;
-  /* MapLibre sets 10px; the scale is a reading, so it keeps the 12px floor */
-  font-size: 12px !important;
-  line-height: 1.4 !important;
-}
-
-.maplibregl-cooperative-gesture-screen {
-  font-family: var(--font) !important;
-  font-size: var(--fs-sm) !important;
-  background: rgba(8, 8, 10, 0.6) !important;
-}
-
-/* the swipe divider, shared by the map swipe and the image swipe */
 .swipe-handle {
   position: absolute;
   top: 0;
   bottom: 0;
-  z-index: 6;
+  z-index: 4;
+  width: 24px;
+  margin-left: -12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.swipe-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11px;
   width: 2px;
-  margin-left: -1px;
-  background: #2f6ae0;
-  box-shadow: 0 0 0 1px rgba(8, 8, 10, 0.5);
-  pointer-events: none;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(23, 24, 21, 0.45);
 }
 
 .swipe-knob {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
-  border-radius: var(--r-sm);
   display: grid;
   place-items: center;
-  background: #2f6ae0;
-  color: #ffffff;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: var(--r);
+  background: #ffffff;
+  color: #171815;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+}
+
+.map-buttons {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  display: grid;
+  gap: 1px;
+  background: var(--line);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.map-buttons button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
   border: 0;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  pointer-events: auto;
-  cursor: ew-resize;
-  touch-action: none;
+  background: var(--sheet);
+  color: var(--ink);
+  transition: background-color var(--t-fast);
 }
 
-.swipe-knob:focus-visible {
-  outline: 2px solid #ececef;
-  outline-offset: 3px;
+.map-buttons button:hover {
+  background: var(--shade);
 }
 
-.swipe {
-  user-select: none;
-  touch-action: none;
-  aspect-ratio: 1 / 1;
-  cursor: ew-resize;
+.map-buttons button:focus-visible {
+  z-index: 1;
 }
 
-.swipe img {
+/* ---------------------------------------------------------------- MapLibre's own parts. Its stylesheet arrives with
+   the first map, after this one, so each rule here is one step more specific. */
+.map.maplibregl-map {
+  position: absolute;
+  font-family: var(--font);
+}
+
+.map .maplibregl-canvas:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+/* "use Ctrl + scroll to zoom": a line at the foot of the map, not a curtain over it */
+.map .maplibregl-cooperative-gesture-screen {
+  inset: auto 0 14px;
+  width: fit-content;
+  max-width: calc(100% - 130px);
+  margin: 0 auto;
+  padding: 7px 14px 8px;
+  border-radius: 2px;
+  background: #171815;
+  color: #fbfbf9;
+  font-size: var(--small);
+  line-height: 1.35;
+}
+
+/* a line of paper in the corner: why the ground is empty */
+.map-note {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+  max-width: calc(100% - 24px);
+  padding: 5px 10px 6px;
+  border-radius: 2px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--small);
+  line-height: 1.35;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.map-off {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-
-.matrix td.cell {
-  text-align: center;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
-  border-radius: var(--r-xs);
-  padding: 0 2px;
-  height: 40px;
-  min-width: 38px;
-  border: 2px solid var(--chart-surface);
-}
-
-.matrix th {
-  white-space: normal;
-  line-height: 1.2;
-  padding: 8px 6px;
-}
-
-.matrix th.num {
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  color: var(--ink-2);
   text-align: center;
 }
 
-.matrix th .row {
-  flex-wrap: wrap;
+/* what the colours of a class map mean, in the corner of the map as on a map sheet */
+.map-key {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 5;
+  padding: 8px 12px 9px;
+  border-radius: 2px;
+  background: var(--sheet);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.map-key .legend {
+  display: grid;
+  gap: 3px;
+  font-size: var(--fine);
+}
+
+@media (max-width: 760px) {
+  .map-key {
+    left: 8px;
+    bottom: 8px;
+    padding: 5px 9px 6px;
+  }
 }

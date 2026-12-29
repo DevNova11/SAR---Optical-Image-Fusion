@@ -224,6 +224,68 @@ def test_layers_render_and_cache(env, layer):
     assert os.path.getmtime(path) == mtime  # served from the disk cache
 
 
+def test_a_date_whose_image_is_almost_empty_is_not_offered(env, monkeypatch):
+    """The export gate refuses a pair with more than 60% nodata, so no page may offer that date. What was looked at is
+    remembered, and the study's scene count keeps it (the study used it as exported)."""
+    from backend.web import catalog as CAT
+
+    c, d = env["client"], env["cfg"].data_dir
+    empty = "2019-03-03"
+    _write_scene(d, TRAIN, empty, seed=5)
+    with rasterio.open(os.path.join(d, f"{TRAIN}_{empty}_S2.tif"), "r+") as f:
+        a = f.read()
+        a[:, 4:] = -9999.0
+        f.write(a)
+    looked, real = [], CAT._nodata_share
+    monkeypatch.setattr(CAT, "_nodata_share", lambda p: looked.append(os.path.basename(p)) or real(p))
+    body = c.get("/api/web/aois").get_json()
+    site = next(a for a in body["aois"] if a["aoi"] == TRAIN)
+    assert site["dates"] == DATES and empty not in site["dw_dates"] and "refused" not in site
+    assert body["counts"]["scenes"] == 5  # four that open and the empty one
+    assert not any(TEST in p for p in looked)  # the test scenes are not even opened
+    r = c.get(f"/api/web/layer/{TRAIN}/{empty}/s2_rgb.png")
+    assert r.status_code == 404 and "almost empty" in r.get_json()["error"]
+    looked.clear()
+    assert CAT.Catalog().items(env["cfg"])[TRAIN]["refused"] == [empty] and looked == []  # a new start remembers
+
+
+def test_an_unexpected_error_names_no_folder_of_the_computer(env, monkeypatch):
+    from backend.api import web_routes as WR
+
+    def boom(*a, **k):
+        raise RuntimeError(f"cannot read {os.path.join(env['cfg'].root, 'data', 'x.tif')}")
+
+    monkeypatch.setattr(WR.CAT, "counts", boom)
+    env["client"].application.config["PROPAGATE_EXCEPTIONS"] = False
+    r = env["client"].get("/api/web/aois")
+    assert r.status_code == 500 and r.get_json()["error"] == f"RuntimeError: cannot read {os.path.join('data', 'x.tif')}"
+
+
+def test_the_empty_frame_is_not_drawn_and_a_new_way_of_drawing_redraws(env, monkeypatch):
+    """The zeros Earth Engine writes around a scene are transparent in the pictures (black and yellow lines else), and
+    a layer drawn before the drawing code last changed is drawn again."""
+    from PIL import Image
+
+    from backend.api import web_routes as WR
+
+    c, d = env["client"], env["cfg"].data_dir
+    for kind in ("S1", "S2"):
+        with rasterio.open(os.path.join(d, f"{VAL}_{DATES[1]}_{kind}.tif"), "r+") as f:
+            a = f.read()
+            a[:, -3:], a[:, :, -2:] = 0.0, 0.0
+            f.write(a)
+    for layer in ("s2_rgb", "s2_nir", "s1_false", "dw_labels"):
+        alpha = np.asarray(Image.open(io.BytesIO(c.get(f"/api/web/layer/{VAL}/{DATES[1]}/{layer}.png").data)))[..., 3]
+        assert not alpha[-3:].any() and not alpha[:, -2:].any() and alpha[5:-3, 5:-2].all(), layer
+    path = os.path.join(env["cfg"].cache_dir, "layers", VAL, DATES[1], "s2_rgb.png")
+    before = os.stat(path).st_mtime_ns
+    c.get(f"/api/web/layer/{VAL}/{DATES[1]}/s2_rgb.png")
+    assert os.stat(path).st_mtime_ns == before  # still fresh
+    monkeypatch.setattr(WR.R, "CODE_MTIME", os.path.getmtime(path) + 5)
+    c.get(f"/api/web/layer/{VAL}/{DATES[1]}/s2_rgb.png")
+    assert os.stat(path).st_mtime_ns != before
+
+
 def test_simultaneous_requests_draw_a_layer_once(env, monkeypatch):
     """Twelve requests for one undrawn layer: one draws it, the rest wait for that file, and none fails."""
     import threading
@@ -440,6 +502,10 @@ def test_results_normalised_scrubbed_and_degrading(env):
     assert any("stageA" in m for m in body["missing"]) and any("classifier_benchmark" in m for m in body["missing"])
     assert body["stage_a"] is None
     assert body["superseded"] == []
+    # who the study is does not depend on which weights or scenes this computer has: here there are no real ones
+    st = body["study"]
+    assert (st["fusion"], st["classifier"]) == ("r2_d5_w64_early__l1_ssim__refine", "c01_p2_saropt")
+    assert (st["train"], st["val"], st["test"]) == (1, 1, 1) and st["classifiers"][st["classifier"]] == "radar + optical"
 
 
 def test_results_rescored_eval_replaces_its_original(env):
@@ -479,11 +545,13 @@ def test_supersede_rescored_keeps_order_and_needs_same_split():
 def test_results_stage_a_appears_when_written(env):
     sa = os.path.join(env["cfg"].logs_dir, "stageA")
     os.makedirs(sa)
-    json.dump({"name": "r0_d4_w32_early", "config": {"arch": "flex", "depth": 4}, "select": {"trained_crcdnet": {"psnr": 21.0}}},
+    json.dump({"name": "r0_d4_w32_early", "config": {"arch": "flex", "depth": 4},  # the search saved its scores flat
+               "select": {"iter": 150, "psnr": 21.0, "ssim": 0.41, "rmse": 0.05, "sam_deg": 7.3}},
               open(os.path.join(sa, "r0_d4_w32_early.json"), "w"))
     json.dump({"n_rung0": 63, "promoted": ["r0_d4_w32_early"]}, open(os.path.join(sa, "promote1.json"), "w"))
     body = env["client"].get("/api/web/results").get_json()
     assert body["stage_a"]["runs"][0]["name"] == "r0_d4_w32_early" and "promote1" in body["stage_a"]["deciders"]
+    assert body["stage_a"]["runs"][0]["metrics"]["trained_crcdnet"]["psnr"] == 21.0
 
 
 def test_results_without_logs(env):
@@ -902,10 +970,10 @@ def test_checkpoint_options_have_plain_labels():
     """Every checkpoint the picker offers carries a plain label and a group; the study's model is named as such."""
     from backend.web.compare import describe_checkpoint as d
     assert d("fusion", "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt") == {
-        "label": "Stage A winner, seed 0", "group": "The study's model"}
+        "label": "Final model, seed 0", "group": "The study's model"}
     assert d("fusion", "fusion/weights/stageA/r2_d3_w48_early__l1_ssim_sam_s1.pt")["label"] == \
         "Depth 3, width 48, early fusion, L1 + SSIM + SAM, seed 1"
-    assert d("fusion", "fusion/weights/postP5/m3_long3k_sardrop_s1.pt")["group"] == "Post-hoc v2 candidate"
+    assert d("fusion", "fusion/weights/postP5/m3_long3k_sardrop_s1.pt")["group"] == "Trained after the study"
     assert d("classifier", "semantics/weights/exp/c01_p2_saropt_s2.pt") == {
         "label": "Classifier, radar + optical, seed 2", "group": "The study's classifier"}
     assert d("fusion", "somewhere/unknown_thing.pt") == {"label": "unknown_thing", "group": "Other"}

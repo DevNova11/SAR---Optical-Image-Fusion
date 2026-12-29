@@ -1,10 +1,14 @@
 # CRCD-Net ML Training Guide (Deep Fusion + Change Detection)
 
+> **The plan from October 2026, before the study, kept as it was.** Both models it asks for have since been trained: see
+> [`MODEL_CARD.md`](MODEL_CARD.md) for what they are and [`experiments.md`](experiments.md) for every run. Section 3.3, the
+> label mapping, is still the one in use.
+
 Audience: the 2-person **Fusion team** and the 2-person **Change-Detection team**.
 Goal: train real models for the two parts that are currently rule-based or
 untrained, **without breaking** the pipeline everyone else already depends on.
 
-Read `DATA_CONTRACT.md` and `docs/RESEARCH_NOVELTY.md` first. This guide only
+Read `DATA_CONTRACT.md` and `docs/notes/RESEARCH_NOVELTY.md` first. This guide only
 adds what is specific to training.
 
 ---

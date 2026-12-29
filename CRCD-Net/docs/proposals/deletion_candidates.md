@@ -16,3 +16,17 @@ Also noticed (untracked, **not** investigated in depth; listed only so someone d
 - `CRCD-Net/fusion/weights/crcdnet_maskrec_v1_no_context.pt` (tracked): an old input layout that
   `fusion.eval_fusion.load_fusion_model` refuses (`opt_in_ch` mismatch). It's a candidate to untrack once
   nothing cites it.
+
+## Added on 2026-12-29, after sorting the CRCD-Net folder
+
+Paths are relative to `CRCD-Net/`. Again nothing has been deleted.
+
+| path | size | what it is | proposal |
+|---|---|---|---|
+| `docs/report.pdf` | 23 bytes | placeholder text written by the first scaffold (`create_structure.py` at the root of the GitHub branch), not a PDF. Nothing links to it. The scaffold's `architecture.png`, `workflow.png` and `ui_design.png` were the same and are real pictures now | delete, or replace with the final report |
+| `assets/images/` | 2.3 MB, 12 pictures | outputs of the August provenance engine for one site (inputs, blends, weights, land cover, priority). No file refers to them | keep if the report needs them, else delete |
+| `logs/stageA/r0_d3_w48_mid_separate.json.tmp` | 1 kB, tracked | the same content as the finished log beside it, left when a write on 25 Nov was interrupted before its rename | delete |
+| `fusion/weights/crcdnet_maskrec_v1_no_context.pt` | tracked | first weights, in an input layout the loader refuses | untrack |
+| `fusion/weights/postP5/*.stopped_*.pt` | 4 files, 1.07 GB | copies set aside when a training run was stopped and started again; the finished weights lie beside them | delete once nobody wants to look into the stopped runs |
+| `web_cache/` | 595 MB | results the web app saved, about two thirds of them from older versions of the code, which it no longer reads | safe to empty at any time; it fills again |
+| `outputs/` | 12 MB | exports of the August dashboard and `dj_Final_Review.pptx` | keep the slides, look through the rest |

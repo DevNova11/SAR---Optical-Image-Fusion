@@ -1,17 +1,12 @@
-/* CRCD-Net web app: a quiet graphite console for 31 patches of Earth.
-   Neutral greys, hairline panels and one blue accent for actions, selection and focus; nothing else is coloured
-   except data (series, classes, change types, priority levels) and status (ok, warning, error), and a colour always
-   rides with a label. Imagery sits in dark screens with four registration ticks, in both themes. Dark first, a light
-   theme one click away.
-   Type: IBM Plex Sans (self-hosted, variable weight) for prose, labels and titles; IBM Plex Mono for measurement
-   (readouts, table numbers, dates, coordinates, figure numbers) and for code-like strings (run IDs, cache keys,
-   file names), so every number lines up and reads as an instrument value.
-   Series colours (fusion blue, Gaussian orange, no-fill aqua, reference grey) live in src/lib/colors.ts and match
-   dashboard/charts.py; they were validated against both chart surfaces with the dataviz palette checker. */
+/* CRCD-Net web app: a photo-interpreter's table. Satellite images are prints mounted on neutral grey card (white
+   border, neatline, fiducial ticks, place, date and scale in the margin); the interface around them is black ink.
+   Colour belongs to the evidence: the images, the class maps, and one fixed colour per method (lib/colors.ts). Ochre
+   is kept for "outside the study" and "not evaluated".
+   Type: Commissioner (self-hosted, variable), its flared cut for titles, tabular figures only where digits line up.
+   Small corners, hairlines, one soft shadow under a print. No glass, no gradients, nothing that moves on scroll.
 
-/* Split into one file per section on 2026-12-08 (no rule changed). Order matters: later files win ties.
-   Shared: tokens, base, shell, page, controls, imagery, tables, charts, maps, responsive.
-   One page each: explorer, home, change, provenance, results, live. */
+   Order matters: later files win ties. Shared: tokens, base, shell, page, controls, imagery, tables, charts, maps.
+   One page each: home, explorer, change, provenance, results, live. Print and forced colours: responsive. */
 @import './tokens.css';
 @import './base.css';
 @import './shell.css';
@@ -21,10 +16,10 @@
 @import './tables.css';
 @import './charts.css';
 @import './maps.css';
-@import './explorer.css';
 @import './home.css';
+@import './explorer.css';
 @import './change.css';
 @import './provenance.css';
 @import './results.css';
-@import './responsive.css';
 @import './live.css';
+@import './responsive.css';

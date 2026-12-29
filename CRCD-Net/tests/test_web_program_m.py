@@ -72,7 +72,8 @@ def test_cells_are_copied_and_a_broken_file_only_drops_its_cell(cfg):
                            "source": "logs/postP5/stats/rcm_pairs_m3_long3k_sardrop_s0_vs_base.json"}]
     assert [(c["seed"], c["value"]) for c in m3["radar"]] == [(0, 0.437)]  # the candidate-vs-Stage-A claim, not vs Gaussian
     assert m2["real"] == [] and m2["reasons"] == ["s0: val PSNR -0.253 dB below the baseline"]
-    assert m3["recipe"] == "3000 iterations, radar dropout 0.2"
+    assert m3["recipe"] == "Trained twice as long, radar sometimes hidden"
+    assert m3["detail"] == "3000 iterations, radar dropout 0.2"
     assert [(c["seed"], c["value"], c["verdict"]) for c in m3["landcover"]] == [(0, 0.0175, "suggestive")]  # mIoU, not a class
     assert m2["landcover"] == []
     assert any("rcm_pairs_m3_long3k_sardrop_s1" in e["file"] for e in r["errors"])

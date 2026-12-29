@@ -1,4 +1,4 @@
-"""Review findings 1 and 2 (docs/review_findings.md): composite SSIM, and a P2 downstream classifier for fusion evals."""
+"""Review findings 1 and 2 (docs/notes/review_findings.md): composite SSIM, and a P2 downstream classifier for fusion evals."""
 import os
 import sys
 

@@ -133,7 +133,8 @@ def _unexpected(exc: Exception):
     if isinstance(exc, HTTPException):
         return jsonify({"error": exc.description, "status": exc.code}), exc.code
     current_app.logger.exception("web API error")
-    return jsonify({"error": f"{type(exc).__name__}: {exc}"[:400], "status": 500}), 500
+    said = f"{type(exc).__name__}: {exc}".replace(_cfg().root + os.sep, "")  # paths as the repository names them
+    return jsonify({"error": said[:400], "status": 500}), 500
 
 
 def _png(path: str):
@@ -192,7 +193,7 @@ def layer(aoi, date, layer):
         raise CAT.NotFound(f"unknown layer; choose one of {list(R.LAYERS)}")
     d = C.ensure_dir(cfg.cache_dir, "layers", aoi, date)
     path = os.path.join(d, f"{layer}.png")
-    src = CAT.source_mtime(cfg, aoi, date)
+    src = max(CAT.source_mtime(cfg, aoi, date), R.CODE_MTIME)  # a changed export or a changed way of drawing it
 
     def stale():
         return not os.path.exists(path) or os.path.getmtime(path) < src
@@ -321,7 +322,7 @@ def _compare_zip(key: str):
     real = st.get("mode") == "real"
     rinfo = man.get("real") or {}
 
-    def named(kind, path):  # "path (Stage A winner, seed 0; the study's model)"
+    def named(kind, path):  # "path (Final model, seed 0; the study's model)"
         if not path:
             return "none"
         dsc = CMP.describe_checkpoint(kind, path)

@@ -1,0 +1,25 @@
+{
+  "aoi": "madikeri_forest_town",
+  "t": "2023-11-17",
+  "t_ref": "2023-11-12",
+  "gap_days": -5,
+  "bounds": [
+    12.399880885292584,
+    75.71988069507913,
+    12.44013870539094,
+    75.76019776159846
+  ],
+  "width": 437,
+  "height": 444,
+  "hidden": 0.4838,
+  "psnr_model": 21.98,
+  "psnr_blur": 21.21,
+  "ckpt": "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt",
+  "pairs": 24,
+  "rank": 13,
+  "middle_ranks": [
+    12,
+    13
+  ],
+  "gain_mean_3_seeds": 0.7
+}

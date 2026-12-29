@@ -1,171 +1,208 @@
-import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
-import { Map as MapLibreMap, NavigationControl, ScaleControl, type GeoJSONSource, type ImageSource } from 'maplibre-gl'
-import './setup' // the worker URL, set once before the first map (kept out of the main bundle)
-import { useEffect, useRef, useState } from 'react'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { FadeImg } from '../components/ImageTile'
+import { BasemapCredit, Print } from '../components/Print'
 import type { Bounds } from '../lib/api'
-import { useTheme } from '../lib/theme'
-import { watchOverlay, type OverlayState } from './overlay'
-import { boundsPolygon, ESRI_IMAGERY, imageCoords } from './tiles'
+import { fitRect, metresPerPx, scaleBar } from '../lib/scale'
+import { still } from '../lib/view'
+import type { OverlayState } from './overlay'
+import { ZoomButtons } from './ZoomButtons'
 
-const REDUCED = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
-const BASE: StyleSpecification = {
-  version: 8,
-  sources: { imagery: ESRI_IMAGERY },
-  layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#0c0c0e' } },
-    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-fade-duration': 200 } },
-  ],
+export interface MapPicture {
+  url: string | null
+  /** what it shows, also its alternative text */
+  label: string
+  /** a label map: drawn as true pixels */
+  pixels?: boolean
+  /** the part of the frame it may cover (a CSS clip-path), for a divider */
+  clip?: string
+  /** greyed, so that what lies over it stands out */
+  dim?: boolean
 }
 
-/** Satellite basemap with one server-rendered PNG laid over the scene extent (nearest-neighbour: true pixels).
- *  The overlay is placed on the scene's WGS84 bounding box; for a ~4 km UTM scene the skew is under a pixel. */
-export interface MapControls {
-  nav?: boolean
-  scale?: boolean
-  attribution?: boolean
-}
+/** Room left around the scene when it is fitted, so its surroundings show where it is. */
+const PAD = 20
 
+/** A scene as a print you can zoom and pan, on a satellite basemap. One map draws the surroundings; the scene's own
+ *  pictures are plain images laid over it and moved with the camera. So they are on screen at once (the map joins
+ *  when it is ready), they change without a blank frame, and a divider between two of them is a clip, not a second
+ *  map. The scale in the margin follows the zoom. Without WebGL the pictures still show. */
 export function SceneMap({
   bounds,
-  overlay,
-  opacity = 0.9,
+  scene,
+  pictures,
+  opacity = 1,
   label,
-  fit = true,
-  controls = { nav: true, scale: true, attribution: true },
-  onMap,
-  onOverlay,
-  style,
+  strip,
+  className,
+  frame,
+  onPicture,
+  onPick,
+  children,
 }: {
   bounds: Bounds | null
-  overlay: string | null
+  /** names the place: when it changes the old pictures go at once instead of fading into another site's */
+  scene: string
+  pictures: MapPicture[]
   opacity?: number
   label: string
-  /** fly to the scene extent when it changes (a follower map in a swipe leaves this to its leader) */
-  fit?: boolean
-  controls?: MapControls
-  /** the MapLibre instance once created, and null when it is removed */
-  onMap?: (m: MapLibreMap | null) => void
-  /** whether the picture named by `overlay` is the one on show (it is hidden until it is in) */
-  onOverlay?: (s: OverlayState) => void
-  style?: React.CSSProperties
+  strip: ReactNode
+  className?: string
+  frame?: RefObject<HTMLDivElement | null>
+  onPicture?: (index: number, state: OverlayState) => void
+  /** a click on the scene, as shares of its width and height from the top left corner */
+  onPick?: (x: number, y: number) => void
+  children?: ReactNode
 }) {
-  const theme = useTheme()
-  const el = useRef<HTMLDivElement>(null)
+  const own = useRef<HTMLDivElement>(null)
+  const box = frame ?? own
+  const host = useRef<HTMLDivElement>(null)
+  const layers = useRef<(HTMLDivElement | null)[]>([])
+  const bar = useRef<HTMLElement>(null)
+  const dist = useRef<HTMLSpanElement>(null)
   const map = useRef<MapLibreMap | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const at = useRef(bounds)
+  at.current = bounds
+  const pick = useRef(onPick)
+  pick.current = onPick
+  const [ready, setReady] = useState(false)
+  const [away, setAway] = useState(false) // the visitor moved the map: offer the way back
+  const moved = useRef(false)
 
-  useEffect(() => {
-    if (!el.current) return
-    let m: MapLibreMap
-    try {
-      m = new MapLibreMap({
-        container: el.current,
-        style: BASE,
-        center: bounds ? [(bounds[1] + bounds[3]) / 2, (bounds[0] + bounds[2]) / 2] : [78, 17],
-        zoom: bounds ? 12 : 4,
-        attributionControl: controls.attribution === false ? false : { compact: true },
-        maxPitch: 0,
-        dragRotate: false,
-        // the wheel scrolls the page; Ctrl + wheel (or two fingers) zooms, as on the Home globe
-        cooperativeGestures: true,
-      })
-    } catch {
-      setFailed(true)
-      return
+  const place = useCallback(() => {
+    const b = at.current
+    const el = box.current
+    if (!b || !el) return
+    let r: { x: number; y: number; w: number; h: number }
+    if (map.current) {
+      const p = map.current.project([b[1], b[2]])
+      const q = map.current.project([b[3], b[0]])
+      r = { x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y }
+    } else r = fitRect(b, el.clientWidth, el.clientHeight, PAD)
+    for (const d of layers.current) {
+      if (!d) continue
+      d.style.transform = `translate(${r.x}px, ${r.y}px)`
+      d.style.width = `${r.w}px`
+      d.style.height = `${r.h}px`
     }
-    m.touchZoomRotate.disableRotation()
-    if (controls.nav !== false) m.addControl(new NavigationControl({ showCompass: false }), 'bottom-right')
-    if (controls.scale !== false) m.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
-    // Ready once the style is in. 'load' alone also waits for every basemap tile, so a single stalled imagery tile
-    // used to hold back the scene overlay, its outline and the zoom to the scene.
-    const ready = () => setLoaded(true)
-    m.once('style.load', ready)
-    m.once('load', ready)
-    map.current = m
-    onMap?.(m)
-    return () => {
-      onMap?.(null)
-      m.remove()
-      map.current = null
-      setLoaded(false)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const s = scaleBar(metresPerPx(b, r.w))
+    if (!s || !bar.current || !dist.current) return
+    bar.current.style.width = `${s.px}px`
+    dist.current.textContent = s.label
+  }, [box])
+
+  const fit = useCallback((duration = 0) => {
+    const b = at.current
+    moved.current = false
+    setAway(false)
+    if (b)
+      map.current?.fitBounds(
+        [
+          [b[1], b[0]],
+          [b[3], b[2]],
+        ],
+        { padding: PAD, duration: still() ? 0 : duration, essential: true },
+      )
   }, [])
 
-  useEffect(() => {
-    const m = map.current
-    if (!m || !loaded) return
-    m.setPaintProperty('imagery', 'raster-brightness-max', theme === 'dark' ? 0.78 : 1)
-    m.setPaintProperty('imagery', 'raster-saturation', theme === 'dark' ? -0.2 : 0)
-  }, [theme, loaded])
+  // every render may bring a new picture that has no place yet
+  useLayoutEffect(place)
 
-  // extent outline + camera
+  const known = !!bounds
   useEffect(() => {
-    const m = map.current
-    if (!m || !loaded || !bounds) return
-    const data = boundsPolygon(bounds)
-    const src = m.getSource('extent') as GeoJSONSource | undefined
-    if (src) src.setData(data)
-    else {
-      m.addSource('extent', { type: 'geojson', data })
-      m.addLayer({ id: 'extent', type: 'line', source: 'extent', paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-opacity': 0.9 } })
+    if (!known || !host.current) return
+    let gone = false
+    const start = async () => {
+      const { createBasemap } = await import('./basemap').catch(() => ({ createBasemap: null }))
+      if (gone || !host.current || !at.current || !createBasemap) return
+      let m: MapLibreMap
+      try {
+        m = createBasemap(host.current, at.current, PAD, label)
+      } catch {
+        return // no WebGL: the pictures stay, without surroundings or zoom
+      }
+      map.current = m
+      const leave = () => {
+        if (moved.current) return
+        moved.current = true
+        setAway(true)
+      }
+      m.on('move', place)
+      m.on('click', (e) => {
+        const b = at.current
+        if (!b || !pick.current) return
+        const x = (e.lngLat.lng - b[1]) / (b[3] - b[1])
+        const y = (b[2] - e.lngLat.lat) / (b[2] - b[0])
+        if (x >= 0 && x < 1 && y >= 0 && y < 1) pick.current(x, y)
+      })
+      m.on('dragstart', leave)
+      m.on('zoomstart', (e) => {
+        if ((e as { originalEvent?: unknown }).originalEvent) leave()
+      })
+      m.on('resize', () => (moved.current ? place() : fit()))
+      place()
+      setReady(true)
     }
-    if (!fit) return
-    m.fitBounds(
-      [
-        [bounds[1], bounds[0]],
-        [bounds[3], bounds[2]],
-      ],
-      { padding: 40, duration: REDUCED ? 0 : 900, essential: false, maxZoom: 15.5 },
-    )
-  }, [bounds, loaded, fit])
+    // the pictures first; the map when the browser has a moment
+    const idle = typeof window.requestIdleCallback === 'function'
+    const id = idle ? window.requestIdleCallback(start, { timeout: 700 }) : window.setTimeout(start, 250)
+    return () => {
+      gone = true
+      if (idle) window.cancelIdleCallback(id)
+      else window.clearTimeout(id)
+      map.current?.remove()
+      map.current = null
+      setReady(false)
+    }
+    // the map is made once; the effects below move it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [known])
 
-  const cb = useRef({ onOverlay, opacity })
+  const where = bounds?.join()
   useEffect(() => {
-    cb.current = { onOverlay, opacity }
-  })
-
-  // the overlay image: only a new picture (or place) loads one, never a change of opacity
-  useEffect(() => {
-    const m = map.current
-    if (!m || !loaded) return
-    const show = (s: OverlayState) => {
-      // a removed map has no style left to change
-      if (map.current === m && m.getLayer('overlay')) m.setLayoutProperty('overlay', 'visibility', s === 'ready' ? 'visible' : 'none')
-      cb.current.onOverlay?.(s)
-    }
-    const src = m.getSource('overlay') as ImageSource | undefined
-    if (!overlay || !bounds) {
-      if (m.getLayer('overlay')) m.setLayoutProperty('overlay', 'visibility', 'none')
-      cb.current.onOverlay?.('ready') // nothing to wait for
-      return
-    }
-    const coordinates = imageCoords(bounds)
-    if (src) return watchOverlay(src, () => void src.updateImage({ url: overlay, coordinates }), show)
-    else {
-      m.addSource('overlay', { type: 'image', url: overlay, coordinates })
-      m.addLayer(
-        { id: 'overlay', type: 'raster', source: 'overlay', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 250, 'raster-opacity': cb.current.opacity } },
-        m.getLayer('extent') ? 'extent' : undefined,
-      )
-      return watchOverlay(m.getSource('overlay') as ImageSource, () => {}, show) // adding the source started the load
-    }
-  }, [overlay, bounds, loaded])
+    fit()
+    place()
+  }, [where, fit, place])
 
   useEffect(() => {
-    const m = map.current
-    if (m && loaded && m.getLayer('overlay')) m.setPaintProperty('overlay', 'raster-opacity', opacity)
-  }, [opacity, loaded])
+    const el = box.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => !map.current && place())
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [box, place])
+
+  const zoom = (by: 1 | -1) => {
+    moved.current = true
+    setAway(true)
+    map.current?.easeTo({ zoom: map.current.getZoom() + by, duration: still() ? 0 : 260, essential: true })
+  }
 
   return (
-    <div ref={el} className="map" role="region" aria-label={label} style={style}>
-      {failed && (
-        <div className="row small muted" style={{ position: 'absolute', inset: 0, justifyContent: 'center', padding: 24, textAlign: 'center' }}>
-          Map unavailable (WebGL is off). The image panels below show the same layers.
+    <Print
+      className={`scene${className ? ` ${className}` : ''}`}
+      frame={box}
+      strip={strip}
+      credit={<BasemapCredit />}
+      scale={
+        <span className="scale">
+          <i ref={bar} aria-hidden />
+          <span ref={dist} />
+        </span>
+      }
+    >
+      <div ref={host} className="map" role="region" aria-label={label} />
+      {pictures.map((p, i) => (
+        <div className="scene-layer" key={i} style={p.clip ? { clipPath: p.clip } : undefined}>
+          <div className={`scene-box${i === 0 ? ' edge' : ''}${p.dim ? ' dim' : ''}`} ref={(el) => void (layers.current[i] = el)} style={{ opacity }}>
+            {p.url && <FadeImg key={scene} src={p.url} alt={p.label} pixels={p.pixels} onState={(s) => onPicture?.(i, s === 'ok' ? 'ready' : s === 'error' ? 'failed' : 'loading')} />}
+          </div>
         </div>
+      ))}
+      {children}
+      {ready && (
+        <ZoomButtons onZoom={zoom} onReset={() => fit(500)} away={away} whole="Show the whole scene" />
       )}
-    </div>
+    </Print>
   )
 }

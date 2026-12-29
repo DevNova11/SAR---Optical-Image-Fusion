@@ -1,375 +1,343 @@
 ---
 name: CRCD-Net web app
-description: A quiet graphite console for 31 patches of Earth, where radar fills the cloud gaps in optical imagery.
+description: A photo-interpreter's table. Satellite images are prints on neutral grey card, everything around them is ink.
 colors:
-  ground: "#0c0c0e"
-  ground-2: "#111114"
-  panel: "#151518"
-  panel-2: "#1b1b1f"
-  line: "#25252b"
-  line-2: "#34343b"
-  field-line: "#6a6a74"
-  ink: "#ececef"
-  ink-2: "#a9a9b3"
-  ink-3: "#96969f"
-  accent: "#2f6ae0"
-  accent-hover: "#2a63d6"
-  accent-ink: "#85adff"
-  on-accent: "#ffffff"
-  accent-soft: "rgba(61, 123, 245, 0.13)"
-  accent-line: "rgba(133, 173, 255, 0.5)"
-  link: "#85adff"
-  focus: "#85adff"
-  ok: "#46b884"
-  bad: "#f07470"
-  warn: "#e0a447"
-  warn-ink: "#e8b25e"
-  warn-line: "rgba(224, 164, 71, 0.45)"
-  warn-soft: "rgba(224, 164, 71, 0.08)"
-  screen: "#08080a"
-  screen-line: "#232328"
-  tick: "rgba(236, 236, 240, 0.45)"
-  light-ground: "#f6f6f7"
-  light-panel: "#ffffff"
-  light-line: "#e3e3e7"
-  light-ink: "#17171a"
-  light-ink-2: "#4d4d57"
-  light-ink-3: "#686872"
-  light-accent: "#2563eb"
-  light-accent-hover: "#1d4ed8"
-  light-warn-ink: "#8a5a10"
+  card: "#e7e8e4"
+  shade: "#dadcd5"
+  mount: "#cdcfc8"
+  sheet: "#fbfbf9"
+  ink: "#171815"
+  ink-2: "#454740"
+  ink-3: "#55574f"
+  act: "#171815"
+  act-hover: "#41443b"
+  on-act: "#fbfbf9"
+  line: "#b1b3ab"
+  field-line: "#6f7168"
+  grid: "#d0d2cb"
+  model: "#1d5cae"
+  focus: "#1d5cae"
+  warn-ink: "#714500"
+  warn-ground: "#f0dfb0"
+  warn-line: "#b98a2c"
+  bad: "#a3221c"
+  void: "#0e0f0d"
+  series-fusion: "#1f62b8"
+  series-gaussian: "#cf5a14"
+  series-no-fill: "#12896a"
+  series-mean: "#a87400"
+  series-5: "#b43f78"
+  series-6: "#0080a4"
+  series-7: "#6250d6"
+  series-8: "#c2373a"
+  series-reference: "#6f7168"
+  agrees: "#33bf59"
+  disagrees: "#d93333"
+  dark-card: "#1d1e1b"
+  dark-shade: "#2a2b27"
+  dark-mount: "#2b2c28"
+  dark-sheet: "#363732"
+  dark-ink: "#eeefe9"
+  dark-ink-2: "#c3c5bc"
+  dark-ink-3: "#a9aba1"
+  dark-act-hover: "#cfd1c8"
+  dark-line: "#4a4c45"
+  dark-field-line: "#8b8d83"
+  dark-grid: "#34352f"
+  dark-model: "#8ab6f5"
+  dark-warn-ink: "#edbd62"
+  dark-warn-ground: "#3b301a"
+  dark-warn-line: "#8a6a2a"
+  dark-bad: "#f49a92"
+  dark-series-fusion: "#4a8fe8"
+  dark-series-gaussian: "#dd6a35"
+  dark-series-no-fill: "#25a37a"
+  dark-series-mean: "#c08c1e"
+  dark-series-5: "#d8628f"
+  dark-series-6: "#2aa3b8"
+  dark-series-7: "#9085e9"
+  dark-series-8: "#e06060"
+  dark-series-reference: "#b4b6ac"
 typography:
   display:
-    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "clamp(34px, 3.5vw, 52px)"
-    fontWeight: 660
-    lineHeight: 1.02
-    letterSpacing: "-0.028em"
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(36px, 3.95vw, 62px)"
+    fontWeight: 720
+    lineHeight: 1.05
+    letterSpacing: "-0.014em"
+    fontVariation: "'FLAR' 100"
   headline:
-    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "30px"
-    fontWeight: 650
-    lineHeight: 1.06
-    letterSpacing: "-0.024em"
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(30px, 2.9vw, 42px)"
+    fontWeight: 720
+    lineHeight: 1.08
+    letterSpacing: "-0.014em"
+    fontVariation: "'FLAR' 100"
   title:
-    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, sans-serif"
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "27px"
+    fontWeight: 700
+    lineHeight: 1.16
+    letterSpacing: "-0.014em"
+    fontVariation: "'FLAR' 100"
+  claim:
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
     fontSize: "22px"
-    fontWeight: 620
-    lineHeight: 1.18
-    letterSpacing: "-0.016em"
+    fontWeight: 600
+    lineHeight: 1.32
   title-s:
-    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "17px"
-    fontWeight: 620
-    lineHeight: 1.12
-    letterSpacing: "-0.01em"
-  body:
-    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "16px"
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "19px"
+    fontWeight: 640
+    lineHeight: 1.28
+    letterSpacing: "-0.005em"
+  lede:
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "18px"
     fontWeight: 400
     lineHeight: 1.5
-    fontFeature: "tnum"
-  label:
-    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "14px"
-    fontWeight: 580
-    lineHeight: 1.35
-  caption:
-    fontFamily: "IBM Plex Sans Variable, IBM Plex Sans, system-ui, sans-serif"
-    fontSize: "12px"
-    fontWeight: 560
-    lineHeight: 1.35
-  readout:
-    fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, Menlo, Consolas, monospace"
-    fontSize: "22.5px"
-    fontWeight: 500
-    lineHeight: 1.15
-    letterSpacing: "-0.01em"
-    fontFeature: "tnum"
-  mono:
-    fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, Menlo, Consolas, monospace"
-    fontSize: "12.5px"
+  body:
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "17px"
     fontWeight: 400
-    letterSpacing: "0em"
-    fontFeature: "tnum"
+    lineHeight: 1.5
+  control:
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 600
+    lineHeight: 1.2
+  label:
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.3
+  fine:
+    fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
+    fontSize: "13.5px"
+    fontWeight: 400
+    lineHeight: 1.45
 rounded:
-  xs: "4px"
-  sm: "6px"
-  md: "8px"
-  lg: "10px"
-  xl: "14px"
-  pill: "999px"
+  tick: "1px"
+  tag: "2px"
+  control: "3px"
 spacing:
-  s-1: "4px"
-  s-2: "8px"
-  s-3: "12px"
-  s-4: "16px"
-  s-5: "24px"
-  s-6: "32px"
-  s-7: "52px"
-  s-8: "80px"
+  s1: "4px"
+  s2: "8px"
+  s3: "12px"
+  s4: "18px"
+  s5: "28px"
+  s6: "44px"
+  s7: "72px"
+  s8: "108px"
 components:
+  button:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 18px"
+    height: "42px"
+  button-hover:
+    backgroundColor: "{colors.shade}"
   button-primary:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.on-accent}"
-    typography: "{typography.label}"
-    rounded: "{rounded.sm}"
-    height: "42px"
+    backgroundColor: "{colors.act}"
+    textColor: "{colors.on-act}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
     padding: "0 18px"
+    height: "42px"
   button-primary-hover:
-    backgroundColor: "{colors.accent-hover}"
-  button-secondary:
-    backgroundColor: "{colors.panel}"
+    backgroundColor: "{colors.act-hover}"
+  button-primary-disabled:
+    backgroundColor: "{colors.shade}"
+    textColor: "{colors.ink-3}"
+  field:
+    backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink}"
-    typography: "{typography.label}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
+    padding: "0 12px"
     height: "42px"
-    padding: "0 18px"
-  button-secondary-hover:
-    backgroundColor: "{colors.panel-2}"
-  button-small:
-    rounded: "{rounded.sm}"
-    height: "34px"
-    padding: "0 13px"
-  segmented-track:
-    backgroundColor: "{colors.ground-2}"
-    rounded: "{rounded.md}"
-    padding: "3px"
-  segmented-option:
-    textColor: "{colors.ink-2}"
-    rounded: "{rounded.sm}"
-    height: "32px"
-    padding: "0 13px"
-  segmented-thumb:
-    backgroundColor: "{colors.panel-2}"
+  segment:
+    backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-  chip-toggle:
-    textColor: "{colors.ink-2}"
-    rounded: "{rounded.sm}"
-    height: "36px"
+    rounded: "{rounded.control}"
+    padding: "0 15px"
+    height: "40px"
+  segment-selected:
+    backgroundColor: "{colors.act}"
+    textColor: "{colors.on-act}"
+  chip:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
     padding: "0 13px 0 10px"
-  chip-toggle-on:
-    backgroundColor: "{colors.accent-soft}"
-    textColor: "{colors.ink}"
-  select:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    typography: "{typography.label}"
-    rounded: "{rounded.sm}"
-    height: "42px"
-    padding: "0 36px 0 12px"
-  panel:
-    backgroundColor: "{colors.panel}"
-    rounded: "{rounded.lg}"
-    padding: "24px"
-  caveat:
-    backgroundColor: "{colors.ground-2}"
+    height: "38px"
+  print:
+    backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink-2}"
-    rounded: "{rounded.lg}"
-    padding: "13px 16px"
+    padding: "14px 32px 0"
+  tag:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.tag}"
+    padding: "4px 10px 5px"
   callout-warn:
-    backgroundColor: "{colors.warn-soft}"
+    backgroundColor: "{colors.warn-ground}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    padding: "13px 16px"
-  takeaway:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    padding: "16px 18px"
-  badge:
-    backgroundColor: "{colors.ground-2}"
-    textColor: "{colors.ink-2}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.xs}"
-    height: "24px"
-    padding: "0 9px"
-  station:
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "8px 10px"
-  station-current:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-  image-screen:
-    backgroundColor: "{colors.screen}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
 ---
 
 # Design System: CRCD-Net web app
 
 ## Overview
 
-**Creative North Star: "The Quiet Graphite Console"**
+**Creative North Star: "The Photo-Interpreter's Table"**
 
-A research instrument for a narrated demo: graphite neutrals, flat panels drawn with hairlines, and one blue that means "you can act here" or "this is selected". Nothing else on the screen is coloured except data (series, land-cover classes, change types, priority levels) and status (ok, warning, error), and a colour always rides with a label. Imagery sits in near-black screens with four registration ticks, dark in both themes, like a monitor in a lit room. Dark is the default; a light theme is one click away in the rail and serves as the projector fallback.
+Before a satellite image was a layer on a screen it was a print: white border, thin neatline, fiducial ticks, and a margin that said where it was, when it was taken and at what scale. Interpreters mounted such prints in pairs on neutral grey card and wrote their reading beside them. The app is that table. Every satellite image is a print, the page is the card, and the interface is black ink.
 
-The pages are calm and evidence-first. Every page leads with its answer, then carries exactly one standing caveat, then numbered figures ("Fig. 1" in mono), and puts method detail in collapsed disclosures. Density is moderate: a 208px rail, a 1380px content cap, prose held to about 65ch, numbers in IBM Plex Mono so they line up and read as instrument values.
+The card is neutral grey for a reason: colours are judged against what surrounds them. Strong colour therefore appears only in the evidence, which is the imagery, the class maps and one fixed colour for each method. Buttons, selection, titles and rules are ink. A dark variant of the same table is one click away; light is the default because the app is shown on a projector in a lit room.
 
-Home is the one place the console raises its voice: a dark night stage with the NASA Black Marble globe, a 52px headline and the site list in a frosted panel. Every other page is an operating surface (Explorer, Change, Provenance, Any area) or a reading surface (Evaluation). The system replaces two discarded looks, a light keynote sheet with system fonts and a navy-and-amber night ground station; neither returns.
+Nothing here performs. A picture changes by cross-fading in place, a page fades in where the old one stood, and nothing slides in on scroll, plays by itself or floats.
 
 **Key Characteristics:**
-- Near-black graphite ground (dark default) and a neutral light theme behind `[data-theme='light']`.
-- One blue accent for action, selection and focus; the amber is reserved for "not evaluated" and "outside the study".
-- Hairline structure (1px lines) instead of nested boxes; shadows only on floating things.
-- IBM Plex Sans for words, IBM Plex Mono for measurement; 12px floor.
-- Imagery always in dark screens with corner registration ticks.
-- Motion is small and physical (spring-driven thumbs and disclosures) and turns off under reduced motion.
+- Prints on neutral grey card: white border, neatline, ticks, place, date and a true scale in the margin
+- Ink for words, actions and selection; colour only for evidence
+- One humanist sans family; its flared cut for titles, its plain cut for everything else
+- Hairlines and space group the content; there are no cards
+- Corners of 1 to 3px, never a pill
+- Working pages put the print on the left and one column of controls and answers on the right
 
 ## Colors
 
-Graphite neutrals carry the whole interface; one cobalt blue does the acting and one amber does the warning, and each has a single job.
+Neutral greys with a trace of green and one black; every other colour is data.
 
 ### Primary
-- **Console Blue** (accent; light theme Light Console Blue): filled primary buttons with white text, the current station's outline, the segmented thumb's edge, the slider track, the active underline tab, selected tiles and table rows (as Accent Wash), toggle-chip checks. Hover darkens (accent-hover) so white text stays above 4.5:1.
-- **Signal Blue Ink** (accent-ink, link, focus): blue used as text or line on the dark ground: links, "Fig. N" numbers, the readout value beside a field label, focus rings, the current station's icon.
-- **Accent Wash / Accent Line** (accent-soft, accent-line): the selected-but-not-filled state: pressed chips, picked and best table rows, the takeaway's border, the segmented thumb's border.
+- **Ink** (`act`, `ink`): the primary button, the selected segment, the ticked box, the bar under the current page, slider thumbs, headings and body text.
 
 ### Secondary
-- **Sodium Amber** (warn, warn-ink, warn-line, warn-soft): only on the warn Callout, warn tags and the notice box, and on live-area dots. It means one of two things: a result that was never evaluated (Provenance's rule-based screening) or data from outside the study (Any area, live areas), plus empty or failed states.
+- **Model blue** (`model`, `series-fusion`): the trained model's fill, in words and in charts, and nothing else. Keyboard focus shares the hue, because no other colour is free to be noticed.
+- **Method and series colours** (`series-*`): Gaussian fill is orange, no fill is green, mean fill is ochre-brown, and further runs take the next slots in order. A colour belongs to a method on every page and never moves with a filter or a rank. References (the true image, earlier networks) are grey.
+
+### Tertiary
+- **Ochre** (`warn-*`): two meanings only, "outside the study" (areas pulled on request) and "never evaluated" (rule-based screening).
+- **Error red** (`bad`): a request that failed or a value that cannot be used.
+- **Agreement green and red** (`agrees`, `disagrees`): the agreement maps in the Explorer, always with their key.
+- Land-cover classes and change types take their colours from the API, so the app, the exported maps and the paper match.
 
 ### Neutral
-- **Graphite Ground** (ground): the page.
-- **Rail Graphite** (ground-2): the rail, the inset tracks of segmented controls and steppers, the caveat box, badges.
-- **Panel Graphite / Raised Graphite** (panel, panel-2): flat panels; panel-2 for hover and the segmented thumb.
-- **Hairline / Strong Hairline** (line, line-2): all structure; line-2 for button and chip borders and table heads.
-- **Field Edge** (field-line): select and search borders, kept above 3:1.
-- **Ink / Ink 2 / Ink 3** (ink, ink-2, ink-3): text, secondary text, quiet labels; ink-3 was lifted to 6.1:1 on the panel for the projector.
-- **Screen Black / Screen Line / Tick** (screen, screen-line, tick): imagery screens, identical in both themes.
-- **Status** (ok, bad): the API lamp, ok tags, error notices.
-
-Light theme values (light-*) follow the same roles: #f6f6f7 ground, white panels, #e3e3e7 hairlines, #17171a ink, #2563eb accent, and the amber deepened to #8a5a10 for text.
-
-### Data colours (from `src/lib/colors.ts`, not CSS tokens)
-A method keeps one colour everywhere: fusion blue, Gaussian-fill orange, no-fill / cloud-aware aqua, mean-fill yellow, references (true optical, Dynamic World) neutral grey; further fusion runs take magenta, violet, red, green. Two validated slot sets exist, one per theme (dark: #3987e5, #d95926, #199e70, #c98500, ...; light: #2a78d6, #eb6834, #1baf7a, #eda100, ...). Site splits: validation in accent blue (#5b93ff dark / #2563eb light), training in light neutral, live areas in amber.
+- **Card** (`card`): the page. **Shade** (`shade`): hover and quiet fills. **Mount** (`mount`): behind the large print on Home, and a picture that has not arrived.
+- **Sheet** (`sheet`): print borders, form fields, tags on a picture. White means paper you can write on or a print, nothing else.
+- **Line** (`line`) separates; **field line** (`field-line`) outlines something you can operate.
+- **Ink 2** (`ink-2`) is supporting text, **ink 3** (`ink-3`) the quietest words; both stay above 5:1 on the card.
 
 ### Named Rules
-**The One Blue Rule.** Blue means action, selection or focus, nothing else. It is never decoration, never a heading colour, never a background wash outside a selected state.
+**The Evidence Owns the Colour Rule.** If a coloured element is not an image, a class, a method or one of the two ochre warnings, it should be ink.
 
-**The Amber Means Not-Evidence Rule.** Amber marks only what is not evaluated or outside the study. A standing note about how to read a number is grey (Caveat), never amber.
-
-**The Labelled Colour Rule.** A colour never carries meaning alone: every swatch, dot, series and status tag has its name beside it.
+**The Paper Rule.** The off-white sheet is for prints, fields and tags. A white panel that merely holds content does not belong.
 
 ## Typography
 
-**Body Font:** IBM Plex Sans Variable (self-hosted via @fontsource-variable, with IBM Plex Sans, system-ui fallbacks)
-**Label/Mono Font:** IBM Plex Mono 400 and 500 (with ui-monospace, Cascadia Mono, Menlo, Consolas)
+**Display Font:** Commissioner Variable, flared cut (with Segoe UI, system-ui)
+**Body Font:** Commissioner Variable, plain cut (with Segoe UI, system-ui)
 
-**Character:** One humanist-grotesque family at fractional variable weights (520 to 660) for every word, and its mono sibling for every measurement, so the page reads as prose plus instrument readouts. Headings run tight (-0.01 to -0.028em) and balanced; body sets tabular figures globally.
+**Character:** One humanist sans with an axis from plain to flared. The flare gives titles the cut of lettering on a map sheet without bringing in a second family.
 
 ### Hierarchy
-- **Display** (660, clamp(34px, 3.5vw, 52px), 1.02): Home's stage headline only.
-- **Headline** (650, 30px, 1.06): page titles and the study-site name in the site header.
-- **Title** (620, 22px, 1.18): figure titles, led by a mono "Fig. N" in accent-ink at max(13px, 0.66em). Home's section heads run 650 at clamp(22px, 2vw, 28px).
-- **Title S** (620, 17px): small figure titles, finding claims, the takeaway claim (600, 17.5px).
-- **Body** (400, 16px, 1.5): page subs and prose, capped at 65ch; ledes at 17px.
-- **Label** (580, 14px): buttons, field labels, station names, selects, captions and caveats (14px, 1.5).
-- **Caption** (560, 12 to 13.5px): segmented options and chips (12.5px), table heads (12.5px), badges, stat labels, rail group labels and credits (12px). 12px is the floor.
-- **Readout** (Plex Mono 500, 22.5px): stat values. Table numbers, coordinates, dates in readouts, run IDs and cache keys use Plex Mono at 12.5 to 13px (.num at 0.94em, code strings at 0.88em).
+- **Display** (720, clamp(36px, 3.95vw, 62px), 1.05): Home's headline only.
+- **Headline** (720, clamp(30px, 2.9vw, 42px), 1.08): the page title, which is the site's name on working pages.
+- **Title** (700, 27px, 1.16): a section.
+- **Claim** (600, 22px, 1.32; 20px on a phone and above a print): the one sentence that states a result, next to the figure that shows it. The titles of the working panels share its size.
+- **Title S** (640, 19px, 1.28): a panel or a finding.
+- **Lede** (400, 18px, 1.5) and **Body** (400, 17px, 1.5): running text, 62 to 72 characters a line.
+- **Control** (600, 16px, 1.2): buttons, segments, fields.
+- **Label** (600, 15px, 1.3): field labels, notes, table heads.
+- **Fine** (400, 13.5px): the floor for anything that must be read. Only the basemap credit in a print's margin is smaller.
 
 ### Named Rules
-**The Numbers Are Mono Rule.** Numbers that are read as values (table cells, stat readouts, coordinates, slider values, run IDs, "Fig. N") are IBM Plex Mono with tabular figures. The one exception is Home's display finding figures, which stay in Plex Sans with tabular figures so "+0.67" does not open up.
+**The Say It First Rule.** A figure is introduced by a sentence with its result in it, never by its topic alone.
 
-**The 12px Floor Rule.** No text below 12px, anywhere, at any breakpoint.
-
-**The 65ch Rule.** Prose, caveats, callouts and takeaways are capped at about 65ch.
+**The Column Figures Rule.** Tabular figures belong in columns and scales; numbers inside sentences use the font's own.
 
 ## Layout
 
-A two-column shell: a sticky 208px rail on Rail Graphite with a hairline right edge, then the workspace. Pages cap at 1380px with 32px top and 40px side padding and 80px bottom. Spacing runs on an 8-step scale (4, 8, 12, 16, 24, 32, 52, 80); sections are separated by 52px, page heads by 24px.
+A single measured column (at most 1560px, side margins clamp(18px, 3.9vw, 56px)) under a 62px bar. Sections are set apart by a hairline and 72px of space, not by boxes.
 
-Each study page (Explorer, Change, Provenance) opens with the shared study-site header: the site name and split badge with one line under it, the labelled site picker at right, an optional full-width note, then the page's own labelled controls in one row, closed by a hairline. Content follows in 2- and 3-column grids with 16px gaps.
-
-Page modes: Home is a research front door (a full-height night stage, then findings and the pipeline as hairline-topped columns on a subgrid, no boxes). Explorer, Change, Provenance and Any area operate: header, one caveat, a figure with its controls panel. Evaluation reads: answer first, then numbered figures each beside a table of the same numbers, detail collapsed.
-
-Responsive: below 1500px the Home stage stacks copy above the globe with the site list in a 300px right column. At 1020px 3-column grids become 2. At 900px and below the rail becomes a sticky top bar (92% ground-2 with a 14px backdrop blur): brand, API lamp and theme switch on one line, the stations in a horizontally scrolling row beneath, group labels and readouts hidden. At 720px titles step down (title-m 21px), pages pad 24/16px, grids go to one column, the site picker and segmented controls go full width.
+- **Working pages** (Explorer, Change, Provenance, Any area): a bench of two columns, the print on the left and a 412px column on the right with the site, the settings, the action and the answer (356px up to 1180px). Beside the large print a 108px column holds the small prints that switch it.
+- **Evaluation** reads top to bottom as a report: claim, chart, note, folded tables.
+- **Home** opens with a headline on card and one large print on a mount that runs to the window's edge.
+- **Below 980px** the bench becomes one column, the print first, the small prints in a row under it. **Below 760px** that row scrolls sideways, controls take the full width and the run button stays in reach at the foot of the screen.
+- Long tables scroll in their own window under a sticky heading row and give up their less important columns before they scroll sideways. The page itself never scrolls sideways, down to 320px.
 
 ## Elevation & Depth
 
-Flat by default. Panels, the takeaway, the caveat and stat rows sit on the ground with a 1px hairline and no shadow; depth comes from the three-step graphite ramp (ground, ground-2, panel) and from hairlines, never from stacking boxes inside boxes.
+Flat. Only two things lie on top of the card: a print, with a small contact shadow, and something that floats over a picture (the tooltip, map buttons, the tag that names a side).
 
 ### Shadow Vocabulary
-- **Inset track** (`box-shadow: inset 0 1px 2px rgba(0,0,0,0.45)`, light 0.07): the recessed track of segmented controls and steppers.
-- **Raised thumb** (`box-shadow: 0 2px 6px rgba(0,0,0,0.28)`): the segmented thumb and slider knobs (0.4).
-- **Primary lift** (`box-shadow: 0 1px 0 rgba(255,255,255,0.22) inset, 0 6px 16px -8px rgba(133,173,255,0.6)`): primary buttons only.
-- **Float** (`box-shadow: 0 12px 32px rgba(0,0,0,0.5)`, light 0 12px 30px rgba(23,23,26,0.12)): chart tooltips and map popups, on Glass (rgba(17,17,20,0.8) with a 14px blur).
-- **Status halo** (`box-shadow: 0 0 0 3px` status colour at 22%): the API lamp dot.
+- **Print** (`box-shadow: 0 1px 2px rgba(23, 24, 21, 0.2), 0 12px 28px -16px rgba(23, 24, 21, 0.5)`): under a print.
+- **Float** (`box-shadow: 0 2px 4px rgba(23, 24, 21, 0.16), 0 14px 32px -12px rgba(23, 24, 21, 0.4)`): under the tooltip.
+- **On a picture** (`box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4)`): map buttons, keys and tags, so they hold over any image.
 
 ### Named Rules
-**The Float-Only Shadow Rule.** Only things that float over content (tooltips, map popups, the Home site panel, the narrow top bar) get a drop shadow or a blur. Anything in the flow is flat.
+**The Only Prints Lift Rule.** Panels, tables and sections have no shadow and no fill. If it is not a print or over a picture, it is flat.
 
 ## Shapes
 
-Small, consistent corners: 4px for badges and tags, 6px for buttons, inputs, chips and segment options, 8px for stations, segmented tracks, image screens and tooltips, 10px for panels, caveats, callouts and takeaways; pill only for the rail's theme switch. Lines are 1px everywhere; the active underline tab is a 2px accent bar with rounded ends. Image screens carry four 12px corner ticks (1.5px stroke, inset 7px) in a translucent white, in both themes. Dots are round (map sites, the API lamp, badge swatches); legend swatches are 12px with 3px corners.
+Square-cut paper: 3px on controls, 2px on tags and ticks, none on prints. The recurring marks are the fiducial tick at the middle of each side of a print, the bracket-shaped scale bar, and the site dot, which is filled for scored sites, hollow for training sites and ochre for areas outside the study.
 
 ## Components
 
 ### Buttons
-Quiet, rectangular, decisive only when primary.
-- **Shape:** gently squared (6px), 42px tall, 18px side padding; small 34px.
-- **Primary:** Console Blue fill, white text at 580, primary lift shadow; hover darkens.
-- **Secondary:** Panel Graphite fill, Strong Hairline border, Ink text; hover to Raised Graphite with an Ink 3 border.
-- **Link:** bare Signal Blue Ink text, underline on hover.
-- **Disabled:** transparent, hairline border, Ink 3 text.
+Plain and heavy, like a rubber stamp.
+- **Shape:** nearly square (3px), 42px tall; 54px for the one main action of a page, 36px beside a table.
+- **Primary:** ink with sheet-white text. One per view.
+- **Secondary:** a field-line outline on the card.
+- **Hover / Focus / Active:** the fill darkens or lightens one step in 120ms; focus is a 3px blue outline, 2px away; a pressed primary button sinks by 1px.
+- **Busy:** keeps its colour and shows a spinner beside the word for what is happening.
+- **Text action:** ink, semibold, underlined; the underline thickens on hover.
 
-### Segmented control (signature)
-The hardware switch: an inset Rail Graphite track (8px, 3px padding) holding 32px options; the selected option sits on a raised Panel thumb with an Accent Line edge that slides between choices on a spring (framer-motion layoutId). Options wrap rather than scroll. Arrow keys move like a radio group. In the light theme the thumb edge is full accent.
-
-### Chips
-- **Style:** 36px toggles with a 16px square check, Strong Hairline border, Ink 2 text.
-- **State:** pressed fills with Accent Wash and Accent Line; the check fills with the series or accent colour.
-
-### Cards / Containers
-- **Corner Style:** 10px.
-- **Background:** Panel Graphite.
-- **Shadow Strategy:** none (see Elevation).
-- **Border:** 1px Hairline.
-- **Internal Padding:** 24px (16px at 720px and below); tight 16/18px.
+### Choices
+- **One of a few:** joined segments with hairlines between them; the chosen one is ink. Arrow keys move the choice.
+- **Any of a few:** outlined chips with a tick box. The box carries the state, not the colour.
+- **How much:** a 4px track filled with ink and a tall 14 × 26px thumb, with its value printed at the label.
 
 ### Inputs / Fields
-- **Style:** 42px selects and search on Panel Graphite with a Field Edge border, 6px corners, a 12px chevron.
-- **Focus:** a 2px Signal Blue outline at 2px offset (drawn inside, -3px, for tabs, stations and clickable rows).
-- **Slider:** a 4px track lit in the accent up to a 20px Ink knob with a 3px accent ring.
+- **Style:** sheet-white, field-line outline, 3px corners, 42px tall, label above.
+- **Focus:** the same blue outline as everything else. **Error:** a red edge and one sentence under the field.
+
+### Prints
+The signature. A white border of 14 to 32px, a neatline, four ticks, and a margin strip with the place in bold, the date and sensor, and on the right a scale bar drawn to scale. On maps the scale follows the zoom. The basemap's credit runs up the right margin, as a picture credit does. A pair of pictures shares one print with a divider; each side is named by a paper tag.
+
+### Small prints
+A radio group of thumbnails with a 3px white border. The one on show has an ink border and a bold name.
+
+### Tables
+No box: a rule under the heading row, hairlines between rows, numbers right-aligned in tabular figures, the best value of a column in bold.
+
+### Folds
+Detail that supports a claim sits behind a named row with a chevron and a few quiet words on what is inside. It opens in 200ms and stays loaded.
 
 ### Navigation
-The grouped rail: brand, then Home, then "Study sites" (Explorer, Change, Provenance), "Evidence" (Evaluation), "Outside the study" (Any area), each group under a 12px Ink 3 label; at the foot the API lamp, the theme switch pill and the credit line. Stations are 18px lucide icons plus a 14px name; hover lifts to Panel Graphite, the current station gets Panel Graphite with an Accent Line border and an accent icon. At 900px and below it becomes the top bar with a scrolling station row.
+Six words in one bar, the current one with a 3px ink bar under it. On a phone the row scrolls sideways and fades at the edge that has more.
 
-### Notes: Caveat, Callout, Takeaway
-- **Caveat:** the one standing note per page about how to read the numbers (synthetic clouds, agreement with Dynamic World, validation split): Rail Graphite, hairline, grey info glyph, 14px Ink 2.
-- **Callout tone="warn":** Sodium Amber wash and line, amber warning glyph, Ink text. Only for never-evaluated results and data from outside the study, plus empty or failed states.
-- **Takeaway:** the one sentence a viewer should leave with, 17.5px at 600, in a panel with an Accent Line border, with score rows under it.
-
-### Figures, stat rows and tables
-- **FigTitle:** "Fig. N" in Plex Mono accent-ink, then the claim at 22px.
-- **Stat row:** one hairline panel divided into cells by hairlines; 12px Ink 3 label, 22.5px mono readout, 12px sub.
-- **Tables:** a ledger, 14px, 12.5px Ink 2 heads over a Strong Hairline, Hairline row rules, mono right-aligned numbers, Raised Graphite hover, Accent Wash on best and picked rows. Every chart has a table with the same numbers.
-- **Charts:** hand-rolled SVG: bars at most 24px with a 4px rounded data end, 1px recessive grid, dots at least 8px with a 2px surface ring, text in text tokens (never the series colour; text on a coloured fill picks dark or light by contrast), a legend for two or more series, a Glass tooltip on every mark. Axis ticks carry as many decimals as their step needs, never fewer. A dot plot prints each row's value (Ink, mono 13.5px) and interval (Ink 2) in columns at the right, under their own heads; on a phone both sit at the right of the row's name. An off-scale mark says "off scale" and leaves the number to that column.
-- **Jump row ("On this page"):** on a page longer than about four screens, one line of quiet blue text buttons under the caveat, one per figure; a jump moves focus to the figure's title.
-
-### Image screens and maps
-Tiles, swipes and map frames are Screen Black with a Screen Line border, 8px corners and the four registration ticks; images fade in over 0.3s and render pixelated at native resolution. Maps are MapLibre on Esri World Imagery; Home's globe is NASA GIBS VIIRS Black Marble with a blue atmosphere, dark whatever the page theme, and spins only until the first interaction (never under reduced motion).
-
-### Badges and tags
-SplitBadge and badges: 24px, 4px corners, Rail Graphite with a Strong Hairline, 12px Ink 2 with a round swatch. Status tags: 24px, a 1px currentColor border in ok, warn-ink or Ink 3, always with a label.
+### Charts
+Dots with intervals on hairline grids, values printed in a column at the right, a zero line that says what zero is. Colours are the method colours; text is always ink.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** lead every page with its answer, then exactly one caveat, then numbered figures, then detail collapsed in a Disclosure.
-- **Do** keep the blue to action, selection and focus (#2f6ae0 dark, #2563eb light), and darken it on hover.
-- **Do** set every read-as-value number in IBM Plex Mono with tabular figures, and keep all text at 12px or above.
-- **Do** put imagery in Screen Black frames with the four corner ticks, in both themes.
-- **Do** print a name beside every colour: series, classes, splits, priority levels, statuses.
-- **Do** say "agreement with Dynamic World, not ground truth" wherever a land-cover score appears, and say clouds are synthetic where fills are scored.
-- **Do** mark Provenance output as rule-based and never evaluated, with the warn Callout, wherever it appears.
-- **Do** honour reduced motion: framer-motion runs under MotionConfig reducedMotion="user", CSS transitions collapse, the globe does not spin.
+- **Do** show every satellite image as a print with its real place, date and scale.
+- **Do** put "agreement with Dynamic World, not ground truth" where a land-cover score appears.
+- **Do** give a null or negative result the same size and tone as a positive one.
+- **Do** keep a method's colour the same on every page and in both themes.
+- **Do** keep text at 4.5:1 or better on its own ground, in both themes; the audience reads it off a projector.
+- **Do** use the ochre callout for "outside the study" and "never evaluated" only.
+- **Do** cross-fade a picture in place (about 220ms) and honour reduced motion.
 
 ### Don't:
-- **Don't** show the 7 test-split sites anywhere: not on the globe, in a picker, a chart or a table.
-- **Don't** show a number the API did not return; no invented, rounded-up or placeholder figures.
-- **Don't** use amber for anything except not-evaluated and outside-the-study notes, warn tags and live areas.
-- **Don't** nest boxes inside boxes; separate with hairlines and spacing.
-- **Don't** add drop shadows to in-flow panels; shadows and blur are for floating things.
-- **Don't** colour text with a series colour; chart text uses the text tokens.
-- **Don't** bring back the navy-and-amber ground station, Atkinson Hyperlegible, the light keynote sheet or system fonts.
+- **Don't** wrap content in cards, panels or tinted boxes; use space and a hairline.
+- **Don't** use blue for a button, a link or decoration. Blue is the model's fill.
+- **Don't** round anything beyond 3px, and don't add gradients, glass or glow.
+- **Don't** introduce a figure without the sentence that says what it shows.
+- **Don't** animate on scroll, autoplay, or move anything that was not asked to move.
+- **Don't** set text that must be read below 13.5px.
+- **Don't** show or name a test site.

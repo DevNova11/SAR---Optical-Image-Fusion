@@ -42,10 +42,10 @@ On another OS, a few pins may need their nearest available version. The pins tha
   - On this machine, the same code and seed gave **bit-identical** results across runs; see `docs/program_status.md`, the 23 Nov duplicate queue.
   - On another machine, expect agreement to about 1e-5, not bit equality.
 - **Thread count:** the trainers take `--threads`. By default torch uses 16 threads here. Set `OMP_NUM_THREADS` / `--threads` to compare timings.
-- **Python 3.14 is recent.** `environment.yml` still says 3.11, and that environment was never used for the research program. See the proposed diff below.
+- **Python version.** The lock needs Python 3.12 or newer: geemap, numpy, rasterio and scipy have no release at these versions for 3.11. The program ran on 3.14. Since 2026-12-29 `environment.yml` and the `Dockerfile` say 3.14 as well; before that they said 3.11, which could not have installed the lock. Neither was used for the research program, and the Docker image has not been built since the change.
 - **GEE re-export:** Earth Engine collections are reprocessed over time, so a fresh export of the same AOI and date is **not guaranteed to be identical**. Keep the exported `data/` as the frozen input of record; see `docs/reproduce.md`, step 0.
 
-## Proposed changes (not applied; `requirements.txt` and `environment.yml` are untouched)
+## Proposed change to `requirements.txt` (not applied)
 
 `requirements.txt` serves the Streamlit Cloud deploy, which deliberately leaves out torch. Keep that role. Two pins are never imported anywhere in the project, and Werkzeug is now imported directly by `backend/api/web_routes.py`:
 
@@ -71,23 +71,4 @@ On another OS, a few pins may need their nearest available version. The pins tha
 
 (`requests` is not imported directly either, but earthengine-api and the Google client libraries need it. It is harmless to keep pinned.)
 
-`environment.yml` lists a Python version and package set that the program never used. Proposal: make it a thin wrapper around the lock.
-
-```diff
- name: crcd-net
- channels:
-   - conda-forge
- dependencies:
--  - python=3.11
--  - flask
--  - numpy
--  - pandas
--  - scikit-learn
--  - matplotlib
-+  - python=3.14
-   - pip
-   - pip:
--      - python-dotenv
--      - requests
-+      - -r requirements-lock.txt
-```
+The change proposed here for `environment.yml` (a thin wrapper around the lock) was made on 2026-12-29.

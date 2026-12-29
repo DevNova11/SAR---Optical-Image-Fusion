@@ -47,9 +47,9 @@ export function boxProblem(b: BBox | null, lim: LiveLimits): string | null {
   if (!(w < e) || !(s < n)) return 'The box has no area.'
   if (s < -56 || n > 84) return 'Sentinel‑2 covers 56° S to 84° N only.'
   const [x, y] = sideKm(b)
-  if (Math.min(x, y) < lim.min_side_km) return `Each side must be at least ${lim.min_side_km} km (this box is ${x.toFixed(2)} × ${y.toFixed(2)} km). Zoom in less, or draw a bigger box.`
+  if (Math.min(x, y) < lim.min_side_km) return `Each side must be at least ${lim.min_side_km} km. Draw a bigger box.`
   if (Math.max(x, y) > lim.max_side_km || x * y > lim.max_area_km2)
-    return `Keep each side under ${lim.max_side_km} km and the area under ${lim.max_area_km2} km² (this box is ${x.toFixed(1)} × ${y.toFixed(1)} km). Zoom in and draw a smaller box.`
+    return `Too large. Keep each side under ${lim.max_side_km} km and the area under ${lim.max_area_km2} km²: zoom in and draw a smaller box.`
   return null
 }
 

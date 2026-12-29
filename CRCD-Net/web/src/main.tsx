@@ -1,7 +1,4 @@
-import '@fontsource-variable/ibm-plex-sans/wght.css'
-import '@fontsource/ibm-plex-mono/latin-400.css'
-import '@fontsource/ibm-plex-mono/latin-500.css'
-import 'maplibre-gl/dist/maplibre-gl.css'
+import '@fontsource-variable/commissioner/flar.css'
 import './styles/global.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

@@ -1,413 +1,436 @@
-/* ------------------------------------------------------------ explorer */
-/* The site header is shared with Change and Provenance (components/SiteHeader.tsx, styled in page.css). */
+/* The pages you work on: a large print on the left, everything you do on the right (Explorer; Change uses the same
+   bench). The print is sized by the window's height, so it, its switch and the controls share one screen. */
+.page.operate {
+  --side: 412px;
+  --between: clamp(28px, 3.2vw, 52px);
+  padding-top: 28px;
+}
 
-/* Everything below is the Explorer page only. Its own breakpoints live here (not in responsive.css), at the same
-   widths: 1180 px narrows the control column, 1020 px stacks it under the map, 720 px is a phone. */
+/* the site's name over the print, its menu over the controls */
+.page.operate .site-head {
+  grid-template-columns: minmax(0, 1fr) var(--side);
+  column-gap: var(--between);
+  margin-bottom: 20px;
+}
 
-/* ---- the workbench: Fig. 1 on the left, the one control column on the right */
-.explorer .workbench {
+.bench {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: var(--s-5);
+  grid-template-columns: minmax(0, 1fr) var(--side);
+  gap: 32px var(--between);
   align-items: start;
 }
 
-.explorer .ex-fig {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
+.bench .scene {
+  --scene-h: clamp(330px, 100svh - 322px, 780px);
 }
 
-.explorer .workbench .map-frame {
-  height: 560px;
-}
-
-/* the map's toolbar: which layer is on the right, and how opaque the overlays are */
-.explorer .ex-toolbar {
+/* one line over the print: how to look at it, and after a run what it shows */
+.bench-say {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--s-2) var(--s-5);
+  gap: 8px 28px;
+  min-height: 34px;
+  margin-bottom: 12px;
 }
 
-.explorer .ex-tool {
-  display: inline-flex;
+.bench-say .claim {
+  max-width: none;
+  font-size: 20px;
+}
+
+.bench-say .claim.quiet {
+  font-size: var(--body);
+}
+
+.opacity {
+  display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--s-3);
-  min-width: 0;
-}
-
-.explorer .ex-tool-label {
-  font-size: var(--fs-sm);
+  gap: 11px;
   color: var(--ink-2);
-  white-space: nowrap;
+  font-size: var(--small);
 }
 
-.explorer .ex-opacity {
-  width: 168px;
+.opacity .range {
+  width: 104px;
 }
 
-.explorer .ex-under {
-  min-height: 22px;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
+.viewer .print,
+.viewer .thumbs {
+  transition: opacity var(--t) linear;
 }
 
-/* the layer strip: small thumbnails that set the right side of Fig. 1, one-word names, details in the tooltip */
-.explorer .ex-layers {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  margin-top: var(--s-3);
+.viewer.busy .print {
+  opacity: 0.55;
 }
 
-.explorer .ex-layers-title {
-  font-size: var(--fs-sm);
-  font-weight: 580;
-  color: var(--ink);
-}
-
-.explorer .ex-layers-title span {
-  font-weight: 400;
-  color: var(--ink-2);
-}
-
-.explorer .ex-layer-row {
+.bench-side {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 116px));
-  gap: var(--s-3);
+  gap: 18px;
 }
 
-/* a real cloud has five layers: one row where the map is wide enough for them */
-@media (min-width: 1320px) {
-  .explorer .ex-layer-row {
-    grid-template-columns: repeat(5, minmax(0, 116px));
-  }
+.bench-side > h2 {
+  font-size: var(--claim);
 }
 
-.explorer .ex-layer .figure {
-  gap: 6px;
+/* two short controls side by side; a hint for the first runs under both */
+.field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px 16px;
 }
 
-.explorer .ex-layer figcaption {
-  font-size: var(--fs-sm);
+.field-pair > .field-hint {
+  grid-column: 1 / -1;
+}
+
+/* the methods: a table to choose from and, once they have run, to read. The score columns are there from the start, so
+   nothing moves when the scores arrive. */
+.methods {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.methods thead th {
+  width: 66px;
+  padding: 0 0 6px;
+  color: var(--ink-2);
+  font-size: var(--fine);
+  font-weight: 560;
+  text-align: right;
+  vertical-align: bottom;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.explorer .ex-layer:has(.tile.selected) figcaption {
+.methods thead th:first-child {
+  width: auto;
   color: var(--ink);
-  font-weight: 580;
+  font-size: var(--small);
+  font-weight: 640;
+  text-align: left;
 }
 
-/* ---- the control column: one panel, sections divided by hairlines, not boxes */
-.explorer .ex-side {
+.methods tbody th {
+  padding: 0;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.methods tbody tr:first-child > * {
+  border-top: 1px solid var(--line);
+}
+
+.methods td {
+  padding: 9px 0 0;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.methods .none {
+  color: var(--ink-3);
+  font-size: var(--small);
+}
+
+.method {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  padding: 9px 0 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.method .check {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  margin-top: 3px;
+  border: 1.5px solid var(--field-line);
+  border-radius: 2px;
+  background: var(--sheet);
+  color: var(--on-act);
+}
+
+.method[aria-pressed='true'] .check {
+  border-color: var(--act);
+  background: var(--act);
+}
+
+.methods tbody:hover .check {
+  border-color: var(--ink);
+}
+
+.method b {
   display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  padding: 20px;
+  align-items: center;
+  gap: 9px;
 }
 
-/* beside the map and its layer strip the controls stay in view; a short window keeps them in the flow, so that
-   their last row can always be reached */
-@media (min-width: 1021px) and (min-height: 780px) {
-  .explorer .ex-side {
-    position: sticky;
-    top: var(--s-5);
-  }
+.method b .swatch {
+  width: 11px;
+  height: 11px;
 }
 
-.explorer .ex-warn {
-  font-size: var(--fs-sm);
+.methods .method-note td {
+  padding: 0 0 10px 31px;
+  color: var(--ink-2);
+  font-size: var(--small);
+  line-height: 1.38;
+  text-align: left;
+  text-wrap: pretty;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.methods .off b,
+.methods .off .method-note td {
+  color: var(--ink-3);
+}
+
+.field-hint.bad {
   color: var(--bad);
 }
 
-.explorer .ex-run {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.explorer .ex-status {
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-  color: var(--ink-2);
-  max-width: 65ch;
-}
-
-/* in the side column, idle and running both say two lines: reserve them so the column does not jump when a run starts */
-@media (min-width: 1021px) {
-  .explorer .ex-status.reserve {
-    min-height: 2.9em;
-  }
-}
-
-.explorer .ex-status .num {
+.field-hint b {
   color: var(--ink);
 }
 
-.explorer .ex-fine {
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--ink-2);
-  max-width: 65ch;
-}
-
-.explorer .ex-result {
-  padding-top: var(--s-4);
+/* the page's main action: on a short screen it waits at the bottom edge until its own place comes into view */
+.bench-run {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 0 14px;
   border-top: 1px solid var(--line);
+  background: var(--card);
 }
 
-/* the takeaway sits inside the column's panel, so it drops its own frame */
-.explorer .ex-side .takeaway {
+/* straight under the table of methods its rule closes the table */
+.field:has(> .methods:last-child) + .bench-run {
+  margin-top: -18px;
+}
+
+.bench-run .btn {
+  flex: none;
+}
+
+.bench-run p {
+  color: var(--ink-2);
+  font-size: var(--small);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bench-run p.bad-text {
+  color: var(--bad);
+}
+
+/* ---------------------------------------------------------------- the contact sheet of one run */
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 24px clamp(28px, 4vw, 64px);
+}
+
+.sheet-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 14px 14px;
+  margin: -14px 0 0 -14px;
+  table-layout: fixed;
+}
+
+.sheet-table thead td {
+  width: 104px;
+}
+
+.sheet-table th {
+  font-weight: 620;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+.sheet-table tbody th {
+  vertical-align: top;
+  line-height: 1.3;
+}
+
+.sheet-table th small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--fine);
+  font-weight: 440;
+  line-height: 1.35;
+}
+
+.sheet-table td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.sheet-cell {
+  display: block;
+  width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: none;
 }
 
-.explorer .ex-side .takeaway .claim {
-  font-size: 16px;
-  line-height: 1.28;
+.sheet-cell .tile-img {
+  display: block;
+  transition: border-color var(--t-fast);
 }
 
-.explorer .ex-zip {
-  align-self: flex-start;
+.sheet-cell:hover .tile-img {
+  border-color: var(--field-line);
 }
 
-.explorer .score-rows {
+.sheet-cell[aria-pressed='true'] .tile-img {
+  border-color: var(--ink);
+}
+
+.sheet-none {
+  color: var(--ink-3);
+  font-size: var(--small);
+}
+
+.sheet-key {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: baseline;
-  gap: 4px 14px;
-  margin-top: var(--s-3);
-}
-
-.explorer .score-rows .name {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-size: var(--fs-sm);
-  font-weight: 580;
-}
-
-.explorer .score-rows .v {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  text-align: right;
-}
-
-.explorer .score-rows .u {
-  font-size: 13.5px;
-  color: var(--ink-2);
-}
-
-/* ---- the one caveat: a footnote line under the workbench, not a box */
-.explorer .ex-caveat {
-  margin-top: var(--s-5);
-}
-
-.explorer .ex-caveat .caveat {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-
-.explorer .ex-caveat .caveat > div {
-  max-width: 65ch;
-}
-
-/* before a run: the picked methods in a line each, where the takeaway will go */
-.explorer .ex-before,
-.explorer .ex-before dl {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-}
-
-.explorer .ex-before-title,
-.explorer .ex-before dt {
-  font-size: var(--fs-sm);
-  font-weight: 580;
-  color: var(--ink);
-}
-
-.explorer .ex-before dt {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-
-.explorer .ex-before dl {
-  margin: 0;
-}
-
-.explorer .ex-before dd {
-  max-width: 65ch;
-  margin: 2px 0 0 20px;
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-  color: var(--ink-2);
-}
-
-/* ---- after a run: Fig. 2, Table 1, then the per-class detail folded away */
-.explorer .ex-results {
-  display: flex;
-  flex-direction: column;
-  gap: 40px;
-  margin-top: var(--s-6);
-}
-
-.explorer .ex-notices {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.explorer .ex-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  min-width: 0;
-}
-
-.explorer .ex-note,
-.explorer .ex-key p {
-  max-width: 65ch;
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-  color: var(--ink-2);
-}
-
-/* Fig. 2 is a matrix: a column per method, and six shared rows (head, note, optical, land cover, agreement,
-   scores) so each row of images lines up across the columns whatever the caption lengths */
-.explorer .ex-methods {
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
-  gap: var(--s-6) var(--s-4);
-}
-
-.explorer .ex-method {
-  display: grid;
-  grid-row: span 6;
-  grid-template-rows: subgrid;
-  row-gap: var(--s-3);
+  gap: 8px;
   align-content: start;
-  min-width: 0;
 }
 
-.explorer .method-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
+.sheet-key h3 {
+  font-size: 16px;
 }
 
-.explorer .method-note {
-  max-width: 65ch;
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-  color: var(--ink-2);
+.sheet-key h3:not(:first-child) {
+  margin-top: 16px;
 }
 
-.explorer .ex-method .kv {
-  align-self: start;
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--line);
-}
-
-.explorer .ex-key {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.explorer .ex-table {
-  padding: var(--s-1) var(--s-2);
-}
-
-/* Table 1 is read from the back of the room: numbers and headers a step up from the shared ledger */
-.explorer .ex-table .table td.num {
-  font-size: 13.5px;
-}
-
-.explorer .ex-table .table th {
-  font-size: 13px;
-}
-
-.explorer .ex-perclass {
+.sheet-key .legend {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-6);
-  padding-top: var(--s-2);
+  gap: 5px;
+}
+
+.sheet-notices {
+  margin-bottom: 22px;
+}
+
+.sheet-more {
+  margin-top: 30px;
+}
+
+.sheet-notes {
+  margin-top: 18px;
+}
+
+.sheet-classes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 60px;
+}
+
+.sheet-classes h3 {
+  margin-bottom: 14px;
 }
 
 @media (max-width: 1180px) {
-  .explorer .workbench {
-    grid-template-columns: minmax(0, 1fr) 340px;
+  .page.operate {
+    --side: 356px;
   }
-  .explorer .ex-methods {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
-@media (max-width: 1020px) {
-  .explorer .workbench {
+  .sheet {
     grid-template-columns: minmax(0, 1fr);
   }
-  .explorer .workbench .map-frame {
-    height: 460px;
+
+  .sheet-key {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 20px;
   }
-  .explorer .ex-perclass {
+
+  .sheet-key h3:not(:first-child) {
+    margin-top: 0;
+  }
+
+  .sheet-key .legend {
+    display: flex;
+    gap: 5px 20px;
+  }
+}
+
+@media (max-width: 980px) {
+  .page.operate .site-head,
+  .bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bench .scene {
+    --scene-h: clamp(300px, 54svh, 560px);
+  }
+
+  .bench-say {
+    min-height: 0;
+  }
+
+  .sheet-classes {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 720px) {
-  .explorer .workbench .map-frame {
-    height: 340px;
+@media (max-width: 760px) {
+  .page.operate {
+    padding-top: 22px;
   }
-  .explorer .ex-toolbar,
-  .explorer .ex-tool {
-    width: 100%;
+
+  /* a scene is about square, so on a narrow screen its frame is too */
+  .bench .scene {
+    --scene-h: clamp(280px, min(54svh, 96vw), 560px);
   }
-  .explorer .ex-tool:has(.ex-opacity) .ex-opacity {
-    flex: 1 1 auto;
-    width: auto;
+
+  .opacity {
+    display: none; /* two fingers zoom the map; the slider is a desk tool */
   }
-  .explorer .ex-layer-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--s-2);
+
+  .bench-run {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
   }
-  .explorer .ex-methods {
+
+  /* four columns do not fit: the sheet scrolls sideways, its row names stay */
+  .sheet-table {
+    width: 700px;
+  }
+
+  .sheet-table thead td {
+    width: 88px;
+  }
+
+  .sheet-table tbody th {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--card);
+  }
+
+  .sheet-key {
     grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
   }
-}
 
-/* real-cloud mode: the facts of the chosen acquisition (label left, value right, like the method cards) */
-.explorer .ex-real {
-  grid-template-columns: auto 1fr;
-}
-
-.explorer .ex-real dd {
-  font-family: inherit;
-}
-
-.explorer .ex-real dd .muted {
-  color: var(--ink-2);
-}
-
-.explorer .ex-fine .btn.link {
-  font-size: inherit;
-}
-
-/* The chosen checkpoint's file, under its plain label: what to cite or reload */
-.explorer .ex-ckpt-path {
-  overflow-wrap: anywhere;
+  .sheet-key h3:not(:first-child) {
+    margin-top: 10px;
+  }
 }

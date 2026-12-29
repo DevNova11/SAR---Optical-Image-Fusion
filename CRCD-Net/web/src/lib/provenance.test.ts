@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Hotspot, SavedProvRun } from './api'
-import { cropAround, describeHotspot, filterHotspots, fmtHa, hotspotsCsv, isSavedRun, legendShares, openerRun, pickDates, toggleDate } from './provenance'
+import type { Hotspot, ProvenanceResult, SavedProvRun } from './api'
+import { boxPicture, cropAround, describeHotspot, filterHotspots, fmtHa, heldShare, hotspotAt, hotspotsCsv, isSavedRun, legendShares, openerRun, pickDates, toggleDate } from './provenance'
 import { buildHash, parseHash } from './router'
 
 const DATES = ['2018-02-01', '2019-02-01', '2020-02-01', '2021-02-01', '2022-02-01', '2023-02-01', '2024-02-01', '2025-02-01', '2026-02-01']
@@ -97,12 +97,12 @@ describe('hotspot crop', () => {
 describe('hotspot text and export', () => {
   it('describes a hotspot without the engine’s “verified” or a percentage confidence', () => {
     const t = describeHotspot(hotspot())
-    expect(t).toContain('Agriculture to Urban over 0.16 ha, first seen 2020-02-01 and still there on 2024-02-01')
+    expect(t).toContain('Agriculture to urban over 0.16 ha, first seen on 1 Feb 2020 and still there on 1 Feb 2024')
     expect(t).toContain('the radar signal moved more than the optical one')
-    expect(t).toContain('Rule‑based priority: high')
+    expect(t).toContain('The rules call its persistence “confirmed”')
     expect(t).not.toMatch(/verified|%/i)
     expect(describeHotspot(hotspot({ sensor_attribution: 'Low-evidence / Ambiguous', last_confirmed: '2020-02-01' }))).toContain(
-      'first seen 2020-02-01. The rules',
+      '. The rules',
     )
   })
 
@@ -134,6 +134,32 @@ describe('hotspot text and export', () => {
       { id: 'HIGH', label: 'High', color: '#fff' },
     ]
     expect(legendShares(legend, [{ id: 'HIGH', fraction: 0.2 }]).map((x) => x.fraction)).toEqual([null, 0.2])
+  })
+})
+
+describe('a hotspot on the map', () => {
+  it('is found by a click: the smallest box around the pixel wins, and a miss finds none', () => {
+    const big = hotspot({ hotspot_id: 'big', bounding_box: [0, 0, 100, 100] })
+    const small = hotspot({ hotspot_id: 'small', bounding_box: [40, 40, 50, 50] })
+    expect(hotspotAt([big, small], 45, 45)?.hotspot_id).toBe('small')
+    expect(hotspotAt([big, small], 10, 90)?.hotspot_id).toBe('big')
+    expect(hotspotAt([big, small], 200, 5)).toBeUndefined()
+  })
+
+  it('is boxed by a picture of the whole site, so that the box lies where the hotspot is', () => {
+    const svg = decodeURIComponent(boxPicture([272, 107, 281, 112], [447, 439], 3).replace('data:image/svg+xml,', ''))
+    expect(svg).toContain('viewBox="0 0 439 447"') // width first
+    expect(svg).toContain('x="104" y="269" width="12" height="16"') // 6 x 10 pixels and 3 of air on each side
+    expect(svg.match(/<rect /g)).toHaveLength(2)
+  })
+})
+
+describe('what held to the last date', () => {
+  it('is a share of the pixels that changed at any date, not of the site', () => {
+    const r = (moved: number) =>
+      ({ moved_fraction: moved, map_shares: { persistence: [{ id: 'Persistent', fraction: 0.05 }, { id: 'Confirmed', fraction: 0.04 }, { id: 'Transient', fraction: 0.11 }] } }) as unknown as ProvenanceResult
+    expect(heldShare(r(0.2))).toBeCloseTo(0.45)
+    expect(heldShare(r(0))).toBeNull()
   })
 })
 

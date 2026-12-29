@@ -9,7 +9,7 @@ Models:
 - classifier = `c01_p2_saropt` (SAR + optical, single date; its no-fill pipeline is the cloud-aware classifier fed the mask) and `c04_p2_temporal` (multi-date context).
 
 ## 1. Leave-one-region-out (LORO) cross-validation
-- 6 hand-made regions over the 31 train+val AOIs (`evaluation/folds/regions.json`, `docs/stageD_notes.md`):
+- 6 hand-made regions over the 31 train+val AOIs (`evaluation/folds/regions.json`, `docs/notes/stageD_notes.md`):
   - gulf (4 AOIs, Dubai area);
   - northwest (4: Jaisalmer, Thar, Ludhiana, Punjab);
   - east_coast (7);

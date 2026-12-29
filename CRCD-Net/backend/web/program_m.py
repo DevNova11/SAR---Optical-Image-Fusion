@@ -28,10 +28,10 @@ from typing import Any, Dict, List, Optional
 
 from backend.web.config import WebConfig
 
-CANDIDATES = {  # recipe in plain words, from docs/experiments.md section M
-    "m1_long3k": "3000 iterations (twice the Stage A budget)",
-    "m3_long3k_sardrop": "3000 iterations, radar dropout 0.2",
-    "m2_sardrop": "radar dropout 0.2, 1500 iterations",
+CANDIDATES = {  # recipe in plain words and its settings, from docs/experiments.md section M
+    "m1_long3k": ("Trained twice as long", "3000 iterations"),
+    "m3_long3k_sardrop": ("Trained twice as long, radar sometimes hidden", "3000 iterations, radar dropout 0.2"),
+    "m2_sardrop": ("Radar sometimes hidden", "1500 iterations, radar dropout 0.2"),
 }
 SEEDS = (0, 1, 2)  # 0 and 1 decided; 2 was added after the decision (descriptive only)
 DECISION_SEEDS = (0, 1)
@@ -152,7 +152,8 @@ def collect(cfg: WebConfig) -> Optional[Dict]:
         if not isinstance(c, dict) or not isinstance(c.get("candidate"), str):
             continue
         cid = c["candidate"]
-        row = {"id": cid, "recipe": CANDIDATES.get(cid, c.get("flags") or cid), "flags": c.get("flags"),
+        name, detail = CANDIDATES.get(cid, (cid, c.get("flags") or ""))
+        row = {"id": cid, "recipe": name, "detail": detail, "flags": c.get("flags"),
                "qualifies": bool(c.get("qualifies")), "reasons": [str(r) for r in c.get("reasons") or []],
                "winner": cid == winner, "val": [], "real": [], "radar": [], "landcover": []}
         seeds = c.get("seeds") if isinstance(c.get("seeds"), dict) else {}

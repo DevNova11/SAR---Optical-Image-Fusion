@@ -32,7 +32,8 @@ def cfg(tmp_path):
     for s, d in enumerate((0.668, 0.716, 0.676)):
         _write(str(L / "stageA" / "stats" / f"stats_winner_s{s}.json"),
                {f"logs/eval_{RB.WINNER}_s{s}_val.json": [_claim("model vs gaussian_fill [ssim]", 0.02, [0, 0.03], "real"),
-                                                          _claim(RB.PSNR_CLAIM, d, [0.3, 1.2], "real")]})
+                                                          _claim(RB.PSNR_CLAIM, d, [0.3, 1.2], "real"),
+                                                          _claim(RB.MIOU_CLAIM, 0.05 + s / 100, [0.0, 0.1], "suggestive")]})
     _write(str(L / "real_clouds" / "stats" / "rc1_pairs_fill.json"),
            {**{f"logs/real_clouds/realcloud_eval_pairs_rc1_{RB.WINNER}_s{s}_val.json": [_claim(RB.PSNR_CLAIM, 0.7 + s / 100, [0.1, 1.4], "real")]
                for s in range(3)},
@@ -52,6 +53,12 @@ def cfg(tmp_path):
             "primary": [_claim("LORO model vs LOLO model, same pixels @ size-matched folds [psnr]", 0.144, [-0.03, 0.31], "noise", 26, 7),
                         _claim("full model vs LOLO model, same pixels @ size-matched folds [psnr]", 0.358, [0.15, 0.58], "real", 26, 7),
                         _claim("full model vs LORO model, same pixels @ size-matched folds [psnr]", 0.214, [0.1, 0.34], "real", 26, 7)]})
+    cell = lambda g: {"gain": g, "aoi_ci95": [g - 0.4, g + 0.5], "verdict": "real", "n_scenes": 24}  # noqa: E731
+    _write(str(L / "frame_check" / "frame_check_val_b.json"),
+           {"split": "val", "levels": ["high_60"], "runs": {
+               **{f"{RB.WINNER}_s{s}": {"summary": {"high_60": {"as_scored": cell(0.84 + s / 100), "no_data": cell(0.63 + s / 100)}}}
+                  for s in range(3)},
+               "some_other_fill_s0": {"summary": {"high_60": {"as_scored": cell(9.0), "no_data": cell(9.0)}}}}})
     return WebConfig(root=str(root), data_dir=str(root / "data"), cache_dir=str(root / "web_cache"), logs_dir=str(L),
                      splits_path=str(root / "evaluation" / "splits.json"))
 
@@ -70,6 +77,22 @@ def test_rows_copy_numbers_and_verdicts(cfg):
     assert r["lolo"]["loro_minus_lolo"]["verdict"] == "noise" and r["lolo"]["full_minus_lolo"]["value"] == 0.358
     assert r["lolo"]["seed_counts"] == {"full": 3, "loro": 3, "lolo": 2}
     assert set(r["groups"]) == {"val", "real", "loro", "sar_missing"}
+    # the land-cover claim of the same three runs, apart from the PSNR rows
+    assert [x["seed"] for x in r["landcover"]] == [0, 1, 2]
+    assert [x["value"] for x in r["landcover"]] == pytest.approx([0.05, 0.06, 0.07])
+    assert {x["verdict"] for x in r["landcover"]} == {"suggestive"}
+    assert r["landcover"][0]["source"] == "logs/stageA/stats/stats_winner_s0.json"
+
+
+def test_the_empty_frame_check_is_read_per_level_and_seed(cfg):
+    r = RB.collect(cfg)
+    assert set(r["frame"]) == {"high_60"}  # part a (10 and 25 %) is not there
+    assert "logs/frame_check/frame_check_val_a.json" in r["missing"]
+    rows = r["frame"]["high_60"]
+    assert [x["seed"] for x in rows] == [0, 1, 2]  # the study's fill only
+    assert [x["as_scored"]["value"] for x in rows] == pytest.approx([0.84, 0.85, 0.86])
+    assert [x["no_data"]["value"] for x in rows] == pytest.approx([0.63, 0.64, 0.65])
+    assert rows[0]["no_data"]["verdict"] == "real" and rows[0]["source"] == "logs/frame_check/frame_check_val_b.json"
 
 
 def test_a_broken_or_missing_file_only_drops_its_rows(cfg):

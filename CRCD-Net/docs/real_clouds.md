@@ -20,7 +20,7 @@ nothing computed on them is evidence. The CLI and its train/val-only planner are
 
 ## Why it matters
 
-Every CRCD-Net number so far hides **synthetic** rectangles or blobs on **cloud-free** ±45-day composites.
+Apart from this evaluation, every CRCD-Net number hides **synthetic** rectangles or blobs on **cloud-free** ±45-day composites.
 `README.md`, `paper/limitations.md` and the model card all name this as the main gap. Real clouds differ in four ways:
 
 1. **Shape.** Real clouds are fragmented, with soft edges and buffered cloud shadows, not clean rectangles.
@@ -177,7 +177,9 @@ never exported.
 
 ## How it plugs into the main program
 
-These are proposed jobs. **They are not added**: `program/` and `program/jobs.jsonl` were not touched. Queue them
+These jobs were proposed on 2026-11-24 and never queued: the evaluation was run by hand on 2026-12-07, with the Stage A
+winner added, and its statistics are in `logs/real_clouds/stats/` (`rc1_pairs_*`, `rc1_transplant_*`), not under the
+names below. The proposal is kept as it was written. **They are not added**: `program/` and `program/jobs.jsonl` were not touched. Queue them
 after the val export exists and after the Stage A/B checkpoints below exist. The checkpoint names are the ones the
 queued `bench_stageB` job uses. On 2026-11-24 only `p2_crcdnet_s0` and `s1` existed; s2 and s3 were still in
 training. Until all four exist, list the seeds that do, swap in the Stage A winner, or use

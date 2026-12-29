@@ -4,6 +4,8 @@ Every number and verdict here is copied from a file that ``evaluation/stats.py``
 nothing is recomputed. Train + val only: no file of the test split is read.
 
     val          logs/stageA/stats/stats_winner_s<N>.json            fill vs Gaussian fill, 24 val scenes, 25 % synthetic
+    landcover    the same files                                      mIoU of the land-cover map after the fill minus after the
+                                                                     Gaussian fill (agreement with Dynamic World)
     real         logs/real_clouds/stats/rc1_pairs_fill.json         the same on 24 real cloudy scenes, vs the nearest clear date
     loro         logs/stageD/stats/stats_loro_fus_region.json (s0),  models trained without the site's region, 115 held-out
                  logs/postP5/stats/stats_loro_fus_s<N>_region.json   scenes of 31 AOIs, region-cluster CI (6 regions)
@@ -12,6 +14,8 @@ nothing is recomputed. Train + val only: no file of the test split is read.
                  s1/s2 from logs/postP5/stress/stress_stagea_s<N>.json); without that file, seed 0 falls back to the
                  point value in its stress file. logs/stageD/stats/stats_stress_stagea_c01.json: seed 0's drop from radar on
     lolo         logs/postP5/lolo_gap.json                           models trained without the site's landscape type
+    frame        logs/frame_check/frame_check_val_{a,b}.json         the same gain per cloud level as scored, and with the empty
+                                                                     frame of the exports marked as missing (2026-12-29)
 
 A missing or broken file drops its rows and adds an entry to ``errors`` / ``missing``; the page never fails on it.
 """
@@ -25,6 +29,7 @@ from backend.web.config import WebConfig
 
 WINNER = "r2_d5_w64_early__l1_ssim__refine"  # the final (Stage A) fill
 PSNR_CLAIM = "model vs gaussian_fill [psnr]"
+MIOU_CLAIM = "downstream model vs gaussian_fill [mIoU]"
 SEEDS = (0, 1, 2)
 GROUPS = {
     "val": "Validation scenes, synthetic cloud",
@@ -43,10 +48,15 @@ def sources(cfg: WebConfig) -> List[str]:
             os.path.join(L, "stageD", "stress_stagea_c01.json"),
             os.path.join(L, "stageD", "stats", "stats_stress_stagea_c01.json"),
             os.path.join(L, "postP5", "lolo_gap.json")]
+    out += _frame_files(L)
     out += [os.path.join(L, "postP5", "stats", f"stats_loro_fus_s{s}_region.json") for s in SEEDS[1:]]
     out += [os.path.join(L, "postP5", "stats", f"stress_fill_stagea_s{s}.json") for s in SEEDS]
     out += [os.path.join(L, "postP5", "stress", f"stress_stagea_s{s}.json") for s in SEEDS[1:]]
     return out
+
+
+def _frame_files(logs_dir: str) -> List[str]:
+    return [os.path.join(logs_dir, "frame_check", f"frame_check_val_{part}.json") for part in "ab"]
 
 
 def _num(x) -> Optional[float]:
@@ -90,9 +100,33 @@ def _find(claims: List[Dict], name: str) -> Optional[Dict]:
     return next((c for c in claims if c.get("name") == name), None)
 
 
+def frame_levels(cfg: WebConfig, errors: List[Dict], missing: List[str]) -> Dict[str, List[Dict]]:
+    """Cloud level -> one entry per seed of the final fill: its gain as scored and with the exports' empty frame marked
+    as missing data (evaluation/frame_check.py; docs/experiments.md section N)."""
+    def gain(r: Any) -> Optional[Dict]:
+        if not isinstance(r, dict) or _num(r.get("gain")) is None:
+            return None
+        ci = r.get("aoi_ci95")
+        return {"value": _num(r["gain"]), "ci": [_num(x) for x in ci] if isinstance(ci, list) and len(ci) == 2 else None,
+                "verdict": r.get("verdict") if isinstance(r.get("verdict"), str) else None}
+
+    out: Dict[str, List[Dict]] = {}
+    for p in _frame_files(cfg.logs_dir):
+        d = _read(cfg, p, errors, missing)
+        runs = d.get("runs") if isinstance(d, dict) else None
+        for s in SEEDS:
+            summary = ((runs or {}).get(f"{WINNER}_s{s}") or {}).get("summary") or {}
+            for lv, r in summary.items():
+                scored, without = gain((r or {}).get("as_scored")), gain((r or {}).get("no_data"))
+                if scored and without:
+                    out.setdefault(lv, []).append({"seed": s, "as_scored": scored, "no_data": without, "source": _rel(cfg, p)})
+    return out
+
+
 def collect(cfg: WebConfig) -> Dict:
     L = cfg.logs_dir
     rows: List[Dict] = []
+    landcover: List[Dict] = []
     errors: List[Dict] = []
     missing: List[str] = []
 
@@ -102,7 +136,11 @@ def collect(cfg: WebConfig) -> Dict:
 
     for s in SEEDS:
         p = os.path.join(L, "stageA", "stats", f"stats_winner_s{s}.json")
-        add("val", s, _find(_claims(_read(cfg, p, errors, missing)), PSNR_CLAIM), p, "aoi")
+        claims = _claims(_read(cfg, p, errors, missing))
+        add("val", s, _find(claims, PSNR_CLAIM), p, "aoi")
+        c = _find(claims, MIOU_CLAIM)
+        if c is not None:
+            landcover.append(claim_row(c, seed=s, source=_rel(cfg, p)))
 
     p = os.path.join(L, "real_clouds", "stats", "rc1_pairs_fill.json")
     d = _read(cfg, p, errors, missing)
@@ -163,7 +201,8 @@ def collect(cfg: WebConfig) -> Dict:
             c = next((c for c in g["primary"] if isinstance(c, dict) and str(c.get("name", "")).startswith(prefix)), None)
             lolo[k] = claim_row(c) if c else None
 
-    return {"rows": rows, "groups": GROUPS, "lolo": lolo, "errors": errors, "missing": missing,
+    return {"rows": rows, "groups": GROUPS, "lolo": lolo, "landcover": landcover,
+            "frame": frame_levels(cfg, errors, missing), "errors": errors, "missing": missing,
             "metric": "PSNR gain of the fusion fill over the Gaussian fill, dB, on the hidden pixels",
             "note": ("Verdicts are copied from the stats files (evaluation/stats.py: cluster bootstrap, Holm, the 0.1 dB "
                      "minimum difference). Train and validation sites only; the test split is not read.")}

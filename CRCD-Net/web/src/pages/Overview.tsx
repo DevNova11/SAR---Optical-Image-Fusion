@@ -1,397 +1,297 @@
-import { ChevronRight } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Disclosure, splitName } from '../components/ui'
-import type { Aoi, FusionEval, Gain } from '../lib/api'
-import { SPLIT_COLORS } from '../lib/colors'
-import { useData } from '../lib/data'
-import { fmtCI, fmtDate, fmtLat, fmtLon, fmtSigned, isNum, prettyAoi } from '../lib/format'
-import { fusionShortName } from '../lib/checkpoints'
-import { carriesSummary } from '../lib/results'
-import type { Navigate, Page } from '../lib/router'
-import { GlobeMap } from '../map/GlobeMap'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import clear from '../assets/home/clear.webp'
+import cloudy from '../assets/home/cloudy.webp'
+import example from '../assets/home/example.json'
+import fill from '../assets/home/fill.webp'
+import radar from '../assets/home/radar.webp'
+import { DotCIChart } from '../components/charts'
+import { FadeImg } from '../components/ImageTile'
+import { BasemapCredit, Print, PrintScale, Thumbs, type Thumb } from '../components/Print'
+import { SiteSelect } from '../components/SiteHeader'
+import { ErrorNote, Spinner, SplitBadge } from '../components/ui'
+import { layerUrl, type Aoi, type Bounds } from '../lib/api'
+import { SLOTS } from '../lib/colors'
+import { pickAoi, useData } from '../lib/data'
+import { fmtDate, fmtGap, fmtPct, prettyAoi } from '../lib/format'
+import { homeFindings, homeRows } from '../lib/results'
+import type { Navigate } from '../lib/router'
+import { useTheme } from '../lib/theme'
 
-const byName = (a: Aoi, b: Aoi) => a.aoi.localeCompare(b.aoi)
+const GlobeMap = lazy(() => import('../map/GlobeMap').then((m) => ({ default: m.GlobeMap })))
 
-/** The Stage A winner, the study's fill model, over its training seeds (docs/claims.md A1). Since 2026-12-28 the
- *  Explorer's default fill is program M's v2 (post hoc, never test-scored); the scores here stay the winner's. */
-const WINNER = /^r2_d5_w64_early__l1_ssim__refine_s(\d+)$/
-
-/** Its PSNR gain over the Gaussian fill on the validation sites, 25% cloud: the range over seeds, how many seeds
- *  have a site-level 95% interval above zero, and the first seed's interval. */
-function winnerGain(evals: FusionEval[] | undefined) {
-  const runs = (evals ?? [])
-    .filter((e) => e.split === 'val' && WINNER.test(e.run))
-    .map((e) => ({ seed: Number(WINNER.exec(e.run)?.[1]), g: e.levels.headline_25?.gain?.psnr }))
-    .filter((r): r is { seed: number; g: Gain } => !!r.g && isNum(r.g.mean))
-    .sort((a, b) => a.seed - b.seed)
-  if (!runs.length) return null
-  const means = runs.map((r) => r.g.mean as number)
-  return {
-    lo: Math.min(...means),
-    hi: Math.max(...means),
-    n: runs.length,
-    real: runs.filter((r) => r.g.aoi_ci95 && r.g.aoi_ci95[0] > 0).length,
-    sites: runs[0].g.n_aois,
-    first: runs[0],
-  }
-}
-
-/* Claims of record that the API does not serve (it reads val logs only, one classifier seed): fixed here, word for word
-   from docs/claims.md. A6 / T4: the U-Net fill with and without radar, PSNR gain over the Gaussian fill, on validation
-   and pooled over the withheld test sites. B4 / T6: no fill minus the fusion fill, hidden-pixel mIoU against Dynamic
-   World, classifier c01 over 3 seeds. */
-const RADAR = { val: { with: 0.38, without: 0.08 }, test: { with: 0.48, without: 0.2 } }
-const NO_FILL: { split: string; diff: number; ci95: [number, number] }[] = [
-  { split: 'validation', diff: 0.02, ci95: [-0.052, 0.115] },
-  { split: 'test sites, pooled', diff: -0.05, ci95: [-0.108, 0.033] },
+/* The first screen's example is real and was picked by rule, not by eye (tools/make_home_example.py): of the 24 real
+   cloudy scenes with a clear image nearby, one of the two whose gain is in the middle. */
+const BOUNDS = example.bounds as Bounds
+const day = fmtDate(example.t)
+type StepId = 'cloudy' | 'radar' | 'fill' | 'clear'
+const STEPS: (Thumb & { id: StepId; alt: string; strip: ReactNode; say: string })[] = [
+  {
+    id: 'cloudy',
+    label: 'Cloudy day',
+    src: cloudy,
+    alt: 'Satellite image of Madikeri, a hill town in forest, with white cloud and dark cloud shadow over large parts of it',
+    strip: `${day}, Sentinel‑2`,
+    say: `Cloud and its shadow hide ${fmtPct(example.hidden)} of this scene.`,
+  },
+  {
+    id: 'radar',
+    label: 'Radar',
+    src: radar,
+    alt: 'Radar image of the same place in coarse violet and pink blocks: no cloud, the town brighter than the forest',
+    strip: 'Sentinel‑1 radar, near the same date',
+    say: 'Radar passes through cloud. It shows where the town, the forest and the open ground are, but coarsely.',
+  },
+  {
+    id: 'fill',
+    label: 'Model’s fill',
+    src: fill,
+    alt: 'The cloudy image with its gaps filled by the model: the ground continues where the cloud was, softer than the rest',
+    strip: `${day}, gaps filled`,
+    say: `The gaps, rebuilt from the radar and the visible ground. The broad pattern returns, the fine detail does not. A typical result: number ${example.rank} of ${example.pairs} real scenes by gain.`,
+  },
+  {
+    id: 'clear',
+    label: 'Clear day',
+    src: clear,
+    alt: 'The same place on a clear day: the town in the middle, forest around it, a road winding down to the south-east',
+    strip: `${fmtDate(example.t_ref)}, Sentinel‑2`,
+    say: `The same place ${fmtGap(example.gap_days)}, without cloud. The fill is scored against this.`,
+  },
 ]
 
-/** One site in the docked list: split light, name, number of dates. */
-function SiteRow({ aoi, picked, onPick }: { aoi: Aoi; picked: boolean; onPick: (a: string) => void }) {
-  return (
-    <button type="button" className="site-row" aria-pressed={picked} onClick={() => onPick(aoi.aoi)}>
-      <i className="swatch round" style={{ background: SPLIT_COLORS.dark[aoi.split] }} aria-hidden />
-      <span>{prettyAoi(aoi.aoi)}</span>
-      <span className="n" aria-label={`${aoi.dates.length} dates`}>
-        {aoi.dates.length}
-      </span>
-    </button>
-  )
-}
+const LONGEST = STEPS.reduce((a, s) => (s.say.length > a.length ? s.say : a), '')
 
-/** The picked site: name, dates, place, and the three workspaces it opens in. */
-function SitePick({ aoi, navigate }: { aoi: Aoi | undefined; navigate: Navigate }) {
-  if (!aoi) return <p className="hint">Pick a site on the globe or in the list to open it in a workspace.</p>
-  const multi = aoi.dates.length >= 2
+function Hero({ navigate, nSites }: { navigate: Navigate; nSites: number | null }) {
+  const [id, setId] = useState<StepId>('cloudy')
+  const step = STEPS.find((s) => s.id === id)!
   return (
-    <div className="stack gap-12">
-      <div>
-        <p className="name">{prettyAoi(aoi.aoi)}</p>
-        <p className="when">
-          {splitName(aoi.split)} · {aoi.dates.length} dates, {fmtDate(aoi.dates[0])} to {fmtDate(aoi.dates[aoi.dates.length - 1])}
-          {aoi.center && (
-            <>
-              <br />
-              {fmtLat(aoi.center[0], 3)} {fmtLon(aoi.center[1], 3)}
-            </>
-          )}
+    <section className="hero" aria-labelledby="hero-title">
+      <div className="hero-copy">
+        <h1 id="hero-title">Radar fills the gaps that clouds leave in satellite images</h1>
+        <p>
+          Clouds block a satellite’s camera but not its radar. CRCD‑Net, a student research project, rebuilds the hidden ground from a
+          radar image and whatever is still visible around the cloud.
         </p>
+        <p>Take one of {nSites ?? 31} real sites, cover part of it with a cloud, and compare the fill with the true image.</p>
+        <div className="hero-actions">
+          <button type="button" className="btn primary large" onClick={() => navigate('explorer')}>
+            Fill a cloud on a real site
+          </button>
+          <button type="button" className="link" onClick={() => navigate('results')}>
+            See the scores
+          </button>
+        </div>
       </div>
-      <div className="row gap-8 wrap">
-        <button className="btn primary small" onClick={() => navigate('explorer', { aoi: aoi.aoi })}>
-          Explore
-        </button>
-        <button className="btn small" disabled={!multi} onClick={() => navigate('change', { aoi: aoi.aoi })}>
-          Change
-        </button>
-        <button className="btn small" disabled={!multi} onClick={() => navigate('provenance', { aoi: aoi.aoi })}>
-          Provenance
-        </button>
+      <div className="hero-mount">
+        <div className="viewer">
+          <Print
+            className="hero-print"
+            strip={
+              <>
+                <b>Madikeri</b>
+                {step.strip}
+              </>
+            }
+            scale={<PrintScale bounds={BOUNDS} />}
+          >
+            <FadeImg src={step.src!} alt={step.alt} />
+          </Print>
+          <Thumbs items={STEPS} value={id} onChange={(x) => setId(x as StepId)} label="The four steps of the example" />
+        </div>
+        <div className="hero-say">
+          <p aria-live="polite">{step.say}</p>
+          <p aria-hidden>{LONGEST}</p>
+        </div>
       </div>
-      {!multi && <p className="hint">This site has one date, so change and provenance need another site.</p>}
-    </div>
+    </section>
   )
 }
 
-/** One finding: the claim, the number that carries it, one line on what the number is. */
-function Finding({
-  claim,
-  figure,
-  unit,
-  children,
-  more,
-}: {
-  claim: ReactNode
-  figure?: ReactNode
-  unit?: string
-  children?: ReactNode
-  more?: ReactNode
-}) {
+/** The evidence: one chart of four checks, read beside it. */
+function Evidence({ navigate }: { navigate: Navigate }) {
+  const { results } = useData()
+  const theme = useTheme()
+  const rb = results.data?.robustness
+  const rows = useMemo(() => homeRows(rb), [rb])
+  const findings = useMemo(() => homeFindings(rb), [rb])
   return (
-    <article className="finding">
-      <h3 className="finding-claim">{claim}</h3>
-      <p className="finding-figure">
-        {figure}
-        {unit && <span className="finding-unit">{unit}</span>}
-      </p>
-      <p className="finding-detail">{children}</p>
-      <div className="finding-more">{more}</div>
-    </article>
+    <section className="page home-evidence" aria-labelledby="evidence">
+      <div className="section-head">
+        <div>
+          <h2 id="evidence">How much the fill helps</h2>
+          <p>
+            Each point is how much closer the model’s fill is to the true image than a plain Gaussian fill, which only spreads nearby
+            pixels into the gap. Where the 95% interval crosses zero, the gain is not established.
+          </p>
+        </div>
+      </div>
+      <div className="evidence-cols">
+        <div className="evidence-chart">
+          {rows.length > 0 ? (
+            <DotCIChart
+              rows={rows.map((r) => ({ ...r, color: SLOTS[theme][0] }))}
+              unit="dB"
+              zeroLabel="same as the Gaussian fill"
+              valueHead="Gain, dB"
+              labelWidth={330}
+              ariaLabel="Gain of the model’s fill over the Gaussian fill in decibels of PSNR, with 95% intervals, for drawn clouds, real clouds, unseen regions and radar switched off"
+            />
+          ) : results.loading ? (
+            <div className="skel" style={{ height: 268 }} />
+          ) : (
+            <p className="note">{results.error ? 'The saved evaluations did not load.' : 'No saved evaluation of these checks in logs/ yet.'}</p>
+          )}
+          <p className="note">
+            Gain in PSNR on the hidden pixels, first of three training runs; the range is over all three.{' '}
+            <button type="button" className="link" onClick={() => navigate('results')}>
+              Every run and every score
+            </button>
+          </p>
+        </div>
+        <dl className="findings">
+          {findings.map((f) => (
+            <div key={f.id}>
+              <dt>{f.title}</dt>
+              <dd>{f.text}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
   )
 }
 
-/** "a to b", "a vs b": the joining word set quietly between two figures. */
-const Pair = ({ a, b, join }: { a: string; b: string; join: string }) =>
-  a === b ? (
-    <>{a}</>
-  ) : (
-    <>
-      {a}
-      <span className="finding-join"> {join} </span>
-      {b}
-    </>
-  )
+/** True once the element has come near the window: what it holds is not worth loading before. */
+function useNear(ref: RefObject<HTMLElement | null>): boolean {
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || near) return
+    if (typeof IntersectionObserver === 'undefined') return setNear(true)
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '500px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref, near])
+  return near
+}
 
-interface Step {
-  name: string
-  what: string
-  go: { page: Page; label: string }
-  tag?: string
+function Sites({ navigate, initialAoi }: { navigate: Navigate; initialAoi?: string }) {
+  const { meta, aois } = useData()
+  const list = useMemo(() => aois.data?.aois ?? [], [aois.data])
+  const [picked, setPicked] = useState<string | undefined>(initialAoi)
+  const site: Aoi | undefined = pickAoi(list, picked)
+  const box = useRef<HTMLDivElement>(null)
+  const near = useNear(box)
+  const n = (s: Aoi['split']) => list.filter((a) => a.split === s).length
+  const count = (s: Aoi['split']) => (aois.data ? n(s) : '…')
+  const last = site?.dates[site.dates.length - 1]
+  const several = (site?.dates.length ?? 0) >= 2
+  const open = (page: 'explorer' | 'change' | 'provenance') => navigate(page, { aoi: site?.aoi })
+  return (
+    <section className="home-sites" aria-labelledby="sites" ref={box}>
+      <div className="page">
+        <div className="section-head">
+          <div>
+            <h2 id="sites">Choose a site</h2>
+            <p>
+              {aois.data && !n('val')
+                ? 'The model trained on these. The scores come from the validation sites, whose scenes are not on this computer.'
+                : 'The model trained on the hollow ones. The filled ones are the validation sites: it never trained on them, and the scores come from them.'}
+            </p>
+          </div>
+        </div>
+        <ErrorNote error={aois.error} onRetry={aois.reload} />
+        <div className="sites-cols">
+          <Print
+            className="sites-map"
+            credit={<BasemapCredit />}
+            strip={
+              <span className="sites-key">
+                {count('val') !== 0 && (
+                  <span className="split">
+                    <i className="split-dot val" aria-hidden /> Validation, {count('val')}
+                  </span>
+                )}
+                {count('train') !== 0 && (
+                  <span className="split">
+                    <i className="split-dot train" aria-hidden /> Training, {count('train')}
+                  </span>
+                )}
+                {n('live') > 0 && (
+                  <span className="split">
+                    <i className="split-dot live" aria-hidden /> Pulled by you, outside the study
+                  </span>
+                )}
+              </span>
+            }
+          >
+            {near && (
+              <Suspense fallback={null}>
+                <GlobeMap flat aois={list} selected={site?.aoi} onSelect={setPicked} label="Map of the sites in India and the Gulf. The site list beside it opens the same sites." />
+              </Suspense>
+            )}
+          </Print>
+          <div className="sites-pick">
+            {site && last ? (
+              <>
+                <label className="field">
+                  <span className="field-label">Site</span>
+                  <SiteSelect aois={list} value={site.aoi} onChange={setPicked} withheld={meta.data?.counts.test_withheld} />
+                </label>
+                <Print
+                  className="sites-print"
+                  strip={
+                    <>
+                      <b>{prettyAoi(site.aoi)}</b>
+                      {fmtDate(last)}
+                    </>
+                  }
+                  scale={site.bounds && <PrintScale bounds={site.bounds} />}
+                >
+                  <FadeImg key={site.aoi} src={layerUrl(site.aoi, last, 's2_rgb')} alt={`Sentinel‑2 image of ${prettyAoi(site.aoi)}, ${fmtDate(last)}`} lazy />
+                </Print>
+                <p className="sites-facts">
+                  <SplitBadge split={site.split} />
+                  <span>
+                    {site.dates.length} date{several ? 's' : ''}, {fmtDate(site.dates[0]).slice(-4)} to {last.slice(0, 4)}
+                  </span>
+                </p>
+                <div className="sites-actions">
+                  <button type="button" className="btn primary" onClick={() => open('explorer')}>
+                    Fill a cloud here
+                  </button>
+                  <button type="button" className="btn" disabled={!several} title={several ? undefined : 'This site has one date'} onClick={() => open('change')}>
+                    Compare two dates
+                  </button>
+                  <button type="button" className="btn" disabled={!several} title={several ? undefined : 'This site has one date'} onClick={() => open('provenance')}>
+                    Trace a change
+                  </button>
+                </div>
+              </>
+            ) : (
+              aois.loading && <Spinner label="Loading the sites" />
+            )}
+            <p className="sites-else">
+              Somewhere else?{' '}
+              <button type="button" className="link" onClick={() => navigate('live')}>
+                Pull images for any place on Earth
+              </button>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
 }
 
 export function Overview({ navigate, initialAoi }: { navigate: Navigate; initialAoi?: string }) {
-  const { meta, aois, results } = useData()
-  const list = useMemo(() => aois.data?.aois ?? [], [aois.data])
-  const val = useMemo(() => list.filter((a) => a.split === 'val').sort(byName), [list])
-  const train = useMemo(() => list.filter((a) => a.split !== 'val' && a.split !== 'live').sort(byName), [list])
-  const mine = useMemo(() => list.filter((a) => a.split === 'live').sort(byName), [list])
-  const [sel, setSel] = useState<string | undefined>(initialAoi)
-  const selected = list.find((a) => a.aoi === sel)
-  const counts = meta.data?.counts
-  const win = useMemo(() => winnerGain(results.data?.fusion_eval), [results.data])
-  const carries = useMemo(() => carriesSummary(results.data?.robustness), [results.data])
-  const nSites = counts ? counts.train + counts.val : null
-  const nClasses = meta.data?.classes.length
-
-  // the globe sits between the copy on the left and the docked site list on the right
-  const stage = useRef<HTMLElement>(null)
-  // wide screens float the globe behind the copy; narrower ones give it a frame of its own, so it can fill more of it
-  const [wide] = useState(() => typeof window !== 'undefined' && window.innerWidth > 1500)
-  // (below 1500 px the stylesheet stacks the copy above the globe, so the globe just centres in its own frame)
-  const focusPadding = useCallback(() => {
-    const w = stage.current?.clientWidth ?? 0
-    if (window.innerWidth <= 1500 || w === 0) return { left: 0, right: 0, top: 0, bottom: 0 }
-    return { left: Math.min(520, w * 0.4) + 40, right: 330, top: 0, bottom: 0 }
-  }, [])
-
-  // the chain from a cloudy image to a checked number; each step opens its workspace (with the picked site)
-  const steps: Step[] = [
-    { name: 'Fill the gap', what: 'From radar and nearby pixels', go: { page: 'explorer', label: 'Explorer' } },
-    { name: 'Map land cover', what: `${nClasses ?? 'Five'} classes, per pixel`, go: { page: 'explorer', label: 'Explorer' } },
-    { name: 'Compare two dates', what: 'Which pixels changed class', go: { page: 'change', label: 'Change' } },
-    { name: 'Screen many dates', what: 'When a change began', go: { page: 'provenance', label: 'Provenance' }, tag: 'Not evaluated' },
-    { name: 'Check the numbers', what: 'Every score, with its 95% interval', go: { page: 'results', label: 'Evaluation' } },
-  ]
-
+  const { meta } = useData()
+  const c = meta.data?.counts
   return (
-    <div className="home">
-      {/* ---------------------------------------------------------------- the stage: the night Earth */}
-      <section className="stage" ref={stage} aria-labelledby="stage-title">
-        <div className="globe-stage">
-          <GlobeMap aois={list} selected={sel} onSelect={setSel} focusPadding={focusPadding} fill={wide ? 0.6 : 0.88} />
-        </div>
-        <div className="stage-copy">
-          <h1 id="stage-title" className="stage-title">
-            See the ground through the clouds.
-          </h1>
-          <p className="stage-sub">
-            Radar sees through cloud. CRCD‑Net uses Sentinel‑1 radar to fill the cloud gaps in Sentinel‑2 images, then maps land cover and
-            how it changes, at {nSites ?? '…'} sites in India and the Gulf.
-          </p>
-          <div className="stage-actions">
-            <button className="btn primary" onClick={() => navigate('explorer', { aoi: sel })}>
-              Open the explorer
-            </button>
-            <button className="btn" onClick={() => navigate('live')}>
-              Pull any area
-            </button>
-            <button className="btn link" onClick={() => navigate('results')}>
-              See the evaluation <ChevronRight size={18} strokeWidth={2} aria-hidden />
-            </button>
-          </div>
-          <div className="stage-legend">
-            <span>
-              <i className="swatch round" style={{ background: SPLIT_COLORS.dark.val }} aria-hidden /> Validation sites, the ones scored
-            </span>
-            <span>
-              <i className="swatch round" style={{ background: SPLIT_COLORS.dark.train }} aria-hidden /> Training sites
-            </span>
-            {mine.length > 0 && (
-              <span>
-                <i className="swatch round" style={{ background: SPLIT_COLORS.dark.live }} aria-hidden /> Your live areas, outside the study
-              </span>
-            )}
-          </div>
-        </div>
-
-        <aside className="site-panel" aria-labelledby="site-panel-title">
-          <div className="site-panel-head">
-            <h2 id="site-panel-title">Sites</h2>
-            <span>
-              {list.length
-                ? `${list.length - mine.length} in the study${mine.length ? `, ${mine.length} live` : ''}`
-                : aois.loading
-                  ? 'loading'
-                  : ''}
-            </span>
-          </div>
-          <div className="site-list">
-            {val.length > 0 && (
-              <>
-                <p className="site-group">Validation · {val.length}</p>
-                {val.map((a) => (
-                  <SiteRow key={a.aoi} aoi={a} picked={a.aoi === sel} onPick={setSel} />
-                ))}
-              </>
-            )}
-            {train.length > 0 && (
-              <>
-                <p className="site-group">Training · {train.length}</p>
-                {train.map((a) => (
-                  <SiteRow key={a.aoi} aoi={a} picked={a.aoi === sel} onPick={setSel} />
-                ))}
-              </>
-            )}
-            {mine.length > 0 && (
-              <>
-                <p className="site-group">Your live areas · {mine.length}</p>
-                {mine.map((a) => (
-                  <SiteRow key={a.aoi} aoi={a} picked={a.aoi === sel} onPick={setSel} />
-                ))}
-              </>
-            )}
-            {aois.error && <p className="site-group">The site list did not load.</p>}
-          </div>
-          <div className="site-pick" aria-live="polite">
-            <SitePick aoi={selected} navigate={navigate} />
-          </div>
-        </aside>
-
-        <div className="stage-foot" aria-label="About the data">
-          <span>
-            Training <b>{counts?.train ?? '…'}</b>
-          </span>
-          <span>
-            Validation <b>{counts?.val ?? '…'}</b>
-          </span>
-          <span>
-            Test, withheld <b>{counts?.test_withheld ?? '…'}</b>
-          </span>
-          <span>
-            Radar + optical scenes <b>{counts?.scenes ?? '…'}</b>
-          </span>
-          <span>
-            Land‑cover classes <b>{nClasses ?? '…'}</b>
-          </span>
-          <span title={meta.data?.checkpoints.fusion.default ?? ''}>
-            Fill model <b>{meta.data ? fusionShortName(meta.data.checkpoints.fusion) : '…'}</b>
-          </span>
-        </div>
-      </section>
-
-      <div className="page">
-        {/* ---------------------------------------------------------------- findings */}
-        <section aria-labelledby="findings">
-          <h2 id="findings" className="home-h2">
-            What we found
-          </h2>
-          <p className="home-lede">
-            {counts ? `On the ${counts.val} validation sites` : 'On the validation sites'}, with a quarter of each image hidden under
-            synthetic cloud. Test‑site figures pool {counts ? `the ${counts.test_withheld}` : 'the'} withheld sites.
-          </p>
-          <div className="home-findings">
-            {win ? (
-              <Finding
-                claim="With radar, the chosen fill beats the Gaussian fill."
-                figure={<Pair a={fmtSigned(win.lo, 2)} b={fmtSigned(win.hi, 2)} join="to" />}
-                unit="dB PSNR"
-              >
-                {win.n} training seed{win.n === 1 ? '' : 's'},{' '}
-                {win.real === win.n ? (win.n === 1 ? 'a real gain' : 'each a real gain') : `a real gain in ${win.real} of them`} on the{' '}
-                {win.sites ?? counts?.val ?? ''} validation sites
-                {win.first.g.aoi_ci95 && (
-                  <>
-                    ; seed {win.first.seed}&rsquo;s site‑level 95% interval is {fmtSigned(win.first.g.aoi_ci95[0], 2)} to{' '}
-                    {fmtSigned(win.first.g.aoi_ci95[1], 2)} dB
-                  </>
-                )}
-                .
-              </Finding>
-            ) : (
-              <Finding claim="The chosen fill against the Gaussian fill" figure="—">
-                {results.loading ? 'Reading the saved evaluations…' : 'No evaluation of the chosen fill in logs/ yet.'}
-              </Finding>
-            )}
-
-            <Finding
-              claim="Radar adds about 0.3 dB."
-              figure={<Pair a={fmtSigned(RADAR.val.with, 2)} b={fmtSigned(RADAR.val.without, 2)} join="vs" />}
-              unit="dB PSNR"
-            >
-              The same U‑Net with and without radar, on validation, where the no‑radar gain is noise. On the test sites:{' '}
-              {fmtSigned(RADAR.test.with, 2)} vs {fmtSigned(RADAR.test.without, 2)}, so radar is not the only thing that helps.
-            </Finding>
-
-            <Finding
-              claim="A better fill does not give clearly closer agreement with Dynamic World."
-              figure={fmtSigned(NO_FILL[0].diff, 3)}
-              unit="mIoU, no fill vs fusion fill"
-              more={
-                <Disclosure summary="The differences">
-                  <p className="hint">Classifier c01 over 3 seeds, with site‑level 95% intervals (docs/claims.md, B4 and T6).</p>
-                  <div className="telemetry">
-                    {NO_FILL.map((c) => (
-                      <div className="t-line" key={c.split}>
-                        <span className="t-key">No fill − fusion fill, {c.split}</span>
-                        <span className="t-val">
-                          {fmtSigned(c.diff, 3)} <span className="faint">{fmtCI(c.ci95, 3)}</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </Disclosure>
-              }
-            >
-              On validation, 95% interval {fmtSigned(NO_FILL[0].ci95[0], 3)} to {fmtSigned(NO_FILL[0].ci95[1], 3)}; on the test sites{' '}
-              {fmtSigned(NO_FILL[1].diff, 3)}. Neither is a clear difference.
-            </Finding>
-          </div>
-          {carries && (
-            <p className="home-carries">
-              <b>Beyond the validation masks.</b> {carries}{' '}
-              <button type="button" className="btn link" onClick={() => navigate('results')}>
-                Fig. 3 on the Evaluation page
-              </button>
-            </p>
-          )}
-        </section>
-
-        {/* ---------------------------------------------------------------- the chain, one step per workspace */}
-        <section className="home-section" aria-labelledby="steps-title">
-          <h2 id="steps-title" className="home-h2">
-            What you can do here
-          </h2>
-          <ol className="home-steps">
-            {steps.map(({ name, what, go, tag }) => (
-              <li key={name}>
-                <button type="button" className="home-step" onClick={() => navigate(go.page, sel ? { aoi: sel } : undefined)}>
-                  <span className="step-name">{name}</span>
-                  <span className="step-what">{what}</span>
-                  {tag && <span className="tag warn">{tag}</span>}
-                  <span className="step-go">
-                    {go.label} <ChevronRight size={15} strokeWidth={2.2} aria-hidden />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {/* ---------------------------------------------------------------- the caveats and credits, once */}
-        <footer className="home-notes">
-          <p>
-            Land‑cover scores are agreement with Dynamic World (a pretrained model), not ground truth. Most clouds here are synthetic, so
-            each fill is checked against the real image; a real cloud is checked against a clear image of a nearby date. Provenance
-            screening runs on hand‑set rules and is not evaluated.{' '}
-            {counts ? `The ${counts.test_withheld} test sites` : 'The test sites'} are withheld; the app shows none of them, only pooled
-            scores.
-          </p>
-          <p>
-            Night lights: NASA GIBS / VIIRS Black Marble. Imagery © Esri, Maxar, Earthstar Geographics. Site positions are the centres of
-            the scene footprints.
-          </p>
-        </footer>
-      </div>
-    </div>
+    <>
+      <Hero navigate={navigate} nSites={c ? c.train + c.val : null} />
+      <Evidence navigate={navigate} />
+      <Sites navigate={navigate} initialAoi={initialAoi} />
+    </>
   )
 }

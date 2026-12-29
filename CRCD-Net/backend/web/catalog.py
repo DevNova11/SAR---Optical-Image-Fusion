@@ -11,10 +11,12 @@ import os
 import re
 import threading
 from collections import OrderedDict
-from typing import Dict, List, Optional
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from backend.web import cache as C
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
@@ -110,11 +112,67 @@ def split_label(aoi: str, splits: Dict[str, List[str]]) -> str:
     return "unassigned"
 
 
+# ================================================================ dates that cannot be opened
+DOUBTFUL = 0.3  # from this share of nodata on, a pair is read in full
+
+
+def _nodata_share(path: str) -> float:
+    """The share of nodata on every 8th row and column of the first band: a few ms, where a full read takes 25."""
+    import rasterio
+
+    with rasterio.open(path) as f:
+        a = f.read(1, out_shape=(max(1, f.height // 8), max(1, f.width // 8)))
+        return float((a == (MT.NODATA if f.nodata is None else f.nodata)).mean())
+
+
+def _opens(pair: Sequence[str]) -> bool:
+    """False for a pair the export gate refuses (``validate_export``: more than 60% nodata). A file that cannot be
+    read at all is a different fault: it stays listed, and its error is shown."""
+    from validate_export import DataValidationError, validate_geotiff_pair
+
+    try:
+        if max(_nodata_share(p) for p in pair) >= DOUBTFUL:
+            validate_geotiff_pair(*pair)
+        return True
+    except DataValidationError:
+        return False
+    except Exception:
+        return True
+
+
+def refused_dates(cfg: WebConfig, scenes: Sequence[Tuple[str, str, str]]) -> Set[Tuple[str, str]]:
+    """The (aoi, date) of ``scenes`` ((aoi, date, folder)) that no page can open, so that none offers them. Every look
+    is remembered in web_cache/opens.json under the files' size and time: only the first start after an export pays
+    for it (about a second for the study's 116 scenes)."""
+    memo_path = os.path.join(C.ensure_dir(cfg.cache_dir), "opens.json")
+    known = C.read_json(memo_path)
+    known = known if isinstance(known, dict) else {}
+    pairs = {(a, d): [os.path.join(f, f"{a}_{d}_{k}.tif") for k in ("S1", "S2")] for a, d, f in scenes}
+    keys = {}
+    for scene, pair in pairs.items():
+        try:
+            st = [os.stat(p) for p in pair]
+        except OSError:
+            continue  # gone since it was listed
+        keys[scene] = "|".join([*scene, *(f"{s.st_size}:{s.st_mtime_ns}" for s in st)])
+    new = [s for s, k in keys.items() if k not in known]
+    if new:
+        with ThreadPoolExecutor(6) as pool:
+            looked = dict(zip(new, pool.map(lambda s: _opens(pairs[s]), new)))
+        known = {k: known[k] if k in known else looked[s] for s, k in keys.items()}  # forgets files that are gone
+        try:
+            C.write_json(memo_path, known)
+        except OSError:
+            pass  # looked at again next time
+    return {s for s, k in keys.items() if not known[k]}
+
+
 # ================================================================ catalogue
 class Catalog:
-    """aoi -> {aoi, split, dates, dw_dates, bounds (s, w, n, e), center (lat, lon)}; rebuilt when data/, the live
-    folder or splits.json changes (a directory's mtime changes when files are added or removed). Live areas get
-    split "live": they are outside the study (no split), pulled on request."""
+    """aoi -> {aoi, split, dates, refused, dw_dates, bounds (s, w, n, e), center (lat, lon)}; rebuilt when data/, the
+    live folder or splits.json changes (a directory's mtime changes when files are added or removed). ``refused`` are
+    the dates with files that no page can open (``refused_dates``); no page lists them. Live areas get split "live":
+    they are outside the study (no split), pulled on request."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -140,8 +198,11 @@ class Catalog:
                       if not is_live(a)]
         if os.path.isdir(cfg.live):
             found += [(a, d, cfg.live) for a, d in MT.list_scenes(cfg.live, cfg.splits_path).items() if is_live(a)]
-        for aoi, dates, folder in found:
-            if aoi.lower() in banned or not AOI_RE.match(aoi):
+        found = [(a, d, f) for a, d, f in found if a.lower() not in banned and AOI_RE.match(a)]
+        refused = refused_dates(cfg, [(a, d, f) for a, ds, f in found for d in ds])
+        for aoi, listed, folder in found:
+            dates = [d for d in listed if (aoi, d) not in refused]
+            if not dates:
                 continue
             bounds = None
             try:
@@ -153,7 +214,8 @@ class Catalog:
             out[aoi] = {
                 "aoi": aoi,
                 "split": "live" if is_live(aoi) else split_label(aoi, splits),
-                "dates": list(dates),
+                "dates": dates,
+                "refused": [d for d in listed if (aoi, d) in refused],
                 "dw_dates": [d for d in dates if os.path.exists(os.path.join(folder, f"{aoi}_{d}_DW.tif"))],
                 "bounds": bounds,
                 "center": None if bounds is None else [round((bounds[0] + bounds[2]) / 2, 5),
@@ -172,6 +234,8 @@ class Catalog:
             raise NotFound("unknown AOI (train and val AOIs, and live areas, with an S1/S2 pair only)")
         if date is not None:
             check_date(date)
+            if date in item["refused"]:
+                raise NotFound(f"the image of {date} is almost empty (more than 60% missing), so it cannot be used")
             if date not in item["dates"]:
                 raise NotFound(f"no S1/S2 pair for this AOI on {date}")
         return item
@@ -249,4 +313,5 @@ def counts(cfg: WebConfig, items: Optional[Dict[str, Dict]] = None) -> Dict[str,
             "val": sum(1 for i in items.values() if i["split"] == "val"),
             "live": sum(1 for i in items.values() if i["split"] == "live"),
             "test_withheld": len(splits["test"]),
-            "scenes": sum(len(i["dates"]) for i in items.values() if i["split"] != "live")}  # the study's scenes
+            # the study's scenes, with the one no page can open: the study used it as exported
+            "scenes": sum(len(i["dates"]) + len(i["refused"]) for i in items.values() if i["split"] != "live")}

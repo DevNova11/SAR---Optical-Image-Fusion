@@ -1,5 +1,9 @@
 # Research Contribution: Explainable Multi-Temporal Change Provenance & Early-Warning System
 
+> **Written in October 2026, before the study, and kept as it was.** Its figures (61.8% of noise suppressed, the stage
+> table, the hotspot counts) come from one run of hand-set rules on one site and were never checked against a reference.
+> Do not quote them. The claims with evidence are in [`docs/claims.md`](../claims.md).
+
 ## 1. Executive Summary & Reviewer Defense
 
 ### Reviewer Concern

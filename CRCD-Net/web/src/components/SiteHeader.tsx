@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Aoi } from '../lib/api'
-import { prettyAoi } from '../lib/format'
+import { bboxKm, fmtLat, fmtLon, fmtSides, prettyAoi } from '../lib/format'
 import { SiteOptions, SplitBadge } from './ui'
 
 /** The site picker of every study-site page: the same option text everywhere (validation sites first, grouped by
@@ -24,31 +24,25 @@ export function SiteSelect({
   )
 }
 
-/** The header of a study-site page (Explorer, Change, Provenance), one pattern for all three: the site's name and
- *  split with one line under it on the left, the labelled site picker on the right, an optional note across the full
- *  width (Provenance's "not evaluated" caveat, read before its Run button), then the page's own labelled controls in
- *  one row, closed by a hairline. */
-export function SiteHeader({
-  aoi,
-  sub,
-  site,
-  note,
-  children,
-}: {
-  aoi: Aoi
-  sub: ReactNode
-  site: ReactNode
-  note?: ReactNode
-  children?: ReactNode
-}) {
+/** The header of a study-site page (Explorer, Change, Provenance): the site's name, its split, place and size on the
+ *  left, the site picker on the right, an optional note (Provenance's "not evaluated"), then the page's own controls. */
+export function SiteHeader({ aoi, site, note, children }: { aoi: Aoi; site: ReactNode; note?: ReactNode; children?: ReactNode }) {
+  const km = bboxKm(aoi.bounds)
   return (
     <header className="site-head">
-      <div className="site-head-title">
-        <div className="row gap-12 wrap">
-          <h1 className="site-name">{prettyAoi(aoi.aoi)}</h1>
+      <div>
+        <h1>{prettyAoi(aoi.aoi)}</h1>
+        <p className="site-head-sub">
           <SplitBadge split={aoi.split} />
-        </div>
-        <p className="site-head-sub">{sub}</p>
+          {aoi.center && (
+            <span>
+              {fmtLat(aoi.center[0], 3)}, {fmtLon(aoi.center[1], 3)}
+            </span>
+          )}
+          {km && (
+            <span>{fmtSides(km[0], km[1])}</span>
+          )}
+        </p>
       </div>
       <label className="field site-head-site">
         <span className="field-label">Site</span>

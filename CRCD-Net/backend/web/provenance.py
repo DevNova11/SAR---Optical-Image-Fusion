@@ -35,7 +35,8 @@ from backend.web.catalog import (BadRequest, Catalog, NotFound, SceneCache, Unav
 from backend.web.compare import INFERENCE_LOCK, limited_threads
 from backend.web.config import WebConfig
 
-VERSION = 2  # 2: map_shares, counted over the pixels each map draws
+VERSION = 4  # 2: map_shares, counted over the pixels each map draws; 4 (2026-12-29): the empty frame of an
+#               export is not ground (dashboard/methods.py valid_mask)
 MIN_DATES, MAX_DATES = 2, 8
 MAX_HOTSPOTS = 400
 MAX_LISTED = 50  # cached runs offered on the page

@@ -1,134 +1,364 @@
-/* ------------------------------------------------------------ imagery: dark screens with registration ticks */
-.tile,
-.swipe,
-.map-frame,
-.screen {
+/* Every satellite image is a print: a white border, a thin neatline, a fiducial tick at the middle of each side, and a
+   margin that carries its place, date and scale. */
+.print {
   position: relative;
-  overflow: hidden;
-  border-radius: var(--r-md);
-  background: var(--screen);
-  border: 1px solid var(--screen-line);
+  padding: 14px 32px 0;
+  background: var(--sheet);
+  box-shadow: var(--print-shadow);
 }
 
-.tile::after,
-.swipe::after,
-.map-frame::after,
-.screen::after {
+.print-img {
+  position: relative;
+}
+
+/* the fiducial ticks, in the border beside the picture */
+.print-img::before,
+.print-img::after {
   content: '';
   position: absolute;
-  inset: 7px;
-  z-index: 4;
   pointer-events: none;
-  --t: var(--tick);
+}
+
+.print-img::before {
+  top: calc(50% - 0.5px);
+  left: -8px;
+  right: -8px;
+  height: 1px;
   background:
-    linear-gradient(var(--t), var(--t)) left top / 12px 1.5px no-repeat,
-    linear-gradient(var(--t), var(--t)) left top / 1.5px 12px no-repeat,
-    linear-gradient(var(--t), var(--t)) right top / 12px 1.5px no-repeat,
-    linear-gradient(var(--t), var(--t)) right top / 1.5px 12px no-repeat,
-    linear-gradient(var(--t), var(--t)) left bottom / 12px 1.5px no-repeat,
-    linear-gradient(var(--t), var(--t)) left bottom / 1.5px 12px no-repeat,
-    linear-gradient(var(--t), var(--t)) right bottom / 12px 1.5px no-repeat,
-    linear-gradient(var(--t), var(--t)) right bottom / 1.5px 12px no-repeat;
+    linear-gradient(var(--ink), var(--ink)) left / 8px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) right / 8px 1px no-repeat;
 }
 
-.tile {
-  aspect-ratio: 1 / 1;
+.print-img::after {
+  left: calc(50% - 0.5px);
+  top: -8px;
+  bottom: -8px;
+  width: 1px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) top / 1px 8px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) bottom / 1px 8px no-repeat;
 }
 
-.tile-button {
-  all: unset;
+.print-frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--mount);
+}
+
+.print-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  box-shadow: inset 0 0 0 1px rgba(23, 24, 21, 0.4);
+  pointer-events: none;
+}
+
+.print-strip {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px 22px;
+  min-height: 42px;
+  padding: 9px 0 8px;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+
+.print-what b {
+  margin-right: 9px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.print-credit {
+  position: absolute;
+  left: calc(100% + 9px);
+  bottom: 0;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.scale {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.scale i {
+  height: 6px;
+  border: 1.5px solid currentColor;
+  border-top: 0;
+}
+
+/* ---------------------------------------------------------------- small prints that switch the large one */
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  align-items: start;
+  gap: 12px 13px;
+}
+
+.thumbs button {
   display: block;
-  cursor: pointer;
-  border-radius: var(--r-md);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--small);
+  font-weight: 540;
+  line-height: 1.28;
+  text-align: left;
 }
 
-.tile-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
+.thumb-img {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border: 3px solid var(--sheet);
+  background: var(--shade);
+  box-shadow: 0 1px 2px rgba(23, 24, 21, 0.22);
+  transition: border-color var(--t-fast);
 }
 
-.tile.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+.thumb-name {
+  display: block;
+  margin-top: 6px;
 }
 
-.tile img,
-.screen img {
+.thumbs button:hover:not(:disabled) .thumb-img {
+  border-color: var(--field-line);
+}
+
+.thumbs button[aria-checked='true'] {
+  color: var(--ink);
+  font-weight: 640;
+}
+
+.thumbs button[aria-checked='true'] .thumb-img {
+  border-color: var(--ink);
+}
+
+.thumbs button:disabled {
+  color: var(--ink-3);
+}
+
+.thumbs button:focus-visible {
+  outline: none;
+}
+
+.thumbs button:focus-visible .thumb-img {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* the image an overlay lies on, greyed so that the overlay stands out: the same on the large print */
+.thumb-under {
+  position: absolute;
+  inset: 0;
+}
+
+.thumb-under img,
+.scene-box.dim img {
+  filter: grayscale(1) contrast(0.72) brightness(1.06);
+}
+
+/* a small print of two pictures with a divider between them, as the large one shows them */
+.thumb-half {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 50%);
+}
+
+.thumb-img.pair::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 1px);
+  width: 2px;
+  background: #fff;
+}
+
+/* A large print with the small ones down its side, as tall as it is, so both stay in view on a wide, short screen.
+   Where the window is narrow they go in a row underneath. */
+@media (min-width: 981px) {
+  .viewer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 108px;
+    gap: 16px;
+  }
+
+  .viewer .thumbs {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 9px;
+    height: 0;
+    min-height: 100%;
+  }
+
+  .viewer .thumbs button {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    /* four or fewer stay prints, not strips */
+    max-height: 168px;
+  }
+
+  .viewer .thumb-img {
+    flex: 1 1 0;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+
+  .viewer .thumb-name {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 980px) {
+  .viewer .thumbs {
+    margin-top: 14px;
+  }
+}
+
+/* ---------------------------------------------------------------- pictures that change without a blank frame */
+img.fade {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
+  max-width: none;
+  object-fit: cover;
   opacity: 0;
-  transition: opacity 0.3s var(--ease-out);
 }
 
-.tile img.smooth {
-  image-rendering: auto;
-}
-
-.tile img.loaded,
-.screen img.loaded {
+img.fade.loaded {
   opacity: 1;
+  transition: opacity 220ms ease-out;
 }
 
-.tile .tile-tag {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  z-index: 5;
+img.fade.under {
+  transition: none;
 }
 
-.figure {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  margin: 0;
+img.pixels {
+  image-rendering: pixelated;
 }
 
-.figure figcaption {
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  line-height: 1.4;
+/* ---------------------------------------------------------------- one image with a caption */
+.tile-img {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 4px solid var(--sheet);
+  background: var(--mount);
+  box-shadow: 0 1px 2px rgba(23, 24, 21, 0.24);
 }
 
-.shimmer {
+.tile-img.gone {
+  background: var(--shade);
+  box-shadow: none;
+}
+
+.tile-img.waiting {
+  animation: wait 1.5s ease-in-out infinite alternate;
+}
+
+/* pixels with no value show the checks that mean "nothing here" everywhere in the app */
+.tile-img.checks {
+  background: conic-gradient(var(--mount) 25%, var(--sheet) 0 50%, var(--mount) 0 75%, var(--sheet) 0) 0 0 / 14px 14px;
+}
+
+.tile-gone {
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 20%, rgba(160, 160, 170, 0.12) 50%, transparent 80%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  color: var(--ink-2);
+  font-size: var(--small);
+  text-align: center;
 }
 
-@keyframes shimmer {
-  from {
-    background-position: 150% 0;
+.tile figcaption {
+  margin-top: 7px;
+  font-size: var(--small);
+  line-height: 1.38;
+}
+
+.tile figcaption b {
+  display: block;
+}
+
+.tile figcaption small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--fine);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-img.waiting {
+    animation: none;
   }
-  to {
-    background-position: -50% 0;
+
+  img.fade.loaded {
+    transition: none;
   }
 }
 
-.spinner {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2.5px solid color-mix(in srgb, currentColor 22%, transparent);
-  border-top-color: currentColor;
-  animation: spin 0.8s linear infinite;
-  flex: none;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@media (max-width: 760px) {
+  .print {
+    padding: 9px 12px 0;
   }
-}
 
-/* status text on an image screen ("Not available", "Map unavailable"): the screen stays dark in both themes */
-.tile .muted,
-.screen .muted,
-.map-frame .muted {
-  color: #a9a9b3;
+  .print-strip {
+    flex-wrap: wrap;
+    min-height: 0;
+  }
+
+  /* no margin to run up here: the credit takes a line of its own under the picture and its tick */
+  .print-img:has(> .print-credit) {
+    margin-bottom: 24px;
+  }
+
+  .print-credit {
+    top: calc(100% + 10px);
+    bottom: auto;
+    left: 0;
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+
+  /* one row that scrolls: the picture and its switch stay on one screen */
+  .thumbs {
+    display: flex;
+    gap: 10px;
+    margin: 0 calc(-1 * var(--page-x));
+    padding: 3px var(--page-x) 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .thumbs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .thumbs button {
+    flex: 0 0 104px;
+  }
 }

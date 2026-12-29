@@ -4,7 +4,7 @@ import type { Aoi, CompareResult, MethodResult } from './api'
 import { realLayerUrl } from './api'
 import { fmtGap } from './format'
 import { layerChoices, methodLayer, realLayerChoices } from './layers'
-import { psnrClaim, rankByPsnr } from './takeaway'
+import { fillClaim, rankByPsnr } from './takeaway'
 
 const aoi: Aoi = {
   aoi: 'site',
@@ -85,14 +85,15 @@ describe('real-cloud takeaway', () => {
   it('ranks the fills by PSNR and leaves the no-fill classifier out', () => {
     const r = rankByPsnr([method('baseline', 17.13), method('fusion', 18.9), method('cloud_aware', null, 0.3)])
     expect(r.map((x) => x.method)).toEqual(['fusion', 'baseline'])
-    expect(psnrClaim(r)).toBe('Fusion fill is closer to the clear reference under this real cloud.')
+    expect(fillClaim(r, true)).toBe('Fusion fill comes closer to the clear image than Gaussian fill, by 1.77 dB.')
+    expect(fillClaim(r, false)).toBe('Fusion fill comes closer to the true image than Gaussian fill, by 1.77 dB.')
   })
 
   it('calls a tie at the shown precision and handles one or no fill', () => {
-    expect(psnrClaim(rankByPsnr([method('baseline', 18.904), method('fusion', 18.896)]))).toBe(
-      'Gaussian fill and Fusion fill are equally close to the clear reference.',
+    expect(fillClaim(rankByPsnr([method('baseline', 18.904), method('fusion', 18.896)]), true)).toBe(
+      'Gaussian fill and Fusion fill come equally close to the clear image.',
     )
-    expect(psnrClaim(rankByPsnr([method('fusion', 18.9)]))).toMatch(/^Only Fusion fill filled the gap/)
-    expect(psnrClaim([])).toBeNull()
+    expect(fillClaim(rankByPsnr([method('fusion', 18.9)]), true)).toBe('Fusion fill scores 18.90 dB against the clear image.')
+    expect(fillClaim([], true)).toBeNull()
   })
 })

@@ -28,7 +28,7 @@ export function rankMethods(methods: MethodResult[]): RankedMethod[] {
     .sort((a, b) => b.miou - a.miou)
 }
 
-/** The claim for the yellow takeaway, or null when nothing was scored. Ties are judged at the shown precision (3 dp). */
+/** The claim over the side-by-side sheet, or null when nothing was scored. Ties are judged at the shown precision (3 dp). */
 export function takeawayClaim(ranked: RankedMethod[]): string | null {
   if (!ranked.length) return null
   if (ranked.length === 1) return `Only ${ranked[0].name} produced a scored map, so there is nothing to compare.`
@@ -45,12 +45,14 @@ export function rankByPsnr(methods: MethodResult[]): { method: MethodId; name: s
     .sort((a, b) => b.psnr - a.psnr)
 }
 
-/** The claim for a REAL cloud when no labels exist to rank by agreement: which fill is closer to the clear reference.
- *  Ties are judged at the shown precision (2 dp). */
-export function psnrClaim(ranked: { name: string; psnr: number }[]): string | null {
+/** The sentence over the large print after a run: which fill came closer to the image it is checked against, by how
+ *  much. Ties are judged at the shown precision (2 dp). Null when nothing was filled. */
+export function fillClaim(ranked: { name: string; psnr: number }[], real: boolean): string | null {
+  const target = real ? 'the clear image' : 'the true image'
   if (!ranked.length) return null
-  if (ranked.length === 1) return `Only ${ranked[0].name} filled the gap, so there is nothing to compare.`
+  if (ranked.length === 1) return `${ranked[0].name} scores ${ranked[0].psnr.toFixed(2)} dB against ${target}.`
   const [a, b] = ranked
-  if (Math.round(a.psnr * 100) === Math.round(b.psnr * 100)) return `${a.name} and ${b.name} are equally close to the clear reference.`
-  return `${a.name} is closer to the clear reference under this real cloud.`
+  const gap = Math.round(a.psnr * 100) - Math.round(b.psnr * 100)
+  if (gap === 0) return `${a.name} and ${b.name} come equally close to ${target}.`
+  return `${a.name} comes closer to ${target} than ${b.name}, by ${(gap / 100).toFixed(2)} dB.`
 }

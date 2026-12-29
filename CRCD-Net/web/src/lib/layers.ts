@@ -17,7 +17,7 @@ export const BASE_LAYERS: { id: LayerId; label: string; caption: string }[] = [
 ]
 
 export type Product = 'fill' | 'lc' | 'agree'
-export const PRODUCT_LABEL: Record<Product, string> = { fill: 'filled optical', lc: 'land cover', agree: 'agreement with DW' }
+export const PRODUCT_LABEL: Record<Product, string> = { fill: 'filled optical', lc: 'land cover', agree: 'agreement with Dynamic World' }
 
 /** Every layer either side of the swipe can show for this scene; comparison layers only for a result of this scene. */
 export function layerChoices(aoi: Aoi, date: string, result: CompareResult | null): LayerChoice[] {
@@ -81,4 +81,59 @@ export function methodLayer(choices: LayerChoice[], method: MethodId, product: P
   if (choices.some((c) => c.id === want)) return want
   const lc = `cmp:lc:${method}`
   return choices.some((c) => c.id === lc) ? lc : null
+}
+
+/** Names short enough to sit under a small print. */
+const SHORT: Record<string, string> = {
+  s2_rgb: 'True colour',
+  s2_nir: 'False colour',
+  s1_false: 'Radar',
+  dw_labels: 'Labels',
+  'real:cloudy': 'Cloudy image',
+  'real:clear': 'Clear date',
+  'real:radar': 'Radar',
+  'real:mask': 'Cloud mask',
+  'real:labels': 'Labels',
+  'cmp:cloud': 'Cloudy input',
+}
+
+/** True for pictures of classes or masks, which are drawn as true pixels. */
+export const isLabelMap = (id: string) => /labels$|mask$|^cmp:(lc|agree):/.test(id)
+
+export interface SmallPrint {
+  id: string
+  label: string
+  src: string | null
+  pixels: boolean
+  title: string
+}
+
+/** The small prints beside the Explorer's large one. Before a run: the pictures of this date. After it: the cloudy
+ *  input, each fill, the image they are checked against and the radar; `shown` joins them when it is something else
+ *  (a land-cover or agreement map opened from the side-by-side sheet). A date without labels has no print for them. */
+export function smallPrints(choices: LayerChoice[], result: CompareResult | null, shown: string): SmallPrint[] {
+  const real = result?.mode === 'real'
+  const name = (c: LayerChoice) => {
+    if (c.id === 'cmp:true') return real ? 'Clear date' : 'True image'
+    const m = parseMethodLayer(c.id)
+    if (m) return m.product === 'fill' ? shortMethod(m.method) : `${shortMethod(m.method)}: ${m.product === 'lc' ? 'land cover' : 'agreement'}`
+    return SHORT[c.id] ?? c.label
+  }
+  const print = (c: LayerChoice): SmallPrint => ({ id: c.id, label: name(c), src: c.url, pixels: isLabelMap(c.id), title: c.label })
+  if (!choices.some((c) => c.group === 'comparison')) return choices.filter((c) => c.url).map(print)
+  const ids = ['cmp:cloud', 'cmp:fill:baseline', 'cmp:fill:fusion', 'cmp:true', real ? 'real:radar' : 's1_false']
+  if (!ids.includes(shown)) ids.push(shown)
+  return ids.flatMap((id) => choices.filter((c) => c.id === id).map(print))
+}
+
+/** What the large print shows on the left of its divider: like is compared with like, so a land-cover map stands
+ *  against the labels, and anything else against the image the cloud was in. Null: the picture stands alone. */
+export function besideOf(choices: LayerChoice[], shown: string): LayerChoice | null {
+  const has = (id: string) => choices.find((c) => c.id === id && c.url) ?? null
+  const real = choices.some((c) => c.id.startsWith('real:'))
+  const compared = choices.some((c) => c.group === 'comparison')
+  const labels = has(real ? 'real:labels' : 'dw_labels')
+  const input = has(compared ? 'cmp:cloud' : real ? 'real:cloudy' : 's2_rgb')
+  const left = parseMethodLayer(shown)?.product === 'lc' ? (labels ?? input) : input
+  return left && left.id !== shown ? left : null
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FusionEval } from './api'
 import { kindOf, orderSeries, seriesColors, SLOTS } from './colors'
 import { bboxKm, fmtCI, fmtKm2, fmtLat, fmtLon, fmtPct, fmtPp, fmtSigned, levelLabel, prettyAoi } from './format'
-import { ciVerdict, contrastLabel, fillGains, fillHeadline, median, runInputs } from './results'
+import { ciVerdict, contrastLabel, fillGains, runInputs } from './results'
 import { buildHash, parseHash } from './router'
 
 describe('format', () => {
@@ -14,9 +14,9 @@ describe('format', () => {
     expect(fmtKm2(null)).toBe('—')
   })
   it('formats coordinates like a telemetry readout', () => {
-    expect(fmtLat(17.9412)).toBe('17.94° N')
-    expect(fmtLat(-3.5)).toBe('3.50° S')
-    expect(fmtLon(-0.1278, 3)).toBe('0.128° W')
+    expect(fmtLat(17.9412)).toBe('17.94°\u00a0N')
+    expect(fmtLat(-3.5)).toBe('3.50°\u00a0S')
+    expect(fmtLon(-0.1278, 3)).toBe('0.128°\u00a0W')
     expect(fmtLat(null)).toBe('—')
   })
   it('signs numbers with a real minus and no sign on zero', () => {
@@ -30,7 +30,7 @@ describe('format', () => {
   it('prettifies AOI names, including custom coordinate sites', () => {
     expect(prettyAoi('telangana_rural')).toBe('Telangana Rural')
     expect(prettyAoi('dubai_islands_v2')).toBe('Dubai Islands v2')
-    expect(prettyAoi('custom_18p6600_81p2000')).toBe('Site 18.66° N 81.20° E')
+    expect(prettyAoi('custom_18p6600_81p2000')).toBe('Site 18.66°\u00a0N 81.20°\u00a0E')
     expect(levelLabel('headline_25')).toBe('25% cloud')
   })
   it('measures a bounding box in km', () => {
@@ -102,17 +102,11 @@ describe('results selectors', () => {
     expect(fillGains(evals).map((g) => g.run)[0]).toBe('e04_unet_d3')
     expect(runInputs(evals[3])).toBe('optical only')
     expect(runInputs(evals[4])).toBe('sar only')
-    const h = fillHeadline(evals)
-    expect(h.n).toBe(2)
-    expect(h.median).toBeCloseTo(0.475)
-    expect(h.ciAboveZero).toBe(2)
-    expect(h.noSar.range).toEqual([0.08, 0.15])
-    expect(median([])).toBeNull()
   })
   it('reads a CI as better / worse / no difference', () => {
     expect(ciVerdict([0.1, 0.3])).toBe('better')
     expect(ciVerdict([-0.3, -0.1])).toBe('worse')
     expect(ciVerdict([-0.07, 0.03])).toBe('no difference')
-    expect(contrastLabel('nofill vs fusion:e01_crcdnet_v2 | trained:classifier_dw')).toBe('No fill − Fusion (CRCDNet v2, P1)')
+    expect(contrastLabel('nofill vs fusion:e01_crcdnet_v2 | trained:classifier_dw')).toBe('No fill − Fill by CRCD‑Net v2, P1')
   })
 })

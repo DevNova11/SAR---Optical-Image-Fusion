@@ -167,7 +167,13 @@ class Scene:
 
 
 def valid_mask(s1: np.ndarray, s2: np.ndarray) -> np.ndarray:
-    return (s1 != NODATA).all(-1) & (s2 != NODATA).all(-1) & np.isfinite(s1).all(-1) & np.isfinite(s2).all(-1)
+    """The pixels both sensors saw. The empty frame around an export (exact zeros, ``utils/frame.py``) is not ground, so
+    the apps leave it out, unlike the study's scoring, which keeps it: seen as ground it bleeds black into a filled gap
+    (validation, 25% cloud: about 0.3 dB for the model and for the Gaussian fill, docs/experiments.md section N)."""
+    from utils.frame import empty_frame
+
+    ok = (s1 != NODATA).all(-1) & (s2 != NODATA).all(-1) & np.isfinite(s1).all(-1) & np.isfinite(s2).all(-1)
+    return ok & ~empty_frame(s1, s2, ok)
 
 
 def load_scene(aoi: str, date: str, data_dir: str, splits_path: str = SPLITS_PATH) -> Scene:

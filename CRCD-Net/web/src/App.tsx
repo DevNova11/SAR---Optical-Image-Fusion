@@ -1,17 +1,16 @@
-import { MotionConfig } from 'framer-motion'
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react'
-import { Rail } from './components/TopBar'
-import { api } from './lib/api'
-import { registerAoiNames } from './lib/format'
-import { DataContext, useAsync, type AppData } from './lib/data'
-import { useRoute, type Page } from './lib/router'
-import { ThemeContext, useThemeState } from './lib/theme'
-import { PAGE_LOADERS } from './pages/load'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef } from 'react'
+import { TooltipHost } from './components/Tooltip'
+import { TopBar } from './components/TopBar'
 import { Spinner } from './components/ui'
+import { api } from './lib/api'
+import { DataContext, useAsync, type AppData } from './lib/data'
+import { registerAoiNames } from './lib/format'
+import { PAGES, useRoute, type Page } from './lib/router'
+import { ThemeContext, useThemeState } from './lib/theme'
+import { PAGE_LOADERS, preloadPage } from './pages/load'
 
-// Each page is its own chunk, fetched when it is first opened (or when its menu link is hovered or focused, see
-// pages/load.ts), so the first screen does not wait for the code of the other five (charts, the provenance engine's
-// viewer, the Earth Engine pull form, MapLibre).
+// Each page is its own chunk: the first screen does not wait for the code of the other five. The rest are fetched
+// once the browser is idle (below), or as soon as a menu link is hovered or focused (pages/load.ts).
 const Overview = lazy(() => PAGE_LOADERS.overview().then((m) => ({ default: m.Overview })))
 const LiveArea = lazy(() => PAGE_LOADERS.live().then((m) => ({ default: m.LiveArea })))
 const Explorer = lazy(() => PAGE_LOADERS.explorer().then((m) => ({ default: m.Explorer })))
@@ -31,6 +30,11 @@ const PAGE_TITLE: Record<Page, string> = {
 export default function App() {
   const [theme, toggleTheme] = useThemeState()
   const [route, navigate] = useRoute()
+  // A new page is made in the background while the old one stays on screen, so there is no blank or spinner between
+  // them; the bar marks the new page at once. A change of site or date inside a page is not held back.
+  const settled = useDeferredValue(route)
+  const { page, params } = settled.page === route.page ? route : settled
+
   const meta = useAsync((s) => api.meta(s), [])
   const aois = useAsync(async (s) => {
     const r = await api.aois(s)
@@ -39,7 +43,17 @@ export default function App() {
   }, [])
   const results = useAsync((s) => api.results(s), [])
   const data = useMemo<AppData>(() => ({ meta, aois, results }), [meta, aois, results])
-  const online = meta.loading ? null : !meta.error || (meta.error as { status?: number }).status === 503
+  const offline = !!meta.error && (meta.error as { status?: number }).status !== 503
+
+  useEffect(() => {
+    const rest = () => PAGES.forEach(preloadPage)
+    if (typeof window.requestIdleCallback !== 'function') {
+      const t = window.setTimeout(rest, 2500)
+      return () => window.clearTimeout(t)
+    }
+    const id = window.requestIdleCallback(rest, { timeout: 6000 })
+    return () => window.cancelIdleCallback(id)
+  }, [])
 
   // A hash change keeps the window's scroll position, so a new page would open part way down. Only a page change
   // resets it: changing a site or a date inside one page keeps the reader where they are.
@@ -48,66 +62,80 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null)
   const first = useRef(true)
   useEffect(() => {
-    window.scrollTo(0, 0)
-    document.title = `${PAGE_TITLE[route.page]} · CRCD-Net`
+    document.title = page === 'overview' ? 'CRCD-Net · Radar fills the gaps that clouds leave' : `${PAGE_TITLE[page]} · CRCD-Net`
     if (first.current) {
       first.current = false
       return
     }
+    window.scrollTo(0, 0)
     mainRef.current?.focus({ preventScroll: true })
-  }, [route.page])
+  }, [page])
 
-  let page
-  switch (route.page) {
+  let view
+  switch (page) {
     case 'live':
-      page = <LiveArea navigate={navigate} />
+      view = <LiveArea initialAoi={params.aoi} navigate={navigate} />
       break
     case 'explorer':
-      page = <Explorer params={route.params} navigate={navigate} />
+      view = <Explorer params={params} navigate={navigate} />
       break
     case 'provenance':
-      page = <Provenance params={route.params} navigate={navigate} />
+      view = <Provenance params={params} navigate={navigate} />
       break
     case 'change':
-      page = <Change params={route.params} navigate={navigate} />
+      view = <Change params={params} navigate={navigate} />
       break
     case 'results':
-      page = <Results />
+      view = <Results />
       break
     default:
-      page = <Overview navigate={navigate} initialAoi={route.params.aoi} />
+      view = <Overview navigate={navigate} initialAoi={params.aoi} />
   }
 
   return (
     <ThemeContext.Provider value={theme}>
       <DataContext.Provider value={data}>
-        <MotionConfig reducedMotion="user">
-          <div className="shell">
-            <Rail page={route.page} navigate={navigate} theme={theme} onToggleTheme={toggleTheme} online={online} />
-            <div className="workspace">
-              {meta.error && (
-                <div className="page" style={{ paddingBottom: 0 }}>
-                  <div className="notice error" role="alert">
-                    The API is not reachable ({meta.error.message}). Start it from the CRCD‑Net folder with{' '}
-                    <span className="mono">python -m flask --app app run --port 5000</span>, then reload.
-                  </div>
+        <div className="shell">
+          <button type="button" className="skip" onClick={() => mainRef.current?.focus()}>
+            Skip to the page
+          </button>
+          <TopBar page={route.page} navigate={navigate} theme={theme} onToggleTheme={toggleTheme} />
+          {offline && (
+            <div className="offline">
+              <div className="notice error" role="alert">
+                <div>
+                  <b>The server is not answering.</b> Start it from the CRCD‑Net folder with{' '}
+                  <span className="id">python app.py</span>, then reload this page.
                 </div>
-              )}
-              {/* no page transition: content is visible the moment it renders, never gated on an animation */}
-              <main key={route.page} ref={mainRef} tabIndex={-1} style={{ outline: 'none' }}>
-                <Suspense
-                  fallback={
-                    <div className="page">
-                      <Spinner label="Loading the page..." />
-                    </div>
-                  }
-                >
-                  {page}
-                </Suspense>
-              </main>
+              </div>
             </div>
-          </div>
-        </MotionConfig>
+          )}
+          {/* outside the keyed <main>, so a page whose code is still loading keeps the old one instead of this */}
+          <Suspense
+            fallback={
+              <main className="page">
+                <Spinner label="Loading" />
+              </main>
+            }
+          >
+            <main key={page} ref={mainRef} tabIndex={-1}>
+              {view}
+            </main>
+          </Suspense>
+          <footer className="site-foot">
+            <div className="site-foot-in">
+              <p>
+                CRCD‑Net is a student research project (SEM 3 IDP). Radar and optical images: contains modified Copernicus Sentinel data.
+                Land‑cover labels: Dynamic World by Google and WRI, CC BY 4.0.
+              </p>
+              <p>
+                {meta.data ? `${meta.data.counts.test_withheld} test sites` : 'The test sites'} are kept out of this app; only their pooled
+                scores are quoted. Basemap: Esri, Maxar, Earthstar Geographics and the GIS User Community.
+              </p>
+            </div>
+          </footer>
+          <TooltipHost />
+        </div>
       </DataContext.Provider>
     </ThemeContext.Provider>
   )

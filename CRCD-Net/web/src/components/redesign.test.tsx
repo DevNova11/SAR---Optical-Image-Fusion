@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useRef, useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { nextSwipePos, posFromPointer, Swipe } from './Swipe'
-import { FigTitle, Takeaway, WithIds } from './ui'
+import { nextSwipePos, posFromPointer, SwipeHandle } from './Swipe'
+import { Takeaway, WithIds } from './ui'
 
 afterEach(cleanup)
 
@@ -23,25 +24,26 @@ describe('swipe divider', () => {
     expect(posFromPointer(10, 0, 0)).toBe(50)
   })
 
-  it('is a keyboard-operable slider that clips the left image', () => {
-    render(<Swipe before="a.png" after="b.png" beforeLabel="1 Feb 2016" afterLabel="1 Feb 2023" />)
-    const knob = screen.getByRole('slider', { name: 'Before / after divider' })
+  it('is a slider for the keyboard', () => {
+    function Divider() {
+      const [pos, setPos] = useState(50)
+      return <SwipeHandle pos={pos} setPos={setPos} box={useRef(null)} label="Divider" />
+    }
+    render(<Divider />)
+    const knob = screen.getByRole('slider', { name: 'Divider' })
     expect(knob.getAttribute('aria-valuenow')).toBe('50')
     fireEvent.keyDown(knob, { key: 'ArrowLeft' })
     expect(knob.getAttribute('aria-valuenow')).toBe('45')
-    expect((screen.getByAltText('Left: 1 Feb 2016') as HTMLImageElement).style.clipPath).toBe('inset(0 55% 0 0)')
+    expect(knob.getAttribute('aria-valuetext')).toBe('45% of the width shows the left picture')
     fireEvent.keyDown(knob, { key: 'End' })
+    expect(knob.getAttribute('aria-valuenow')).toBe('100')
+    fireEvent.keyDown(knob, { key: 'Tab' })
     expect(knob.getAttribute('aria-valuenow')).toBe('100')
   })
 })
 
-describe('poster pieces', () => {
-  it('numbers figures so a presenter can point at them', () => {
-    render(<FigTitle n={2}>Each method, side by side</FigTitle>)
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Fig. 2Each method, side by side')
-  })
-
-  it('announces the takeaway politely', () => {
+describe('the takeaway', () => {
+  it('is announced politely', () => {
     render(<Takeaway claim="No fill agrees best." />)
     const region = screen.getByRole('region', { name: 'Takeaway' })
     expect(region.getAttribute('aria-live')).toBe('polite')
@@ -67,9 +69,9 @@ describe('image tile', () => {
 })
 
 describe('WithIds', () => {
-  it('sets run IDs in mono and leaves the words around them alone', () => {
+  it('sets run IDs apart and leaves the words around them alone', () => {
     const { container } = render(<WithIds text="No fill − Fusion e01_crcdnet_v2" />)
-    const ids = container.querySelectorAll('.mono')
+    const ids = container.querySelectorAll('.id')
     expect([...ids].map((n) => n.textContent)).toEqual(['e01_crcdnet_v2'])
     expect(container.textContent).toBe('No fill − Fusion e01_crcdnet_v2')
   })

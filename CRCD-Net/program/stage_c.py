@@ -17,7 +17,7 @@ and only then globs the classifier checkpoints and appends, in this order:
         C_val_<G>    change_benchmark --split val      argmax + calibrated (stacked-date groups = approach b)
         C_story_<G>  change_stories                    held-out stories only (train-AOI stories need excluded_aois)
   3. C_summary decider, then C_barrier (stage end: the agent writes up).
-Projected hours: model passes x SEC_PER_PASS (measured in the Stage C smoke test, docs/stageC_notes.md). A val job
+Projected hours: model passes x SEC_PER_PASS (measured in the Stage C smoke test, docs/notes/stageC_notes.md). A val job
 projected over MAX_H is split into one job per cloud level; anything still over the cap is listed, not queued.
 """
 from __future__ import annotations

@@ -1,8 +1,8 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-29 06:23. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2026-12-29 15:07. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
-> **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints still match.
+> **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints matched after the run. Two scripts have since got one optional flag each (`docs/claims.md`, section P).
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
 > The test split is now spent: any further change to models or thresholds must not be scored on it as a clean estimate.
 > Stages A–F are done, and all program compute is finished.
@@ -153,6 +153,18 @@ python -I -u program/run_jobs.py
   - Stage D: leave-one-region-out folds and evaluator, stress tests, ensemble uncertainty.
   - Their job plans are queued here once reviewed.
 
+
+## Stage summary: web app redesigned, repository sorted (2026-12-29 15:07; no model or saved score changed; details in docs/webapp.md)
+1. The web app has a new design on all six pages, with only the information each page needs. The look is recorded in `web/DESIGN.md`.
+2. The empty border of the exported scenes is now left out by the apps. What it did to the study's scores is in `docs/experiments.md` section N: nothing at 25 % cloud, but the growth of the gain at 60 % came from it. Added to `paper/limitations.md`.
+3. Moved, nothing deleted: seven working notes from `docs/` to `docs/notes/`. New indexes in `docs/`, `logs/` and `results/`; `README.md` and `docs/webapp.md` rewritten; the web app's old check record is in `docs/notes/webapp_history.md`.
+4. Three pictures in `docs/` were text files from the first scaffold. They are real now: a screenshot, and two diagrams (how the study works, the fill network) drawn by `tools/make_diagrams.py` for a scene picked by rule.
+5. `python app.py` answers this computer only, without the debugger. Before, it opened Flask's debugger to the network. `.gitignore` now covers scenes, weights, caches and build output.
+6. The pinned packages need Python 3.12 or newer. `environment.yml` and the `Dockerfile` said 3.11 and now say 3.14. The Docker image was not built.
+7. Run as a fresh copy, the repository showed four faults, all fixed: Evaluation counted 0 validation sites and lost the study's fill without its weights, Change offered labels that were not there, the Explorer showed an empty print, and one test failed instead of skipping.
+8. Tests: all 660 Python tests pass here (14:51; 154 of them are new and check that the documents name files that exist). In a fresh copy 657 pass and 3 skip for a missing file. 157 front-end tests, the type check and the build pass. Every page was clicked through at 1440 and 390 px; contrast, touch, resizing and server errors were checked.
+9. Leftovers for the user to decide on are listed in `docs/proposals/deletion_candidates.md`.
+10. The test split was not used, and nothing is committed.
 
 ## Stage summary: v2's third LORO seed, descriptive (2026-12-29 06:23; post hoc, train + val only; details in experiments.md section M, claims.md section S)
 1. Question: does a third out-of-region seed change the picture of v2, the web app's default fill? Trained after the keep decision, so it decides nothing; expectation written 28 Dec 15:00, before any run.
@@ -418,7 +430,7 @@ python -I -u program/run_jobs.py
 6. **Early fusion leads at every rung,** and depth, width and the SAR branch matter less than the seed. The **mask-aware loss is the one loss factor that matters** (−0.3 dB without it, 9/9 pairs). SSIM and SAM terms are within noise.
 7. **Land cover barely moves:** the fusion fill beats the Gaussian fill by +0.06 mIoU (real for 1 seed, suggestive for 2), about the same as P2 CRCDNet despite a 2.8× bigger PSNR gain.
 8. **No fill (cloud-aware) is still the best land-cover pipeline:** 0.441 vs 0.417–0.425 for the fusion fills. Reconstruction quality is not the bottleneck.
-9. The PSNR gain grows with cloud cover (+0.61 dB at 10%, +0.84 at 60%). One AOI (Nagarjuna Sagar, +1.86 dB) carries a large share, but every val AOI gains.
+9. The PSNR gain grows with cloud cover (+0.61 dB at 10%, +0.84 at 60%). *(Corrected 2026-12-29: it does not. The extra at 60% came from the empty frame around the exports, which hurts the Gaussian fill more; with the frame as missing data the gain is about the same at every level, +0.59 to +0.70 dB. experiments.md section N.)* One AOI (Nagarjuna Sagar, +1.86 dB) carries a large share, but every val AOI gains.
 10. Next: Stages C and D use the winner as their fusion model (queued 17:46, ~52 h). Then the rest of Stage E, then Stage F and STOP.
 
 ## Stage summary: Stage B, classifiers (2026-11-25, B_barrier at 14:22; details in experiments.md)
@@ -495,7 +507,7 @@ python -I -u program/run_jobs.py
     - `paper/` drafts with numbers left as TODO;
     - `make_figures.py` and `evaluation/stats.py` (Stage E will use these);
     - proposals for `.gitignore`, repo-root migration and a model-card template.
-  - It reports in `docs/helper_notes.md`.
+  - It reports in `docs/notes/helper_notes.md`.
   - Still owned here: `run_all.py`, pinned requirements, `docs/final_protocol.md`, and filling in the numbers.
 - Stage B code **done and queued** (`program/stage_b.py`, `evaluation/classifier_benchmark.py`, 20 tests). Details in experiments.md.
 - Both trainers accept `--splits` (CV fold files; `fusion.protocol.load_fold_splits` refuses test AOIs), for Stage D.

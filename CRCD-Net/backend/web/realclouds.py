@@ -38,7 +38,8 @@ from backend.web.catalog import BadRequest, Catalog, NotFound
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
-VERSION = 3  # 2: the mask margin is drawn and counted apart (2026-12-20); 3: GeoTIFF outputs (2026-12-21)
+VERSION = 6  # 2: the mask margin is drawn and counted apart (2026-12-20); 3: GeoTIFF outputs (2026-12-21); 6: the empty
+#               frame of an export is not ground (dashboard/methods.py valid_mask), one stretch over both dates (2026-12-29)
 # Live areas (2026-12-21) have their own pairs under cfg.live_real, exported on request from the Any area page with
 # the same tool and rules (backend/web/live.py find_real_pairs); they are outside the study and are never evidence.
 NODATA = -9999.0
@@ -160,8 +161,10 @@ def _read(path: str):
 
 
 def load_pair(cfg: WebConfig, aoi: str, t: str) -> Dict:
-    """One real pair, the same arrays as evaluation/real_cloud_eval.load_pair_items builds for it."""
+    """One real pair, the same arrays as evaluation/real_cloud_eval.load_pair_items builds for it, except that the empty
+    frame around the exports is not ground here (dashboard/methods.py valid_mask)."""
     from semantics.dw_labels import load_dw_labels
+    from utils.frame import empty_frame
     from validate_export import validate_geotiff_pair
 
     p = _paths(cfg, aoi, t)
@@ -180,7 +183,8 @@ def load_pair(cfg: WebConfig, aoi: str, t: str) -> Dict:
     if hide.shape != s2.shape[:2]:
         raise BadRequest("the cloud mask is on a different grid from the scene")
     valid_in = MT.valid_mask(s1, s2) & mask_valid  # what the methods may see
-    valid = valid_in & (ref != NODATA).all(-1) & np.isfinite(ref).all(-1)  # what is scored
+    valid = valid_in & (ref != NODATA).all(-1) & np.isfinite(ref).all(-1)
+    valid &= ~empty_frame(ref, ref, valid)  # what is scored
     lab = load_dw_labels(aoi, t, os.path.dirname(p["dw"]), valid=valid) if os.path.isfile(p["dw"]) else None
     if lab is not None and not (lab[0] != 255).any():  # some exports have no Dynamic World image at t_ref
         lab = None
@@ -265,11 +269,13 @@ def _psnr(a: np.ndarray, b: np.ndarray, m: np.ndarray) -> Optional[float]:
 
 
 def reference_panels(pair: Dict):
-    """Optical panels share ONE stretch, from the clear reference, so a dark fill looks dark and the cloud looks bright."""
+    """Optical panels share ONE stretch, over the clear image and the ground the cloud left visible: a dark fill looks
+    dark, the cloud looks bright, and neither date is clipped where haze or glint set the two apart."""
     from utils import visualization as V
 
     valid, valid_in, hm = pair["valid"], pair["valid_in"], pair["hide"] & pair["valid"]
-    limits = V.stretch_limits(pair["target"], valid)
+    ground = np.concatenate([pair["target"][valid], pair["s2_in"][valid_in & ~pair["hide"]]])
+    limits = V.stretch_limits(ground[None])
     cloud_rgb = np.full(hm.shape + (3,), 0.22, np.float32)  # the ~100 m margin the export adds around both: dark grey
     cloud_rgb[pair["shadow"]] = 0.55  # shadow grey
     cloud_rgb[pair["cloud"]] = 1.0  # cloud white
