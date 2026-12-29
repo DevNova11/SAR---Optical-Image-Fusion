@@ -80,6 +80,13 @@
   gap: var(--s-3);
 }
 
+/* a real cloud has five layers: one row where the map is wide enough for them */
+@media (min-width: 1320px) {
+  .explorer .ex-layer-row {
+    grid-template-columns: repeat(5, minmax(0, 116px));
+  }
+}
+
 .explorer .ex-layer .figure {
   gap: 6px;
 }
@@ -102,6 +109,15 @@
   flex-direction: column;
   gap: var(--s-4);
   padding: 20px;
+}
+
+/* beside the map and its layer strip the controls stay in view; a short window keeps them in the flow, so that
+   their last row can always be reached */
+@media (min-width: 1021px) and (min-height: 780px) {
+  .explorer .ex-side {
+    position: sticky;
+    top: var(--s-5);
+  }
 }
 
 .explorer .ex-warn {
@@ -208,21 +224,37 @@
   max-width: 65ch;
 }
 
-/* before a run: one compact note where Figures 2–4 will go */
-.explorer .ex-pending {
+/* before a run: the picked methods in a line each, where the takeaway will go */
+.explorer .ex-before,
+.explorer .ex-before dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.explorer .ex-before-title,
+.explorer .ex-before dt {
+  font-size: var(--fs-sm);
+  font-weight: 580;
+  color: var(--ink);
+}
+
+.explorer .ex-before dt {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.explorer .ex-before dl {
+  margin: 0;
+}
+
+.explorer .ex-before dd {
   max-width: 65ch;
-  margin-top: var(--s-5);
-  padding: var(--s-3) var(--s-4);
-  border: 1px dashed var(--line-2);
-  border-radius: var(--r-lg);
+  margin: 2px 0 0 20px;
   font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--ink-2);
-}
-
-.explorer .ex-pending b {
-  font-weight: 580;
-  color: var(--ink);
 }
 
 /* ---- after a run: Fig. 2, Table 1, then the per-class detail folded away */

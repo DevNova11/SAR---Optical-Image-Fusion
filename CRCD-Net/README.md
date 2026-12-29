@@ -18,7 +18,8 @@ signed-off Phase 5 run (2026-12-02): 9 of 11 pre-registered predictions pass (`d
 A second test AOI overlapping val was found afterwards; without both overlapping AOIs, 8 of 11 pass (post hoc, section P.1).
 Post hoc, on train + val only, a search for a better fill (program M, `docs/claims.md` section S) chose a candidate
 "v2" (3000 iterations, radar dropout) on val. Its clearest gain is with the current radar image missing: it stays above the Gaussian fill there on all 3 seeds, which the Stage A model does not. Its
-out-of-region check (LORO, 2 seeds, mean +0.05 dB against the Stage A recipe) kept it, so since 2026-12-28 it is
+out-of-region check (LORO, 2 seeds, mean +0.05 dB against the Stage A recipe) kept it, and a third seed added later
+agrees (+0.05 dB [−0.05, +0.23] over three, noise: no worse, not shown better). Since 2026-12-28 it is
 the web app's default fill, labelled post hoc and never scored on test. The study's results stay the Stage A model's,
 which is still the Streamlit dashboard's default.
 

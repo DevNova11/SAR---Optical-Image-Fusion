@@ -1,11 +1,12 @@
 import { Play } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ImageTile } from '../components/ImageTile'
 import { SiteHeader, SiteSelect } from '../components/SiteHeader'
 import { Callout, Disclosure, ErrorNote, LiveNote, Spinner } from '../components/ui'
-import { ApiError, api, type ProvenanceResult } from '../lib/api'
+import { ApiError, api, layerUrl, type Aoi, type ProvenanceResult, type SavedProvRun } from '../lib/api'
 import { useAsync, useData } from '../lib/data'
 import { fmtDate, fmtInt, fmtNum, fmtPct, isNum, prettyAoi } from '../lib/format'
-import { MAX_DATES, MIN_DATES, pickDates, toggleDate } from '../lib/provenance'
+import { isSavedRun, MAX_DATES, MIN_DATES, openerRun, pickDates, toggleDate } from '../lib/provenance'
 import type { Navigate } from '../lib/router'
 import { Ablation } from './provenance/Ablation'
 import { Drill } from './provenance/Drill'
@@ -28,21 +29,37 @@ export function Provenance({ params, navigate }: { params: Record<string, string
         .sort((a, b) => (a.split === b.split ? a.aoi.localeCompare(b.aoi) : a.split === 'val' ? -1 : 1)),
     [aois.data],
   )
-  const aoi = list.find((a) => a.aoi === params.aoi) ?? list[0]
-  const dates = useMemo(() => (aoi ? pickDates(params.dates, aoi.dates) : []), [aoi, params.dates])
+  // the runs already in the cache: the page opens on one of them, and offers them wherever nothing has run yet
+  const runs = useAsync((s) => api.provenanceRuns(s), [])
+  const saved = useMemo(() => (runs.data?.runs ?? []).filter((r) => list.some((a) => a.aoi === r.aoi)), [runs.data, list])
+  const asked = list.find((a) => a.aoi === params.aoi)
+  const listing = runs.loading && !runs.data
+  const opener = asked ? undefined : openerRun(saved)
+  const aoi = asked ?? (listing ? undefined : (list.find((a) => a.aoi === opener?.aoi) ?? list[0]))
+  const wantedDates = params.dates ?? opener?.dates.join(',')
+  const dates = useMemo(() => (aoi ? pickDates(wantedDates, aoi.dates) : []), [aoi, wantedDates])
   const datesKey = dates.join(',')
   const set = useCallback(
     (p: Record<string, string | undefined>) => navigate('provenance', { aoi: aoi?.aoi, dates: datesKey, ...p }, true),
     [navigate, aoi?.aoi, datesKey],
   )
 
-  // A cached run shows at once; a fresh one (about a minute on the CPU) waits for a click.
-  const peek = useAsync(aoi ? (s) => api.provenance({ aoi: aoi.aoi, dates, peek: true }, s) : null, [aoi?.aoi, datesKey])
+  // A cached run shows at once; a fresh one (about a minute on the CPU) waits for a click. When the list of cached
+  // runs is known, a selection that is not in it is not asked for at all.
+  const unsaved = !!aoi && !!runs.data && !isSavedRun(saved, aoi.aoi, dates)
+  const peekable = !!aoi && !listing && !unsaved
+  const peek = useAsync(peekable ? (s) => api.provenance({ aoi: aoi.aoi, dates, peek: true }, s) : null, [aoi?.aoi, datesKey, peekable])
   const [requested, setRequested] = useState<string | null>(null)
   const runKey = aoi ? `${aoi.aoi}|${datesKey}` : null
   const wantRun = requested !== null && requested === runKey
   const run = useAsync(wantRun ? (s) => api.provenance({ aoi: aoi!.aoi, dates }, s) : null, [runKey, wantRun])
-  const notRunYet = peek.error instanceof ApiError && peek.error.status === 404
+  const notRunYet = unsaved || (peek.error instanceof ApiError && peek.error.status === 404)
+  // a fresh run is in the cache now, so the list has one more
+  const freshKey = run.data && !run.data.cached ? run.data.key : null
+  const reloadRuns = runs.reload
+  useEffect(() => {
+    if (freshKey) reloadRuns()
+  }, [freshKey, reloadRuns])
   const result: ProvenanceResult | null = run.data ?? peek.data
 
   const [elapsed, setElapsed] = useState(0)
@@ -67,7 +84,7 @@ export function Provenance({ params, navigate }: { params: Record<string, string
   if (!aoi)
     return (
       <div className="page">
-        {aois.loading ? (
+        {aois.loading || listing ? (
           <Spinner label="Loading sites…" />
         ) : (
           <Callout tone="warn">No site has two dates, and provenance needs at least two.</Callout>
@@ -154,7 +171,7 @@ export function Provenance({ params, navigate }: { params: Record<string, string
             </p>
           ) : run.error ? (
             <ErrorNote error={run.error} onRetry={run.reload} />
-          ) : !shown && peek.loading ? (
+          ) : !shown && (peek.loading || listing) ? (
             <Spinner label="Looking for a cached run…" />
           ) : canRun ? (
             <p className="small muted">
@@ -178,7 +195,55 @@ export function Provenance({ params, navigate }: { params: Record<string, string
           setHotspotId={setHotspotId}
         />
       )}
+      {!shown && (canRun || run.loading) && (
+        <BeforeRun aoi={aoi} dates={dates} saved={saved.filter((r) => r.aoi !== aoi.aoi)} navigate={navigate} />
+      )}
     </div>
+  )
+}
+
+/** Before a run: the images it will read, and the saved runs that open at once. */
+function BeforeRun({ aoi, dates, saved, navigate }: { aoi: Aoi; dates: string[]; saved: SavedProvRun[]; navigate: Navigate }) {
+  return (
+    <section className="prov-sec" aria-labelledby="pv-before">
+      <div className="prov-sec-head">
+        <h2 id="pv-before" className="title-m">
+          What a run will compare
+        </h2>
+        <p className="small faint">Sentinel‑2 true colour, each date with its own stretch</p>
+      </div>
+      <div className="prov-before" style={{ ['--n' as string]: dates.length }}>
+        {dates.map((d) => (
+          <ImageTile
+            key={d}
+            src={layerUrl(aoi.aoi, d, 's2_rgb')}
+            alt={`Sentinel-2 image of ${prettyAoi(aoi.aoi)}, ${fmtDate(d)}`}
+            caption={fmtDate(d)}
+          />
+        ))}
+      </div>
+      {saved.length > 0 && (
+        <p className="prov-prose prov-saved">
+          Already run, open at once:{' '}
+          {saved.map((r, i) => (
+            <span key={`${r.aoi}|${r.dates.join()}`}>
+              {i > 0 && ', '}
+              <a
+                href={`#/provenance?aoi=${r.aoi}&dates=${r.dates.join(',')}`}
+                onClick={(e) => {
+                  e.preventDefault()
+                  navigate('provenance', { aoi: r.aoi, dates: r.dates.join(',') }, true)
+                }}
+              >
+                {prettyAoi(r.aoi)}
+              </a>{' '}
+              ({r.dates.length} dates)
+            </span>
+          ))}
+          .
+        </p>
+      )}
+    </section>
   )
 }
 

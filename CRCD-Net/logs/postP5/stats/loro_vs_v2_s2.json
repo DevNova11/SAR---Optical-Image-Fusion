@@ -1,0 +1,277 @@
+{
+ "label": "v2_s2",
+ "metric": "psnr",
+ "level": "headline_25",
+ "cluster": "region",
+ "n_scenes": 115,
+ "n_baseline_seeds": 3,
+ "n_boot": 10000,
+ "seed": 0,
+ "claims": [
+  {
+   "name": "v2_s2 vs Gaussian fill, LORO pooled [psnr]",
+   "metric": "psnr",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.28352855544023847,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.15741413532501372,
+     0.39118949815056986
+    ],
+    "p": 0.00019998000199980003
+   },
+   "aoi": {
+    "ci": [
+     0.027733120425308844,
+     0.43401048414494975
+    ],
+    "p": 0.0451954804519548,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.28352855544023847,
+    "median_diff": 0.3185666223090813,
+    "sd_diff": 0.6444825897799411,
+    "d_z": 0.4399320632339338,
+    "n": 115,
+    "frac_scenes_improved": 0.8782608695652174,
+    "aoi_mean_diff": {
+     "deccan_south": 0.3919268411969538,
+     "east_coast": 0.4463256325580359,
+     "gulf": -0.26772628175257474,
+     "northwest": -0.15147280485402792,
+     "tn_coast": 0.337634371494451,
+     "western_ghats": 0.4642774405528231
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 0.6666666666666666,
+    "d_z_aoi": 0.6258985640263027
+   },
+   "sign_flip": {
+    "p": 0.1875,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.1355864413558644,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.136",
+    "67% of AOIs share the sign",
+    "|diff|=0.2835 vs MID 0.1",
+    "A better"
+   ]
+  },
+  {
+   "name": "baseline recipe (3-seed mean) vs Gaussian fill, LORO pooled [psnr]",
+   "metric": "psnr",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.21718969967080665,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     0.03856325332051879,
+     0.37194039194386735
+    ],
+    "p": 0.0165983401659834
+   },
+   "aoi": {
+    "ci": [
+     -0.22655286033700486,
+     0.4420268886195733
+    ],
+    "p": 0.2763723627637236,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.21718969967080665,
+    "median_diff": 0.31384614538066913,
+    "sd_diff": 0.898909234844056,
+    "d_z": 0.2416147162048958,
+    "n": 115,
+    "frac_scenes_improved": 0.808695652173913,
+    "aoi_mean_diff": {
+     "deccan_south": 0.4317248871682365,
+     "east_coast": 0.44539032999236916,
+     "gulf": -0.08193640835298446,
+     "northwest": -0.814690027139072,
+     "tn_coast": 0.4852865460958847,
+     "western_ghats": 0.40884832108368907
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 0.6666666666666666,
+    "d_z_aoi": 0.28259906547924474
+   },
+   "sign_flip": {
+    "p": 0.5,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.5527447255274472,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "suggestive",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.553",
+    "67% of AOIs share the sign",
+    "|diff|=0.2172 vs MID 0.1",
+    "A better"
+   ]
+  },
+  {
+   "name": "v2_s2 vs baseline recipe (3-seed mean), LORO pooled [psnr]",
+   "metric": "psnr",
+   "kind": "scalar",
+   "lower_is_better": false,
+   "mean_diff": 0.0663388557694319,
+   "n": 115,
+   "n_boot": 10000,
+   "seed": 0,
+   "scene": {
+    "ci": [
+     -0.025689179154075127,
+     0.16582641094123593
+    ],
+    "p": 0.16098390160983903
+   },
+   "aoi": {
+    "ci": [
+     -0.08626402338250812,
+     0.2931751840992602
+    ],
+    "p": 0.5735426457354265,
+    "n_aois": 6
+   },
+   "effect": {
+    "mean_diff": 0.0663388557694319,
+    "median_diff": 0.021059491040510636,
+    "sd_diff": 0.519884014465784,
+    "d_z": 0.12760318440950633,
+    "n": 115,
+    "frac_scenes_improved": 0.5478260869565217,
+    "aoi_mean_diff": {
+     "deccan_south": -0.039798045971282676,
+     "east_coast": 0.0009353025656667466,
+     "gulf": -0.18578987339959027,
+     "northwest": 0.6632172222850441,
+     "tn_coast": -0.14765217460143365,
+     "western_ghats": 0.055429119469134015
+    },
+    "n_aois": 6,
+    "frac_aois_improved": 0.5,
+    "d_z_aoi": 0.1861390594131036
+   },
+   "sign_flip": {
+    "p": 0.84375,
+    "n_aois": 6,
+    "exact": true,
+    "min_attainable_p": 0.03125
+   },
+   "p_aoi_adj": 0.5735426457354265,
+   "p_adjust_method": "holm",
+   "family_size": 3,
+   "verdict": "noise",
+   "verdict_reasons": [
+    "AOI p(Holm)=0.574",
+    "50% of AOIs share the sign",
+    "|diff|=0.06634 vs MID 0.1",
+    "A better"
+   ]
+  }
+ ],
+ "by_region": [
+  {
+   "region": "deccan_south",
+   "n_scenes": 22,
+   "cand_minus_base": -0.039798045971282676,
+   "cand_minus_gauss": 0.3919268411969538,
+   "base_minus_gauss": 0.4317248871682365
+  },
+  {
+   "region": "east_coast",
+   "n_scenes": 28,
+   "cand_minus_base": 0.0009353025656667466,
+   "cand_minus_gauss": 0.4463256325580359,
+   "base_minus_gauss": 0.44539032999236916
+  },
+  {
+   "region": "gulf",
+   "n_scenes": 10,
+   "cand_minus_base": -0.18578987339959027,
+   "cand_minus_gauss": -0.26772628175257474,
+   "base_minus_gauss": -0.08193640835298446
+  },
+  {
+   "region": "northwest",
+   "n_scenes": 16,
+   "cand_minus_base": 0.6632172222850441,
+   "cand_minus_gauss": -0.15147280485402792,
+   "base_minus_gauss": -0.814690027139072
+  },
+  {
+   "region": "tn_coast",
+   "n_scenes": 12,
+   "cand_minus_base": -0.14765217460143365,
+   "cand_minus_gauss": 0.337634371494451,
+   "base_minus_gauss": 0.4852865460958847
+  },
+  {
+   "region": "western_ghats",
+   "n_scenes": 27,
+   "cand_minus_base": 0.055429119469134015,
+   "cand_minus_gauss": 0.4642774405528231,
+   "base_minus_gauss": 0.40884832108368907
+  }
+ ],
+ "drop_one": [
+  {
+   "region": "deccan_south",
+   "cand_minus_base": 0.0914465099446547
+  },
+  {
+   "region": "east_coast",
+   "cand_minus_base": 0.08738827519133331
+  },
+  {
+   "region": "gulf",
+   "cand_minus_base": 0.09035111569029114
+  },
+  {
+   "region": "northwest",
+   "cand_minus_base": -0.03012633477854584
+  },
+  {
+   "region": "tn_coast",
+   "cand_minus_base": 0.0912698495990473
+  },
+  {
+   "region": "western_ghats",
+   "cand_minus_base": 0.0696861612252051
+  }
+ ],
+ "n_regions_ahead": 3,
+ "rule": {
+  "mid": 0.1,
+  "candidate_minus_baseline": 0.0663388557694319,
+  "kept": true,
+  "text": "kept if candidate \u2212 baseline \u2265 \u22120.1 dB (point estimate; fixed 2026-12-20)"
+ },
+ "files": {
+  "candidate": "logs/postP5/loro_v2_s2_summary.json",
+  "baseline": [
+   "logs/stageD/loro_fus_summary.json",
+   "logs/postP5/loro_fus_s1_summary.json",
+   "logs/postP5/loro_fus_s2_summary.json"
+  ]
+ }
+}

@@ -70,6 +70,11 @@
 
 /* narrow screens: the rail becomes a bar across the top, the stations a scrolling row */
 @media (max-width: 900px) {
+  /* the rail is a bar stuck to the top here, about 100px tall */
+  .fig-title,
+  .title-m {
+    scroll-margin-top: 116px;
+  }
   .stage-copy {
     order: -1;
   }

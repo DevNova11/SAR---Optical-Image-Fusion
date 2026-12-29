@@ -4,6 +4,7 @@ import './setup' // the worker URL, set once before the first map (kept out of t
 import { useEffect, useRef, useState } from 'react'
 import type { Bounds } from '../lib/api'
 import { useTheme } from '../lib/theme'
+import { watchOverlay, type OverlayState } from './overlay'
 import { boundsPolygon, ESRI_IMAGERY, imageCoords } from './tiles'
 
 const REDUCED = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -12,7 +13,7 @@ const BASE: StyleSpecification = {
   version: 8,
   sources: { imagery: ESRI_IMAGERY },
   layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#e8e8ed' } },
+    { id: 'bg', type: 'background', paint: { 'background-color': '#0c0c0e' } },
     { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-fade-duration': 200 } },
   ],
 }
@@ -33,6 +34,7 @@ export function SceneMap({
   fit = true,
   controls = { nav: true, scale: true, attribution: true },
   onMap,
+  onOverlay,
   style,
 }: {
   bounds: Bounds | null
@@ -44,6 +46,8 @@ export function SceneMap({
   controls?: MapControls
   /** the MapLibre instance once created, and null when it is removed */
   onMap?: (m: MapLibreMap | null) => void
+  /** whether the picture named by `overlay` is the one on show (it is hidden until it is in) */
+  onOverlay?: (s: OverlayState) => void
   style?: React.CSSProperties
 }) {
   const theme = useTheme()
@@ -118,27 +122,37 @@ export function SceneMap({
     )
   }, [bounds, loaded, fit])
 
-  // the overlay image
+  const cb = useRef({ onOverlay, opacity })
+  useEffect(() => {
+    cb.current = { onOverlay, opacity }
+  })
+
+  // the overlay image: only a new picture (or place) loads one, never a change of opacity
   useEffect(() => {
     const m = map.current
     if (!m || !loaded) return
+    const show = (s: OverlayState) => {
+      // a removed map has no style left to change
+      if (map.current === m && m.getLayer('overlay')) m.setLayoutProperty('overlay', 'visibility', s === 'ready' ? 'visible' : 'none')
+      cb.current.onOverlay?.(s)
+    }
     const src = m.getSource('overlay') as ImageSource | undefined
     if (!overlay || !bounds) {
       if (m.getLayer('overlay')) m.setLayoutProperty('overlay', 'visibility', 'none')
+      cb.current.onOverlay?.('ready') // nothing to wait for
       return
     }
     const coordinates = imageCoords(bounds)
-    if (src) {
-      src.updateImage({ url: overlay, coordinates })
-      m.setLayoutProperty('overlay', 'visibility', 'visible')
-    } else {
+    if (src) return watchOverlay(src, () => void src.updateImage({ url: overlay, coordinates }), show)
+    else {
       m.addSource('overlay', { type: 'image', url: overlay, coordinates })
       m.addLayer(
-        { id: 'overlay', type: 'raster', source: 'overlay', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 250, 'raster-opacity': opacity } },
+        { id: 'overlay', type: 'raster', source: 'overlay', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 250, 'raster-opacity': cb.current.opacity } },
         m.getLayer('extent') ? 'extent' : undefined,
       )
+      return watchOverlay(m.getSource('overlay') as ImageSource, () => {}, show) // adding the source started the load
     }
-  }, [overlay, bounds, loaded, opacity])
+  }, [overlay, bounds, loaded])
 
   useEffect(() => {
     const m = map.current

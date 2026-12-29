@@ -11,6 +11,7 @@ import math
 import os
 import re
 import shutil
+import time
 import uuid
 from typing import Any, Optional
 
@@ -61,18 +62,48 @@ def read_json(path: str) -> Optional[Any]:
         return None
 
 
+def _same_bytes(a: str, b: str) -> bool:
+    try:
+        with open(a, "rb") as fa, open(b, "rb") as fb:
+            return fa.read() == fb.read()
+    except OSError:
+        return False
+
+
+def _publish(tmp: str, path: str, tries: int = 5) -> None:
+    """Rename a finished temp file into place. Windows refuses that while another request reads or renames the same
+    file, so it is tried again for a moment; if it is still refused and a twin request has published the same bytes,
+    the twin's copy is kept instead of failing the request. A file with other content (an older render) is never
+    passed off as the new one: that raises."""
+    for i in range(tries):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if i < tries - 1:
+                time.sleep(0.02 * (i + 1))
+                continue
+            twin = _same_bytes(tmp, path)
+            try:
+                os.remove(tmp)  # our own temp file
+            except OSError:
+                pass
+            if not twin:
+                raise
+
+
 def write_json(path: str, obj: Any) -> None:
     tmp = f"{path}.{uuid.uuid4().hex}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(jsonable(obj), f, indent=1)
-    os.replace(tmp, path)
+    _publish(tmp, path)
 
 
 def write_bytes(path: str, data: bytes) -> None:
     tmp = f"{path}.{uuid.uuid4().hex}.tmp"
     with open(tmp, "wb") as f:
         f.write(data)
-    os.replace(tmp, path)
+    _publish(tmp, path)
 
 
 class ResultDir:

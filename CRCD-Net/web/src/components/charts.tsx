@@ -3,7 +3,7 @@
 // text in text tokens (never the series colour), a legend for >= 2 series, and a hover tooltip on every mark.
 // Every chart sits next to a table with the same numbers.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { fmtNum, fmtPct, fmtPp, isNum } from '../lib/format'
+import { fmtCI, fmtNum, fmtPct, fmtPp, fmtSigned, isNum } from '../lib/format'
 import { useTheme } from '../lib/theme'
 import { TipRows, useTooltip } from './Tooltip'
 
@@ -33,6 +33,12 @@ export function niceTicks(lo: number, hi: number, count = 5): number[] {
   const out: number[] = []
   for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(Number(v.toFixed(10)))
   return out
+}
+
+/** The fewest decimals that write every tick exactly, so a 0.25 step reads 0.25, 0.50, 0.75 and never 0.3, 0.5, 0.8. */
+export function tickDigits(ticks: number[], max = 4): number {
+  for (let d = 0; d < max; d++) if (ticks.every((t) => Math.abs(t - Number(t.toFixed(d))) < 1e-9)) return d
+  return max
 }
 
 /** Path for a bar with 4px rounded data end and square baseline. Horizontal bars grow from x0 to x1. */
@@ -66,7 +72,11 @@ export interface DotRow {
 /** A surface-coloured outline behind text, so grid lines crossing a stacked label do not cut through it. */
 const HALO = { stroke: 'var(--chart-surface)', strokeWidth: 5, paintOrder: 'stroke', strokeLinejoin: 'round' } as const
 
-/** Horizontal dot plot with 95% CI whiskers and a zero line (for gains / differences) or a free domain. */
+/** Width of a mono readout at 12.5px (IBM Plex Mono is 0.6em a character). */
+const monoW = (chars: number) => chars * 7.6
+
+/** Horizontal dot plot with 95% CI whiskers and a zero line (for gains / differences) or a free domain. Every row
+ *  prints its value and interval at the right, so the numbers can be read from across the room without a hover. */
 export function DotCIChart({
   rows,
   unit = '',
@@ -74,6 +84,7 @@ export function DotCIChart({
   zero = true,
   domain,
   labelWidth = 220,
+  valueHead = 'Value',
   ariaLabel,
 }: {
   rows: DotRow[]
@@ -82,6 +93,8 @@ export function DotCIChart({
   zero?: boolean
   domain?: [number, number]
   labelWidth?: number
+  /** heading of the printed values, e.g. "Gain, dB" */
+  valueHead?: string
   ariaLabel: string
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
@@ -92,12 +105,23 @@ export function DotCIChart({
   const rowH = stacked ? 74 : 48
   const top = 34
   const bottom = 34
-  const lw = stacked ? 0 : Math.min(labelWidth, width * 0.42)
+  // the name column is as wide as its longest name or sub-line, up to labelWidth; the plot gets the rest
+  const longest = Math.max(...rows.map((r) => Math.max(r.label.length * 7.75, (r.sub?.length ?? 0) * 7)), 0) + 8
+  const lw = stacked ? 0 : Math.min(labelWidth, width * 0.42, longest)
+  // the printed readout: signed where the plot is about a difference from zero
+  const show = (v: number | null) => (zero ? fmtSigned(v, digits) : fmtNum(v, digits))
+  const hasCI = rows.some((r) => r.ci && isNum(r.ci[0]) && isNum(r.ci[1]))
+  const valueW = monoW(Math.max(stacked ? 0 : valueHead.length, ...rows.map((r) => show(r.value).length)))
+  const ciW = hasCI ? monoW(Math.max(...rows.map((r) => fmtCI(r.ci, digits).length))) + 14 : 0
+  // the interval column goes first when the plot would get too narrow; it stays in the tooltip
+  const showCI = hasCI && (stacked || width - lw - valueW - ciW > 260)
+  const readW = stacked ? 0 : valueW + (showCI ? ciW : 0) + 24
   // names are cut to the room they have, not to a fixed count (15px bold Atkinson measures 7.35px a character on
   // average, 7.75 at most, on the Results run names)
-  const maxChars = Math.max(24, Math.floor((stacked ? width - 10 : lw) / 7.5))
+  const maxChars = Math.max(24, Math.floor((stacked ? width - valueW - 16 : lw) / 7.5))
   const x0 = stacked ? 10 : lw + 12
-  const x1 = width - 16
+  const x1 = width - 16 - readW
+  const valueX = stacked ? width : width - (showCI ? ciW : 0)
   const vals = rows.flatMap((r) => [r.value, ...(r.ci ?? [])]).filter(isNum)
   let [lo, hi] = domain ?? [Math.min(...vals, zero ? 0 : Infinity), Math.max(...vals, zero ? 0 : -Infinity)]
   if (!isNum(lo) || !isNum(hi)) [lo, hi] = [0, 1]
@@ -107,6 +131,7 @@ export function DotCIChart({
     hi += pad
   }
   const ticks = niceTicks(lo, hi, Math.max(3, Math.floor((x1 - x0) / 90)))
+  const tickD = tickDigits(ticks)
   const sx = (v: number) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0)
   const sxc = (v: number) => sx(Math.max(lo, Math.min(hi, v)))
   const off = (v: number) => v < lo || v > hi
@@ -125,12 +150,24 @@ export function DotCIChart({
           <g className="tick" key={ty}>
             {ticks.map((t) => (
               <text key={t} x={sx(t)} y={ty} textAnchor="middle">
-                {fmtNum(t, Math.abs(hi - lo) < 0.2 ? 3 : Math.abs(hi - lo) < 2 ? 2 : 1)}
+                {fmtNum(t, tickD)}
                 {unit && t === 0 ? ` ${unit}` : ''}
               </text>
             ))}
           </g>
         ))}
+        {!stacked && (
+          <g>
+            <text x={valueX} y={top - 14} textAnchor="end">
+              {valueHead}
+            </text>
+            {showCI && (
+              <text x={width} y={top - 14} textAnchor="end">
+                95% CI
+              </text>
+            )}
+          </g>
+        )}
         {rows.map((r, i) => {
           const rowTop = top + i * rowH
           const cy = stacked ? rowTop + rowH - 14 : rowTop + rowH / 2
@@ -153,6 +190,16 @@ export function DotCIChart({
                   ))}
                 </text>
               )}
+              {ok && (
+                <text className="num read" x={valueX} y={stacked ? rowTop + 17 : cy + 4.5} textAnchor="end" style={stacked ? HALO : undefined}>
+                  {show(r.value)}
+                </text>
+              )}
+              {ok && showCI && r.ci && (
+                <text className="num" x={width} y={stacked ? rowTop + 35 : cy + 4.5} textAnchor="end" style={stacked ? HALO : undefined}>
+                  {fmtCI(r.ci, digits)}
+                </text>
+              )}
               {ok && !off(r.value!) && r.ci && isNum(r.ci[0]) && isNum(r.ci[1]) && (
                 <g stroke={r.color} strokeWidth={2} strokeLinecap="round">
                   <line x1={sxc(r.ci[0])} x2={sxc(r.ci[1])} y1={cy} y2={cy} />
@@ -163,19 +210,13 @@ export function DotCIChart({
               {ok && !off(r.value!) && <circle cx={sx(r.value!)} cy={cy} r={5.5} fill={r.color} stroke="var(--chart-surface)" strokeWidth={2} />}
               {ok && off(r.value!) && (
                 <g>
-                  {/* off the scale: an edge marker carries the value as a direct label */}
+                  {/* off the scale: an edge marker says so; the value itself is in the readout column */}
                   <path
                     d={r.value! < lo ? `M${x0},${cy} l9,-6 l0,12 z` : `M${x1},${cy} l-9,-6 l0,12 z`}
                     fill={r.color}
                   />
-                  <text
-                    className="num"
-                    x={r.value! < lo ? x0 + 14 : x1 - 14}
-                    y={cy + 4}
-                    textAnchor={r.value! < lo ? 'start' : 'end'}
-                  >
-                    {fmtNum(r.value, digits)}
-                    {unit ? ` ${unit}` : ''} (off scale)
+                  <text x={r.value! < lo ? x0 + 14 : x1 - 14} y={cy + 4} textAnchor={r.value! < lo ? 'start' : 'end'} style={HALO}>
+                    off scale
                   </text>
                 </g>
               )}
@@ -327,7 +368,8 @@ export function CompositionBars({
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const tip = useTooltip()
-  const lw = Math.min(190, width * 0.36)
+  // as wide as the longest row name needs, so the bars get the rest
+  const lw = Math.min(190, width * 0.36, Math.max(...rows.map((r) => r.name.length), 1) * 8.4 + 6)
   const barH = 32
   const rowH = 50
   const x0 = lw + 10
@@ -365,7 +407,7 @@ export function CompositionBars({
                 if (w < 0.5) return null
                 const inner = Math.max(0, w - 2)
                 const label = fmtPct(share)
-                const fits = inner > label.length * 7 + 10
+                const fits = inner > label.length * 8.5 + 14 // the text plus its 7px on both sides
                 return (
                   <g key={c.name}>
                     <rect x={sx} y={y} width={inner} height={barH} rx={4} fill={c.color} />
@@ -404,7 +446,8 @@ export function DivergingBars({
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const tip = useTooltip()
-  const lw = Math.min(150, width * 0.34)
+  // names take the room they need, plus the width of a value printed left of a falling class's bar, so the two never meet
+  const lw = 16 + Math.max(...rows.map((r) => r.name.length), 1) * 7.9 + (rows.some((r) => (r.value ?? 0) < 0) ? 58 : 0)
   const rowH = 40
   const barH = 22
   const x0 = lw + 8

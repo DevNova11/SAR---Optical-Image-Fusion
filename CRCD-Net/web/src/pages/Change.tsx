@@ -161,20 +161,19 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
           <p className="change-facts">
             Classifier <span className="num">{fmtPp(story.clf_delta)}</span>, Dynamic World{' '}
             <span className="num">{fmtPp(story.dw_delta)}</span>
-            {story.held_out ? '. This site was held out from that model.' : '.'}
+            {story.held_out ? '. This site was held out from that model.' : '. The classifier saw this site in training, so this is no test of it.'}
           </p>
+          {storyGap !== null && storyGap > 0.05 && (
+            <p className="change-prose">
+              <b>Read this with care.</b> Those shares count each date’s own labelled pixels. Counting only the pixels labelled at both
+              dates, as Figs. 3 and 4 do, Dynamic World reads <span className="num">{fmtPp(storyFig3)}</span>: it labels much more of this
+              site at one date than at the other.
+            </p>
+          )}
           <Disclosure summary="How the story check works">
             <p className="change-prose">
               The story check (saved in <span className="mono">logs/{story.file}</span>) compares each date's class share of its own
-              labelled pixels; Figs. 3 and 4 count only pixels labelled at both dates
-              {storyGap !== null && storyGap > 0.05 ? (
-                <>
-                  , so Dynamic World reads <span className="num">{fmtPp(storyFig3)}</span> in Fig. 3: it labels much more of this site at
-                  one date than the other.
-                </>
-              ) : (
-                '.'
-              )}
+              labelled pixels; Figs. 3 and 4 count only pixels labelled at both dates.
             </p>
           </Disclosure>
           {nothingChanged && (
@@ -287,6 +286,7 @@ function ChangeFigures({
                   {c.name}
                 </span>
               ))}
+              <span>Dark: {r.settings.source === 'dw' ? 'no confident label' : 'no data'}</span>
             </div>
           ) : (
             <p className="change-prose">Drag the divider, or focus it and use the arrow keys. Maps: {r.maps}.</p>
@@ -517,11 +517,11 @@ function Baseline({ aoi, d1, d2 }: { aoi: Aoi; d1: string; d2: string }) {
           </div>
           <div className="grid cols-3">
             <figure className="change-figure">
-              <img className="base-img" src={r.images.fused_1} alt={`Radar and optical blend, ${fmtDate(r.settings.d1)}`} />
+              <img key={r.images.fused_1} className="base-img" src={r.images.fused_1} alt={`Radar and optical blend, ${fmtDate(r.settings.d1)}`} />
               <figcaption>Blend, {fmtDate(r.settings.d1)}</figcaption>
             </figure>
             <figure className="change-figure">
-              <img className="base-img" src={r.images.fused_2} alt={`Radar and optical blend, ${fmtDate(r.settings.d2)}`} />
+              <img key={r.images.fused_2} className="base-img" src={r.images.fused_2} alt={`Radar and optical blend, ${fmtDate(r.settings.d2)}`} />
               <figcaption>Blend, {fmtDate(r.settings.d2)}</figcaption>
             </figure>
             <figure className="change-figure">

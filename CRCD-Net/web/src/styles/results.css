@@ -43,6 +43,22 @@
   margin-top: 6px;
 }
 
+/* the readings under Fig. 3: two columns of short notes on a wide screen, so they sit beside each other under the plot */
+.page-results .res-notes-wide {
+  max-width: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 44ch), 1fr));
+  gap: var(--s-3) var(--s-6);
+}
+
+.page-results .res-notes-wide li {
+  max-width: 65ch;
+}
+
+.page-results .res-notes-wide li + li {
+  margin-top: 0;
+}
+
 /* the answer band: hairlines between cells that survive wrapping (the outer edge clips the last row and column) */
 .page-results .res-band {
   margin-top: var(--s-4);
@@ -191,8 +207,15 @@
    its verdict may wrap under them */
 .page-results .res-m-table th[scope='row'] {
   min-width: 9rem;
-  max-width: 12rem;
+  max-width: 15rem;
+  padding: 11px 12px;
+  border-bottom-color: var(--line);
   vertical-align: top;
+  white-space: normal;
+}
+
+.page-results .res-m-table tr:last-child th[scope='row'] {
+  border-bottom: 0;
 }
 
 .page-results .res-m-table td {

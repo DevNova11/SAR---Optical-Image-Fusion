@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Hotspot } from './api'
-import { cropAround, describeHotspot, filterHotspots, fmtHa, hotspotsCsv, legendShares, pickDates, toggleDate } from './provenance'
+import type { Hotspot, SavedProvRun } from './api'
+import { cropAround, describeHotspot, filterHotspots, fmtHa, hotspotsCsv, isSavedRun, legendShares, openerRun, pickDates, toggleDate } from './provenance'
 import { buildHash, parseHash } from './router'
 
 const DATES = ['2018-02-01', '2019-02-01', '2020-02-01', '2021-02-01', '2022-02-01', '2023-02-01', '2024-02-01', '2025-02-01', '2026-02-01']
@@ -134,5 +134,23 @@ describe('hotspot text and export', () => {
       { id: 'HIGH', label: 'High', color: '#fff' },
     ]
     expect(legendShares(legend, [{ id: 'HIGH', fraction: 0.2 }]).map((x) => x.fraction)).toEqual([null, 0.2])
+  })
+})
+
+describe('saved runs', () => {
+  const run = (aoi: string, split: SavedProvRun['split'], dates = DATES.slice(0, 2)): SavedProvRun => ({ aoi, split, dates, created: null })
+
+  it('opens on the newest validation run, then any study site, never on a live area', () => {
+    expect(openerRun([run('live_x', 'live'), run('t', 'train'), run('v1', 'val'), run('v2', 'val')])?.aoi).toBe('v1')
+    expect(openerRun([run('live_x', 'live'), run('t', 'train')])?.aoi).toBe('t')
+    expect(openerRun([run('live_x', 'live')])).toBeUndefined()
+    expect(openerRun([])).toBeUndefined()
+  })
+
+  it('counts a selection as saved only for the same site and the same dates', () => {
+    const saved = [run('v1', 'val')]
+    expect(isSavedRun(saved, 'v1', DATES.slice(0, 2))).toBe(true)
+    expect(isSavedRun(saved, 'v1', DATES.slice(0, 3))).toBe(false)
+    expect(isSavedRun(saved, 'v2', DATES.slice(0, 2))).toBe(false)
   })
 })

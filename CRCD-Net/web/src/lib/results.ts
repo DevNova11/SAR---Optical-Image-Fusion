@@ -120,7 +120,7 @@ function twinKey(run: string): string {
     .join('_')
 }
 
-/** The runs Fig. 1 shows by default: every seed of the fill this app uses, the fills scored in the land-cover
+/** The runs Fig. 1 shows by default: every seed of the study's final fill, the fills scored in the land-cover
  *  benchmark, and each input ablation (no SAR, SAR only) next to its full-input twin. Empty when none match. */
 export function keyRuns(evals: FusionEval[], opts: { fill?: string | null; benchFusion?: (string | null)[] }): Set<string> {
   const fill = ckptName(opts.fill)
@@ -139,7 +139,7 @@ export function keyRuns(evals: FusionEval[], opts: { fill?: string | null; bench
   return out
 }
 
-/** The gain of the fill this app uses (its default checkpoint), if it was evaluated. */
+/** The gain of one checkpoint (the study's final fill), if it was evaluated. */
 export function fillGainOf(gains: RunGain[], fill: string | null | undefined): RunGain | null {
   const name = ckptName(fill)
   return (name && gains.find((g) => baseRun(g.run) === name)) || null
@@ -191,14 +191,19 @@ export function landcoverAnswer(bench: Benchmark | undefined, level: string) {
   return { fusion: fusion.slice(7), vsGaussian: find(fusion, 'gaussian'), noFill: find('nofill', fusion) }
 }
 
-/** Human name of a benchmark pipeline key: "fusion:e01_crcdnet_v2" -> "Fusion fill · e01_crcdnet_v2". */
+/** Human name of a benchmark pipeline key: "fusion:p2_crcdnet" -> "Fusion fill (CRCDNet)". */
 export function pipelineLabel(p: string): string {
   if (p === 'nofill') return 'No fill · cloud-aware classifier'
   if (p === 'gaussian') return 'Gaussian fill'
   if (p === 'true') return 'True optical (upper bound)'
   if (p === 'mean') return 'Mean fill'
-  if (p.startsWith('fusion:')) return `Fusion fill · ${p.slice(7)}`
+  if (p.startsWith('fusion:')) return `Fusion fill (${fillName(p.slice(7))})`
   return p
+}
+
+/** A benchmark fill's name inside brackets: 'e01_crcdnet_v2' -> 'CRCDNet v2, P1'. */
+export function fillName(id: string): string {
+  return runName(id).replace(/ \(([^)]+)\)/g, ', $1')
 }
 
 export function classifierLabel(c: string): string {
@@ -206,12 +211,12 @@ export function classifierLabel(c: string): string {
   return c.replace(/^trained:/, '')
 }
 
-/** Short name for a contrast: "nofill vs fusion:e01_crcdnet_v2 | trained:classifier_dw" -> "No fill − Fusion e01…". */
+/** Short name for a contrast: "nofill vs fusion:p2_crcdnet | trained:c01_p2_saropt" -> "No fill − Fusion (CRCDNet)". */
 export function contrastLabel(name: string): string {
   const [pair] = name.split(/\s[|@]\s/)
   const [a, b] = pair.split(' vs ')
   const short = (p: string) =>
-    p === 'nofill' ? 'No fill' : p === 'gaussian' ? 'Gaussian' : p.startsWith('fusion:') ? `Fusion ${p.slice(7)}` : p
+    p === 'nofill' ? 'No fill' : p === 'gaussian' ? 'Gaussian' : p.startsWith('fusion:') ? `Fusion (${fillName(p.slice(7))})` : p
   return b ? `${short(a.trim())} − ${short(b.trim())}` : name
 }
 
@@ -418,7 +423,7 @@ export function mCellText(c: MCell | undefined, digits = 2): string {
 /** One LORO seed: its pooled difference, and where the file has them, how many held-out regions it leads and the
  *  pooled difference without the region that moves it most (descriptive). */
 export function loroSeedText(x: NonNullable<ProgramM['loro']>['seeds'][number]): string {
-  const base = `seed ${x.seed} ${mCellText(x)} dB`
+  const base = `seed ${x.seed}${x.after ? '*' : ''} ${mCellText(x)} dB`
   const parts: string[] = []
   if (isNum(x.regions_ahead) && isNum(x.n_regions)) parts.push(`ahead in ${x.regions_ahead} of ${x.n_regions} held‑out regions`)
   if (x.without_top && isNum(x.without_top.value)) parts.push(`${signed(x.without_top.value, 2)} without ${x.without_top.region.replace(/_/g, ' ')}`)
@@ -441,4 +446,27 @@ export function programMLead(pm: ProgramM | null | undefined): string | null {
   return l.kept
     ? `${head} LORO, candidate − Stage A recipe: ${per} dB, mean ${mean}, within the ${l.mid.toFixed(2)} dB tolerance, so it meets the keep rule and is the web app's default fill (post hoc, never scored on test; every test score here is the Stage A model's).`
     : `${head} LORO, candidate − Stage A recipe: ${per} dB, mean ${mean}, below −${l.mid.toFixed(2)} dB: not kept; the Stage A model stays the default.`
+}
+
+/** A run as the charts name it: the study's final fill by that name, every other run by runName without the
+ *  "(rescored)" note (a rescore replaces the original, so the note tells no two runs apart; the ID keeps the E_). */
+export function runLabel(run: string, finalFill?: string | null): string {
+  const f = ckptName(finalFill)
+  const seed = /_s(\d+)$/.exec(run)?.[1]
+  if (f && runStem(run) === runStem(f)) return `Final fill${seed ? `, seed ${seed}` : ''}`
+  return runName(baseRun(run))
+}
+
+/** How many seeds of the final fill are among these runs. */
+export function finalFillSeeds(runs: string[], finalFill?: string | null): number {
+  const f = ckptName(finalFill)
+  return f ? runs.filter((r) => runStem(r) === runStem(f)).length : 0
+}
+
+/** One heading for a contrast table's p column when every row reports the same quantity, else "p" (each row then
+ *  names its own): the one-sided share of bootstrap differences at or below zero, or a two-sided p. */
+export function pColumn(cs: Pick<Contrast, 'p' | 'p_adj' | 'p_le_0'>[]): { head: string; mixed: boolean } {
+  const two = cs.some((c) => c.p_adj !== null || c.p !== null)
+  const one = cs.some((c) => c.p_adj === null && c.p === null && c.p_le_0 !== null)
+  return one && !two ? { head: 'P(A − B ≤ 0)', mixed: false } : { head: 'p', mixed: one && two }
 }

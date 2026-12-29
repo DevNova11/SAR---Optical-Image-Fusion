@@ -133,8 +133,13 @@ fill gain would vanish without SAR and that the land-cover gain would be real fo
   no more than 0.10 dB below the Stage A recipe. Seed 0: +0.13 dB [−0.08, +0.39] (suggestive); seed 1: −0.03 dB
   [−0.11, +0.09] (noise); mean +0.05 dB, so v2 was kept and is the web app's default fill (2026-12-28). Seed 0's
   apparent advantage came mostly from northwest, where the Stage A recipe falls 0.82 dB below the Gaussian fill; seed
-  1 falls about as far there (−0.76 dB), so that advantage did not repeat. v2 does no worse than the Stage A model in
-  regions it never trained on; it is not shown to do better there.
+  1 falls about as far there (−0.76 dB). A third seed, trained after the decision and descriptive only, gives +0.07 dB
+  [−0.09, +0.29] (noise). Three seeds against three: +0.05 dB [−0.05, +0.23] (noise). v2 does no worse than the Stage A
+  model in regions it never trained on; it is not shown to do better there.
+- Most of that small lead comes from one desert site, `thar_dunes` (4 of the 115 scenes), where v2 is 1.05 dB better on
+  the seed mean; without it the difference is +0.02 dB. We found this by looking after the result, so it is a hypothesis
+  only. Both recipes are well below the Gaussian fill on those dunes when the region is held out (−1.8 dB for v2,
+  −2.9 dB for Stage A): neither should be used on dunes it was not trained on.
 
 ## 2. Discussion
 

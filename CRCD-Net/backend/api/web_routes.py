@@ -18,6 +18,7 @@
     GET  /api/web/ablation?aoi=&dates=               the August 7-stage ablation, on a cached provenance run
     GET  /api/web/provenance?aoi=&dates=d1,d2,...    multi-date provenance screening (rule-based; real dates only;
                                                      &peek=1: the cached run or 404, never a new run)
+    GET  /api/web/provenance/runs                    the cached provenance runs that open at once
     GET  /api/web/provenance/<key>/<file>.png        an image of a cached provenance run
     GET  /api/web/results                            normalised logs/ results
     POST /api/web/live                               {bbox: [w, s, e, n], start, end, n_dates?}: pull a live area from
@@ -192,12 +193,19 @@ def layer(aoi, date, layer):
     d = C.ensure_dir(cfg.cache_dir, "layers", aoi, date)
     path = os.path.join(d, f"{layer}.png")
     src = CAT.source_mtime(cfg, aoi, date)
-    if not os.path.exists(path) or os.path.getmtime(path) < src:
-        scene = st.scenes.load(cfg, aoi, date)
-        data = R.layer_png(scene, layer)
-        if data is None:
-            raise CAT.NotFound("no Dynamic World labels for this scene")
-        C.write_bytes(path, data)
+
+    def stale():
+        return not os.path.exists(path) or os.path.getmtime(path) < src
+
+    if stale():
+        # one request draws and its twins wait: drawn twice, the second rename could hit the file while a first
+        # request opens it, which Windows refuses (a 500)
+        with st.layer_lock:
+            if stale():
+                data = R.layer_png(st.scenes.load(cfg, aoi, date), layer)
+                if data is None:
+                    raise CAT.NotFound("no Dynamic World labels for this scene")
+                C.write_bytes(path, data)
     return _png(path)
 
 
@@ -526,6 +534,14 @@ def provenance():
                      for f in man.get("frames") or []]
     out["maps"] = {k: base + v for k, v in (man.get("maps") or {}).items()}
     return jsonify(out)
+
+
+@web_api.get("/provenance/runs")
+def provenance_runs():
+    """The cached runs that open at once (added 2026-12-28), so the page can offer them before the slow engine."""
+    from backend.web import provenance as PRV
+
+    return jsonify({"runs": PRV.cached_runs(_cfg(), _state().catalog)})
 
 
 @web_api.get("/provenance/<key>/<filename>")

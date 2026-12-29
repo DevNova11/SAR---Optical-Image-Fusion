@@ -180,6 +180,36 @@
   font-size: 17px;
 }
 
+/* a jump lands with air above the title; on a phone it also clears the bar that sticks to the top */
+.fig-title,
+.title-m {
+  scroll-margin-top: var(--s-5);
+}
+
+.fig-title:focus:not(:focus-visible),
+.title-m:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* "On this page": quiet text buttons that jump to a figure of a long page */
+.jump-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s-4);
+  margin: var(--s-3) 0 var(--s-1);
+  font-size: var(--fs-sm);
+}
+
+.jump-nav .jump-label {
+  color: var(--ink-3);
+}
+
+.jump-nav .btn.link {
+  min-height: 32px;
+  font-size: var(--fs-sm);
+}
+
 /* the takeaway: the one sentence a viewer should leave with */
 .takeaway {
   background: var(--panel);

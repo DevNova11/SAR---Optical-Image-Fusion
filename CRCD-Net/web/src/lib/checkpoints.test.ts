@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkpointName, fusionDefaultNote, fusionShortName } from './checkpoints'
+import { checkpointName, defaultIsNotStudy, fusionDefaultNote, fusionShortName, studyFill } from './checkpoints'
 
 const winner = { path: 'w.pt', status: 'found', name: 'w', label: 'Stage A winner, seed 0', group: "The study's model" }
 const v2 = { path: 'v.pt', status: 'found', name: 'v', label: 'Longer training + radar dropout (program M v2), seed 0', group: 'Post-hoc v2 candidate' }
@@ -29,10 +29,21 @@ describe('which models a comparison used', () => {
 
 describe("the Home page's short name for the default fill model", () => {
   it('marks v2 as post hoc and keeps the study model by its label', () => {
-    expect(fusionShortName({ default: 'v.pt', options: [winner, v2] })).toBe('Program M v2, post hoc')
+    expect(fusionShortName({ default: 'v.pt', options: [winner, v2] })).toBe('v2, post hoc')
     expect(fusionShortName({ default: 'w.pt', options: [winner, v2] })).toBe('Stage A winner, seed 0')
     expect(fusionShortName({ default: 'fusion/weights/x/other.pt', options: [] })).toBe('other')
     expect(fusionShortName({ default: null, options: [] })).toBe('none')
     expect(fusionShortName(undefined)).toBe('none')
+  })
+})
+
+describe("the study's final fill", () => {
+  it('is the first model of the study group, whatever the default is', () => {
+    expect(studyFill({ options: [v2, winner] })).toBe('w.pt')
+    expect(studyFill({ options: [v2] })).toBeNull()
+    expect(studyFill(undefined)).toBeNull()
+    expect(defaultIsNotStudy({ default: 'v.pt', options: [winner, v2] })).toBe(true)
+    expect(defaultIsNotStudy({ default: 'w.pt', options: [winner, v2] })).toBe(false)
+    expect(defaultIsNotStudy({ default: null, options: [winner] })).toBe(false)
   })
 })

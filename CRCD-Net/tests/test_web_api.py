@@ -224,6 +224,34 @@ def test_layers_render_and_cache(env, layer):
     assert os.path.getmtime(path) == mtime  # served from the disk cache
 
 
+def test_simultaneous_requests_draw_a_layer_once(env, monkeypatch):
+    """Twelve requests for one undrawn layer: one draws it, the rest wait for that file, and none fails."""
+    import threading
+    import time
+
+    from backend.api import web_routes as WR
+
+    real, drawn = WR.R.layer_png, []
+
+    def slow(scene, layer):
+        drawn.append(layer)
+        time.sleep(0.1)  # long enough for the others to arrive
+        return real(scene, layer)
+
+    monkeypatch.setattr(WR.R, "layer_png", slow)
+    app, go, codes = env["client"].application, threading.Barrier(12), []
+
+    def ask():
+        c = app.test_client()
+        go.wait(10)
+        codes.append(c.get(f"/api/web/layer/{VAL}/{DATES[0]}/s2_rgb.png").status_code)
+
+    ts = [threading.Thread(target=ask) for _ in range(12)]
+    [t.start() for t in ts]
+    [t.join(30) for t in ts]
+    assert codes == [200] * 12 and drawn == ["s2_rgb"]
+
+
 def test_nodata_pixels_are_transparent(env):
     from PIL import Image
 
@@ -545,6 +573,31 @@ def test_provenance_runs_the_real_engine_on_real_dates_and_caches(env):
     peeked = c.get(f"/api/web/provenance?aoi={VAL}&peek=1").get_json()
     assert peeked["cached"] is True and peeked["key"] == b["key"] and peeked["maps"] == b["maps"]
     assert TEST not in r.get_data(as_text=True)
+
+
+def test_provenance_lists_only_cached_runs_that_open_at_once(env):
+    """/provenance/runs: empty before a run; then the run; never a test AOI, a stale key or a broken folder."""
+    c = env["client"]
+    assert c.get("/api/web/provenance/runs").get_json() == {"runs": []}
+    assert not os.path.exists(os.path.join(env["cfg"].cache_dir, "provenance"))  # listing creates nothing
+    key = c.get(f"/api/web/provenance?aoi={VAL}").get_json()["key"]
+    root = os.path.join(env["cfg"].cache_dir, "provenance")
+
+    def fake(name, manifest):
+        os.makedirs(os.path.join(root, name))
+        with open(os.path.join(root, name, "manifest.json"), "w") as f:
+            f.write(manifest)
+
+    fake("0" * 20, json.dumps({"settings": {"aoi": TEST, "dates": DATES}, "created": "2099-01-01"}))
+    fake("1" * 20, json.dumps({"settings": {"aoi": VAL, "dates": DATES}, "created": "2099-01-01"}))  # stale key
+    fake("2" * 20, "{not json")
+    fake("3" * 20, json.dumps({"settings": {"aoi": VAL, "dates": [1]}}))
+    r = c.get("/api/web/provenance/runs")
+    runs = r.get_json()["runs"]
+    assert [(x["aoi"], x["split"], x["dates"]) for x in runs] == [(VAL, "val", DATES)]
+    assert TEST not in r.get_data(as_text=True)
+    peek = c.get(f"/api/web/provenance?aoi={runs[0]['aoi']}&dates={','.join(runs[0]['dates'])}&peek=1")
+    assert peek.status_code == 200 and peek.get_json()["key"] == key
 
 
 def test_provenance_guard_and_validation(env):

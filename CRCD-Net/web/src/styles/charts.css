@@ -18,6 +18,13 @@
   fill: var(--ink-2);
 }
 
+/* the value printed at the end of a dot-plot row */
+.chart text.num.read {
+  font-size: 13.5px;
+  font-weight: 500;
+  fill: var(--ink);
+}
+
 .chart .grid line {
   stroke: var(--grid);
   stroke-width: 1;

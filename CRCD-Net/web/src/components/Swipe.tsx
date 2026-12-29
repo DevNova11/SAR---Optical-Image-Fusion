@@ -88,8 +88,9 @@ export function Swipe({ before, after, beforeLabel, afterLabel, children }: { be
       onPointerUp={() => (drag.current = false)}
       onPointerCancel={() => (drag.current = false)}
     >
-      <img src={after} alt={`Right: ${afterLabel}`} />
-      <img src={before} alt={`Left: ${beforeLabel}`} style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
+      {/* keyed by source: a reused <img> keeps drawing its old picture, under the new label, until the next one is in */}
+      <img key={`a ${after}`} src={after} alt={`Right: ${afterLabel}`} />
+      <img key={`b ${before}`} src={before} alt={`Left: ${beforeLabel}`} style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
       <span className="map-tag left">{beforeLabel}</span>
       <span className="map-tag right">{afterLabel}</span>
       <SwipeHandle pos={pos} setPos={setPos} box={box} label="Before / after divider" />

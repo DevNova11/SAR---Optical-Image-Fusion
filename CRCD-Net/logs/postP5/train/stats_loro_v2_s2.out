@@ -1,0 +1,21 @@
+### loro_v2_s2_summary.json (headline_25)
+| claim (A vs B) | diff A-B | scene 95% CI | AOI 95% CI | AOI p | AOI p adj | sign-flip p | AOIs improved | d_z | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| model vs gaussian_fill [psnr] | +0.2835 | [+0.1574, +0.3912] | [+0.0277, +0.4340] | 0.0452 | 0.588 | 0.188 | 67% | +0.44 | **suggestive** |
+| model vs gaussian_fill [ssim] | +0.0297 | [+0.0248, +0.0347] | [+0.0197, +0.0390] | 0.0002 | 0.003 | 0.0312 | 100% | +1.09 | **real** |
+| model vs gaussian_fill [ssim_composite] | +0.0146 | [+0.0115, +0.0177] | [+0.0078, +0.0201] | 0.0008 | 0.0112 | 0.0625 | 83% | +0.86 | **real** |
+| downstream model vs gaussian_fill [mIoU] | +0.0075 | [-0.0029, +0.0192] | [-0.0063, +0.0215] | 0.217 | 1 | 0.0938 | 83% | +1.01 | **noise** |
+| downstream model vs gaussian_fill [IoU Forest] | +0.0035 | [-0.0072, +0.0159] | [-0.0164, +0.0248] | 0.712 | 1 | 0.812 | 60% | +0.18 | **noise** |
+| downstream model vs gaussian_fill [IoU Agriculture] | -0.0124 | [-0.0291, +0.0037] | [-0.0447, +0.0109] | 0.43 | 1 | 1 | 67% | -0.16 | **noise** |
+| downstream model vs gaussian_fill [IoU Urban] | +0.0106 | [-0.0004, +0.0224] | [-0.0022, +0.0353] | 0.16 | 1 | 0.25 | 50% | +0.65 | **noise** |
+| downstream model vs gaussian_fill [IoU Bare Land] | +0.0021 | [-0.0264, +0.0325] | [-0.0202, +0.0217] | 0.72 | 1 | 0.875 | 33% | +0.09 | **noise** |
+| downstream model vs gaussian_fill [IoU Water] | +0.0335 | [+0.0096, +0.0651] | [+0.0002, +0.1057] | 0.0498 | 0.588 | 0.0625 | 83% | +1.01 | **suggestive** |
+| downstream cloud_masked_sar_fallback vs gaussian_fill [mIoU] | -0.0469 | [-0.1102, +0.0125] | [-0.1332, +0.0687] | 0.585 | 1 | 0.281 | 67% | +0.43 | **noise** |
+| downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Forest] | -0.0526 | [-0.0981, -0.0094] | [-0.1299, +0.0447] | 0.201 | 1 | 0.625 | 40% | -0.22 | **suggestive** |
+| downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Agriculture] | +0.1303 | [+0.0445, +0.2098] | [-0.0716, +0.2405] | 0.177 | 1 | 0.312 | 67% | +0.53 | **suggestive** |
+| downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Urban] | +0.1534 | [+0.0923, +0.2156] | [+0.0024, +0.3126] | 0.0456 | 0.588 | 0.312 | 67% | +0.52 | **suggestive** |
+| downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Bare Land] | -0.3527 | [-0.5443, -0.1759] | [-0.6299, +0.0130] | 0.103 | 1 | 0.375 | 17% | -0.45 | **suggestive** |
+| downstream cloud_masked_sar_fallback vs gaussian_fill [IoU Water] | -0.1128 | [-0.2536, +0.0069] | [-0.3564, +0.1108] | 0.664 | 1 | 0.0625 | 83% | +1.19 | **noise** |
+
+Rule: see `evaluation/stats.py` (RULE). Scores are agreement with Dynamic World weak labels or reconstruction of synthetic-cloud pixels, not ground truth.
+

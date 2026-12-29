@@ -305,6 +305,14 @@ export interface AblationResult {
 export type ProvMapId = 'transition' | 'persistence' | 'evidence' | 'confidence' | 'priority'
 export type ProvFrameImage = 'optical' | 'sar' | 'fused' | 'w_sar' | 'landcover'
 
+/** A cached run that opens at once (GET /provenance/runs, newest first). */
+export interface SavedProvRun {
+  aoi: string
+  split: Split
+  dates: string[]
+  created: string | null
+}
+
 export interface LegendEntry {
   id: string
   label: string
@@ -548,6 +556,8 @@ export interface ProgramM {
       regions_ahead?: number
       without_top?: { region: string; value: number } | null
     })[]
+    /** Seeds trained after the decision (marked `after`): shown, never part of `mean` or the rule. */
+    later?: NonNullable<ProgramM['loro']>['seeds']
     mean: number | null
     status: 'pending' | 'interim' | 'decided'
     mid: number
@@ -656,6 +666,7 @@ export const api = {
     if (q.peek) p.set('peek', '1')
     return getJSON<ProvenanceResult>(`/api/web/provenance?${p.toString()}`, s)
   },
+  provenanceRuns: (s?: AbortSignal) => getJSON<{ runs: SavedProvRun[] }>('/api/web/provenance/runs', s),
   health: (s?: AbortSignal) => getJSON<{ status: string }>('/api/health', s),
   /** Start a live pull from Earth Engine (202 with the job; 409 while another pull runs). */
   liveStart: (req: LiveRequest, s?: AbortSignal) => postJSON<LiveJob>('/api/web/live', req, s),

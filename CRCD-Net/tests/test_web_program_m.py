@@ -133,3 +133,17 @@ def test_loro_region_fields_are_copied_when_the_file_has_them(cfg):
     d["drop_one"] = d["drop_one"][:2]
     _write(p, d)
     assert PM.collect(cfg)["loro"]["seeds"][0]["without_top"] == {"region": "northwest", "value": 0.020}
+
+
+def test_a_loro_seed_after_the_decision_is_shown_but_never_decides(cfg):
+    """Seed 2 was trained after the keep decision: a very bad (or good) one must leave the mean and the rule alone."""
+    _loro(cfg, 2, -5.0)
+    r = PM.collect(cfg)["loro"]
+    assert r["status"] == "pending" and r["kept"] is None and r["mean"] is None  # on its own it decides nothing
+    _loro(cfg, 0, 0.126)
+    _loro(cfg, 1, -0.027)
+    r = PM.collect(cfg)["loro"]
+    assert r["status"] == "decided" and r["kept"] is True and r["mean"] == pytest.approx(0.0495)
+    assert [x["seed"] for x in r["seeds"]] == [0, 1]
+    assert [(x["seed"], x["value"], x["after"]) for x in r["later"]] == [(2, -5.0, True)]
+    assert any(p.endswith("loro_vs_v2_s2.json") for p in PM.sources(cfg))

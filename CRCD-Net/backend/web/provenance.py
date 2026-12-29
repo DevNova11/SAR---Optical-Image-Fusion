@@ -30,13 +30,15 @@ import numpy as np
 
 from backend.web import cache as C
 from backend.web import render as R
-from backend.web.catalog import BadRequest, Catalog, NotFound, SceneCache, Unavailable, scene_dir, source_mtime
+from backend.web.catalog import (BadRequest, Catalog, NotFound, SceneCache, Unavailable, WebError, scene_dir,
+                                 source_mtime)
 from backend.web.compare import INFERENCE_LOCK, limited_threads
 from backend.web.config import WebConfig
 
 VERSION = 2  # 2: map_shares, counted over the pixels each map draws
 MIN_DATES, MAX_DATES = 2, 8
 MAX_HOTSPOTS = 400
+MAX_LISTED = 50  # cached runs offered on the page
 
 DISCLAIMER = ("Rule-based screening, not an evaluated result. The land-cover maps here come from the hand-set "
               "NDVI/SAR rule classifier and the fusion weights from hand-built reliability maps, not the trained "
@@ -167,6 +169,41 @@ def _default_pipeline(aoi: str, dates: List[str], data_dir: str):
 
 
 # ---------------------------------------------------------------- run
+def _run_key(cfg: WebConfig, settings: Dict) -> str:
+    """The cache key of a run: its settings, the engine version and the source files' times."""
+    sig = [source_mtime(cfg, settings["aoi"], d, kinds=("S1", "S2")) for d in settings["dates"]]
+    return C.key_of({"v": VERSION, **settings, "src": sig})
+
+
+def cached_runs(cfg: WebConfig, catalog: Catalog) -> List[Dict]:
+    """The cached runs a visitor can open at once, newest first: [{aoi, split, dates, created}].
+
+    Each one goes through the same guard as a run (test AOIs and unknown sites are dropped), and only a run whose key
+    still matches the files on disk is listed, so every entry opens without starting the engine."""
+    root = os.path.join(cfg.cache_dir, "provenance")
+    try:
+        names = [n for n in os.listdir(root) if C.KEY_RE.match(n)]
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        man = C.read_json(os.path.join(root, name, "manifest.json"))
+        if not isinstance(man, dict) or not isinstance(man.get("settings"), dict):
+            continue
+        aoi = man["settings"].get("aoi")
+        try:
+            item = catalog.resolve(cfg, aoi)
+            dates = parse_dates(",".join(man["settings"].get("dates") or []), item["dates"])
+            settings = {"aoi": aoi, "split": item["split"], "dates": dates}
+            if _run_key(cfg, settings) != name:
+                continue
+        except (WebError, OSError, TypeError):
+            continue
+        out.append({**settings, "created": man.get("created")})
+    out.sort(key=lambda r: (str(r["created"] or ""), r["aoi"]), reverse=True)
+    return out[:MAX_LISTED]
+
+
 def run_provenance(cfg: WebConfig, aoi, raw_dates, catalog: Catalog, scenes: SceneCache,
                    pipeline: Optional[Callable] = None, lock: threading.Lock = INFERENCE_LOCK,
                    peek: bool = False) -> Dict:
@@ -179,8 +216,7 @@ def run_provenance(cfg: WebConfig, aoi, raw_dates, catalog: Catalog, scenes: Sce
     for d in dates:
         catalog.resolve(cfg, aoi, d)
     settings = {"aoi": aoi, "split": item["split"], "dates": dates}
-    sig = [source_mtime(cfg, aoi, d, kinds=("S1", "S2")) for d in dates]
-    key = C.key_of({"v": VERSION, **settings, "src": sig})
+    key = _run_key(cfg, settings)
     final = os.path.join(C.ensure_dir(cfg.cache_dir, "provenance"), key)
     man = C.read_json(os.path.join(final, "manifest.json"))
     if man:

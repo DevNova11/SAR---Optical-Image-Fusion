@@ -113,6 +113,6 @@ describe('results selectors', () => {
     expect(ciVerdict([0.1, 0.3])).toBe('better')
     expect(ciVerdict([-0.3, -0.1])).toBe('worse')
     expect(ciVerdict([-0.07, 0.03])).toBe('no difference')
-    expect(contrastLabel('nofill vs fusion:e01_crcdnet_v2 | trained:classifier_dw')).toBe('No fill − Fusion e01_crcdnet_v2')
+    expect(contrastLabel('nofill vs fusion:e01_crcdnet_v2 | trained:classifier_dw')).toBe('No fill − Fusion (CRCDNet v2, P1)')
   })
 })

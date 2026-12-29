@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { DotCIChart, type DotRow } from '../components/charts'
-import { Caveat, Disclosure, Empty, ErrorNote, FigTitle, Segmented, Spinner, WithIds } from '../components/ui'
+import { Caveat, Disclosure, Empty, ErrorNote, FigTitle, JumpNav, Segmented, Spinner, WithIds } from '../components/ui'
 import type { Benchmark, FusionEval, MCell, ProgramM, TrainingRun } from '../lib/api'
+import { defaultIsNotStudy, studyFill } from '../lib/checkpoints'
 import { orderSeries, REFERENCE, seriesColors, SLOTS } from '../lib/colors'
 import { useData } from '../lib/data'
 import { fmtCI, fmtDate, fmtInt, fmtNum, fmtP, fmtPp, fmtSeconds, fmtSigned, isNum, LEVEL_LABELS, levelLabel, prettyAoi } from '../lib/format'
@@ -10,14 +11,17 @@ import {
   classifierLabel,
   contrastLabel,
   contrastReading,
+  fillName,
   fillGainOf,
   fillGains,
+  finalFillSeeds,
   isP1Run,
   keyRuns,
   landcoverAnswer,
   levelsOf,
   loroSeedText,
   mCellText,
+  pColumn,
   pipelineLabel,
   primaryBenchmark,
   programMLead,
@@ -26,7 +30,7 @@ import {
   ROBUST_SHORT,
   robustnessReadings,
   runInputs,
-  runName,
+  runLabel,
   searchRunName,
   type RunGain,
 } from '../lib/results'
@@ -103,7 +107,9 @@ export function Results() {
 
   const superseded = res.superseded ?? []
   const m = METRIC[metric]
-  const fillCkpt = meta.data?.checkpoints.fusion.default
+  // the study's final fill, not the Explorer's default (v2, chosen after the study): this page scores the study
+  const finalFill = studyFill(meta.data?.checkpoints.fusion)
+  const nameOf = (run: string) => runLabel(run, finalFill)
   const primary = primaryBenchmark(res.landcover, meta.data?.checkpoints.classifier.default)
   const otherBenches = res.landcover.filter((b) => b !== primary)
   const inputsOf = new Map(res.fusion_eval.map((e) => [e.run, runInputs(e)]))
@@ -111,16 +117,20 @@ export function Results() {
   // ---- Fig. 1: the key runs by default, every run on request
   const gains = fillGains(res.fusion_eval, lv, metric)
   const key = keyRuns(res.fusion_eval, {
-    fill: fillCkpt,
+    fill: finalFill,
     benchFusion: primary?.fusion,
   })
   const keyGains = gains.filter((g) => key.has(g.run))
+  const nFinal = finalFillSeeds(
+    keyGains.map((g) => g.run),
+    finalFill,
+  )
   const canCurate = keyGains.length > 1 && keyGains.length < gains.length
   const shown = canCurate && runsShown === 'key' ? keyGains : gains
   const blue = SLOTS[theme][0]
   const gainRows: DotRow[] = shown.map((g) => ({
     id: g.run,
-    label: runName(g.run),
+    label: nameOf(g.run),
     value: g.mean,
     ci: g.ci95,
     color: inputsOf.get(g.run) === 'sar+optical' ? blue : REFERENCE[theme],
@@ -135,9 +145,9 @@ export function Results() {
   }))
 
   // ---- the answer band: values straight from the saved evaluations, at this level and metric
-  const demoFill = fillGainOf(gains, fillCkpt)
+  const final = fillGainOf(gains, finalFill)
   const best = gains.find((g) => inputsOf.get(g.run) === 'sar+optical') ?? null
-  const lead = demoFill ?? best
+  const lead = final ?? best
   const pair = radarAblation(gains, res.fusion_eval)
   const lc = landcoverAnswer(primary, lv)
   const gainCell = (label: string, g: RunGain): BandCell => ({
@@ -145,14 +155,14 @@ export function Results() {
     value: fmtSigned(g.mean, m.digits),
     unit: m.unit,
     sub: <SceneCI ci={g.ci95} digits={m.digits} />,
-    title: `${runName(g.run)} (${g.run})`,
+    title: `${nameOf(g.run)} (${g.run})`,
   })
   const cells: BandCell[] = []
-  if (lead) cells.push(gainCell(demoFill ? 'Demo fill − Gaussian fill' : 'Best fusion run − Gaussian', lead))
-  if (pair) cells.push(gainCell('Ablation pair: SAR + optical', pair.withSar), gainCell('Ablation pair: optical only', pair.noSar))
+  if (lead) cells.push(gainCell(final ? `${nameOf(lead.run)} − Gaussian` : 'Best fusion run − Gaussian', lead))
+  if (pair) cells.push(gainCell('Ablation: with radar − Gaussian', pair.withSar), gainCell('Same model, no radar − Gaussian', pair.noSar))
   if (lc?.vsGaussian)
     cells.push({
-      label: 'Land cover: fusion − Gaussian',
+      label: `Land cover: ${fillName(lc.fusion)} fill − Gaussian`,
       value: fmtSigned(lc.vsGaussian.diff, 3),
       unit: 'mIoU',
       sub: <SceneCI ci={lc.vsGaussian.ci95} digits={3} />,
@@ -160,7 +170,7 @@ export function Results() {
     })
   if (lc?.noFill)
     cells.push({
-      label: 'Land cover: no fill − fusion',
+      label: `Land cover: no fill − ${fillName(lc.fusion)} fill`,
       value: fmtSigned(lc.noFill.diff, 3),
       unit: 'mIoU',
       sub: <SceneCI ci={lc.noFill.ci95} digits={3} />,
@@ -173,6 +183,15 @@ export function Results() {
     <div className="page page-results">
       {header}
       {caveat}
+
+      <JumpNav
+        items={[
+          { id: 'res-fig1', label: 'Gap‑filling quality' },
+          { id: 'res-fig2', label: 'Land cover' },
+          ...(res.robustness && res.robustness.rows.length > 0 ? [{ id: 'res-fig3', label: 'How far the gain carries' }] : []),
+          { id: 'res-more', label: 'More detail' },
+        ]}
+      />
 
       <Disclosure summary="How to read this">
         <ul className="res-notes">
@@ -195,8 +214,8 @@ export function Results() {
           )}
           {superseded.length > 0 && (
             <li>
-              Runs marked rescored are shown once, from their Stage E rescore (composite SSIM added, downstream scores redone with the P2
-              classifier); the {superseded.length} original files they replace are listed under Data sources.
+              Runs whose ID starts with E_ are shown once, from their Stage E rescore (composite SSIM added, downstream scores redone with
+              the P2 classifier); the {superseded.length} original files they replace are listed under Data sources.
             </li>
           )}
           <li>
@@ -283,13 +302,18 @@ export function Results() {
               </div>
               <p className="res-shown">
                 {shown === keyGains && canCurate
-                  ? 'Key runs: the fill this demo uses (all seeds), the fills in the land‑cover benchmark, and each radar ablation with its twin.'
+                  ? `Key runs: ${nFinal ? `the study’s final fill (${nFinal} ${nFinal === 1 ? 'seed' : 'seeds'}), ` : ''}the fills in the land‑cover benchmark, and each radar ablation next to the same model with radar.`
                   : `All ${gains.length} evaluated runs at ${levelLabel(lv)}.`}
+                {shown.some((g) => isP1Run(g.run)) && ' P1 marks early runs whose checkpoint was picked on validation, so their gain is optimistic.'}
+                {defaultIsNotStudy(meta.data?.checkpoints.fusion) &&
+                  res.program_m &&
+                  ' The Explorer’s default fill was chosen after the study; its scores are under More detail, post‑hoc search.'}
               </p>
             </div>
             <DotCIChart
               rows={gainRows}
               labelWidth={300}
+              valueHead={metric === 'psnr' ? 'Gain, dB' : 'Gain'}
               domain={gainDomain(gains.filter((g) => inputsOf.get(g.run) !== 'sar only'))}
               unit={metric === 'psnr' ? 'dB' : ''}
               digits={m.digits}
@@ -321,7 +345,7 @@ export function Results() {
                       return (
                         <tr key={e.file}>
                           <td>
-                            <RunCell run={e.run} />
+                            <RunCell run={e.run} name={nameOf(e.run)} />
                           </td>
                           <td className="muted small">{inputsOf.get(e.run)}</td>
                           <td className="num">{fmtNum(L.overall.model?.psnr, 2)}</td>
@@ -366,7 +390,15 @@ export function Results() {
         </div>
         {primary ? (
           <div className="panel card res-panel">
-            <BenchmarkBlock bench={primary} level={lv} />
+            <BenchmarkBlock
+              bench={primary}
+              level={lv}
+              note={
+                finalFill && finalFillSeeds(primary.fusion.filter((f): f is string => !!f), finalFill) === 0
+                  ? 'Its fusion fills are earlier models, from before the architecture search; the final fill of Fig. 1 is not in this benchmark.'
+                  : undefined
+              }
+            />
           </div>
         ) : (
           <Empty title="No land-cover benchmark yet">Appears when logs/landcover_benchmark_*_val.json exists.</Empty>
@@ -382,7 +414,7 @@ export function Results() {
             ))}
             {hasDownstream && (
               <Disclosure summary="Table: land cover per fusion run (classifier on each fill)">
-                <DownstreamTable evals={res.fusion_eval} level={lv} />
+                <DownstreamTable evals={res.fusion_eval} level={lv} nameOf={nameOf} />
               </Disclosure>
             )}
           </div>
@@ -429,10 +461,11 @@ export function Results() {
               )}
               labelWidth={220}
               unit="dB"
+              valueHead="Gain, dB"
               digits={2}
               ariaLabel="PSNR gain of the final fill over the Gaussian fill: validation, real clouds, unseen regions, radar missing"
             />
-            <ul className="res-notes">
+            <ul className="res-notes res-notes-wide">
               {robustnessReadings(res.robustness).map((x) => (
                 <li key={x.id}>
                   <b>{x.title}.</b> {x.text}
@@ -609,10 +642,10 @@ function SceneCI({ ci, digits }: { ci: [number, number] | null; digits: number }
 }
 
 /** A run as a person says it, with its ID underneath, so the chart's names and the logs' IDs meet in the tables. */
-function RunCell({ run }: { run: string }) {
+function RunCell({ run, name }: { run: string; name: string }) {
   return (
     <span className="res-run">
-      <span>{runName(run)}</span>
+      <span>{name}</span>
       <span className="mono xs faint">{run}</span>
     </span>
   )
@@ -643,13 +676,15 @@ function IdList({ ids }: { ids: (string | null)[] }) {
   )
 }
 
-function BenchmarkBlock({ bench, level, titled }: { bench: Benchmark; level: string; titled?: boolean }) {
+function BenchmarkBlock({ bench, level, titled, note }: { bench: Benchmark; level: string; titled?: boolean; note?: string }) {
   const theme = useTheme()
   const L = bench.levels[level]
   const kind = bench.kind === 'landcover' ? 'Land‑cover benchmark' : 'Classifier benchmark'
   if (!L) return <Empty title={`${kind} ${bench.name}: no ${levelLabel(level)} results`} />
   const trained = L.rows.filter((r) => r.classifier !== 'rule')
   const rule = L.rows.filter((r) => r.classifier === 'rule')
+  // with one trained classifier its ID is said once, in the line above the chart, not in every row
+  const oneClassifier = new Set(trained.map((r) => r.classifier)).size <= 1
   const ordered = orderSeries([...trained, ...rule], (r) => r.pipeline)
   const colors = (() => {
     try {
@@ -661,16 +696,20 @@ function BenchmarkBlock({ bench, level, titled }: { bench: Benchmark; level: str
   const rows: DotRow[] = ordered.map((r) => ({
     id: r.key,
     label: pipelineLabel(r.pipeline),
-    sub: `${classifierLabel(r.classifier)} classifier`,
+    sub: `${r.classifier === 'rule' ? 'rule‑based' : oneClassifier ? 'trained' : classifierLabel(r.classifier)} classifier${
+      isNum(r.n) && r.n > 1 ? `, mean of ${r.n} runs` : ''
+    }`,
     value: r.hidden,
     ci: r.hidden_ci95,
     color: colors[r.pipeline] ?? REFERENCE[theme],
     tip: [
+      ['Pipeline', <span className="mono">{r.key}</span>],
       ['mIoU, whole scene', fmtNum(r.whole, 3)],
       ['Seed spread (sd)', fmtNum(r.hidden_std, 3)],
     ],
   }))
   const siteCI = L.contrasts.some((c) => c.aoi_ci95)
+  const pCol = pColumn(L.contrasts)
   const allSaved = L.contrasts.length > 0 && L.contrasts.every((c) => c.verdict)
   const shortLists = bench.classifiers.length <= 6 && bench.fusion.length <= 6
   return (
@@ -693,12 +732,14 @@ function BenchmarkBlock({ bench, level, titled }: { bench: Benchmark; level: str
             · classifier <IdList ids={bench.classifiers} /> · fills <IdList ids={bench.fusion} />
           </>
         )}
+        {note && <>. {note}</>}
       </p>
       <DotCIChart
         rows={rows}
         zero={false}
         digits={3}
-        labelWidth={260}
+        labelWidth={280}
+        valueHead="mIoU"
         ariaLabel={`mIoU agreement with Dynamic World by pipeline, ${levelLabel(level)}`}
       />
       {L.contrasts.length > 0 && (
@@ -716,7 +757,7 @@ function BenchmarkBlock({ bench, level, titled }: { bench: Benchmark; level: str
                     className="num"
                     title="Two-sided bootstrap p (Holm/BH-adjusted when available), or the one-sided probability that the difference is at most zero"
                   >
-                    p
+                    {pCol.head}
                   </th>
                   <th>Reading</th>
                 </tr>
@@ -724,10 +765,12 @@ function BenchmarkBlock({ bench, level, titled }: { bench: Benchmark; level: str
               <tbody>
                 {L.contrasts.map((c) => (
                   <tr key={c.name}>
-                    <td>
+                    <td title={c.name}>
                       <WithIds text={contrastLabel(c.name)} />
                     </td>
-                    <td className="muted small">{classifierLabel(c.name.split(/\s[|@]\s/)[1] ?? '')}</td>
+                    <td className="muted small">
+                      {oneClassifier && /\strained:/.test(c.name) ? 'trained' : classifierLabel(c.name.split(/\s[|@]\s/)[1] ?? '')}
+                    </td>
                     <td className="num">{fmtSigned(c.diff, 3)}</td>
                     <td className="num">{fmtCI(c.ci95, 3)}</td>
                     {siteCI && <td className="num">{fmtCI(c.aoi_ci95, 3)}</td>}
@@ -735,7 +778,10 @@ function BenchmarkBlock({ bench, level, titled }: { bench: Benchmark; level: str
                       {c.p_adj !== null || c.p !== null ? (
                         fmtP(c.p_adj ?? c.p)
                       ) : c.p_le_0 !== null ? (
-                        <span>P(Δ≤0) {fmtP(c.p_le_0)}</span>
+                        <span>
+                          {pCol.mixed && 'P(A − B ≤ 0) '}
+                          {fmtP(c.p_le_0)}
+                        </span>
                       ) : (
                         '—'
                       )}
@@ -758,7 +804,7 @@ function BenchmarkBlock({ bench, level, titled }: { bench: Benchmark; level: str
 }
 
 /** The classifier run on each run's fill. P1 rows (e01 to e06) were scored with classifier_dw, so they sit apart. */
-function DownstreamTable({ evals, level }: { evals: FusionEval[]; level: string }) {
+function DownstreamTable({ evals, level, nameOf }: { evals: FusionEval[]; level: string; nameOf: (run: string) => string }) {
   const withLevel = evals.filter((e) => e.levels[level])
   const current = withLevel.filter((e) => !isP1Run(e.run))
   const p1 = withLevel.filter((e) => isP1Run(e.run))
@@ -768,7 +814,7 @@ function DownstreamTable({ evals, level }: { evals: FusionEval[]; level: string 
     return (
       <tr key={e.file}>
         <td>
-          <RunCell run={e.run} />
+          <RunCell run={e.run} name={nameOf(e.run)} />
         </td>
         <td className="num">{fmtNum(d.true_optical, 3)}</td>
         <td className="num">{fmtNum(d.model, 3)}</td>
@@ -883,11 +929,11 @@ function ProgramMBlock({ pm }: { pm: ProgramM }) {
           LORO, v2 − Stage A recipe
           {isNum(loro.seeds[0].n_baseline_seeds) ? ` (mean of its ${loro.seeds[0].n_baseline_seeds} LORO seeds)` : ''}, pooled over the
           held‑out scenes with the region interval:{' '}
-          {loro.seeds.map(loroSeedText).join('; ')}.
+          {[...loro.seeds, ...(loro.later ?? [])].map(loroSeedText).join('; ')}.
         </p>
       )}
       <p className="res-cap res-cap-note">
-        {pm.candidates.some((c) => [...c.val, ...c.real, ...c.radar].some((x) => x.after))
+        {pm.candidates.some((c) => [...c.val, ...c.real, ...c.radar].some((x) => x.after)) || loro?.later?.length
           ? '* Seed added after the decision, descriptive only. '
           : ''}
         {pm.note ?? ''}{' '}

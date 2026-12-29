@@ -154,6 +154,7 @@ describe('loroSeedText', () => {
     gain_vs_gaussian: 0.343, n_scenes: 115, n_baseline_seeds: 3 }
   it('adds the region fields only when the file has them', () => {
     expect(loroSeedText(x)).toBe('seed 0 +0.13 [−0.08, +0.39] suggestive dB')
+    expect(loroSeedText({ ...x, seed: 2, after: true })).toBe('seed 2* +0.13 [−0.08, +0.39] suggestive dB') // trained after the decision
     expect(loroSeedText({ ...x, n_regions: 6, regions_ahead: 3, without_top: { region: 'northwest', value: 0.0201 } }))
       .toBe('seed 0 +0.13 [−0.08, +0.39] suggestive dB (ahead in 3 of 6 held‑out regions; +0.02 without northwest)')
     expect(loroSeedText({ ...x, n_regions: 6, regions_ahead: 2, without_top: { region: 'tn_coast', value: -0.2 } }))

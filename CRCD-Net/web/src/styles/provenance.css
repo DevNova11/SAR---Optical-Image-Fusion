@@ -118,6 +118,18 @@
   text-wrap: pretty;
 }
 
+/* before a run: the images it will read, never wider than a map tile */
+.prov .prov-before {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: var(--s-4);
+  max-width: calc(var(--n, 4) * 300px);
+}
+
+.prov .prov-saved a {
+  color: var(--link);
+}
+
 .prov .prov-ink {
   color: var(--ink);
 }

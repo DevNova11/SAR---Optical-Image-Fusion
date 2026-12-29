@@ -1,6 +1,6 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-28 23:26. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2026-12-29 06:23. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
 > **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints still match.
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
@@ -55,7 +55,8 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
-- **28 Dec 15:02: a third LORO seed of the v2 recipe is training (descriptive; changes no decision).** `train_loro_v2_<region>_s2`, two at a time from 15:01 (east_coast, gulf), then northwest + deccan_south, then tn_coast + western_ghats; about 4.5–5.3 h each, so all 6 by about 06:00–07:00 on 29 Dec, then evals, `agg`, `stats` and `loro_vs_v2_s2` (about 30 min). State at 23:26: east_coast (19:41) and gulf (19:49) done; northwest and deccan_south past iteration 1700 of 3000, slower (about 7 s/it against 5.5; the CPU ran at 74 % of its rated speed at 21:20, results unaffected), so now expected about 07:30. Expectation written 15:00 (experiments.md section M): v2 s2 − Stage A recipe −0.10 to +0.20 dB, most likely about +0.05. The web app reads LORO seeds 0 and 1 only, so its decision and default cannot move. Keep-awake hold and the throttling opt-out run until about 13:00 on 29 Dec; on the charger.
+- **29 Dec 06:23: nothing is running; every queued job is done (86 of 86, none failed).** The third LORO seed of v2 finished at 06:15 and is logged (stage summary below). No further run is planned.
+- (superseded 29 Dec 06:15) **28 Dec 15:02: a third LORO seed of the v2 recipe is training (descriptive; changes no decision).** `train_loro_v2_<region>_s2`, two at a time from 15:01 (east_coast, gulf), then northwest + deccan_south, then tn_coast + western_ghats; about 4.5–5.3 h each, so all 6 by about 06:00–07:00 on 29 Dec, then evals, `agg`, `stats` and `loro_vs_v2_s2` (about 30 min). State at 23:26: east_coast (19:41) and gulf (19:49) done; northwest and deccan_south past iteration 1700 of 3000, slower (about 7 s/it against 5.5; the CPU ran at 74 % of its rated speed at 21:20, results unaffected), so then expected about 07:30. At 23:57 northwest was at iteration 2050 and deccan_south at 1950, about 7.2 s/it, so all 6 are now expected between about 07:00 and 08:00, and the scores within the hour after. At 00:59 northwest finished, stopped early by its own patience rule at iteration 2750 (not a crash; experiments.md section M), and tn_coast started. Expectation written 15:00 (experiments.md section M): v2 s2 − Stage A recipe −0.10 to +0.20 dB, most likely about +0.05. The web app reads LORO seeds 0 and 1 only, so its decision and default cannot move. Keep-awake hold and the throttling opt-out run until about 13:00 on 29 Dec; on the charger.
 - (superseded 28 Dec 15:02) **28 Dec 11:55: nothing is running; every queued job is done (71 of 71, none failed).** v2 seed 2 (descriptive) is in and logged (stage summary below); program M is complete. The workers wait idle and exit after 30 h with nothing to do.
 - (superseded 28 Dec 11:55) **28 Dec 08:53: program M is decided. v2 was kept and is the web app's default fill. v2 seed 2 (descriptive only) is training.** LORO seed 1, v2 − Stage A recipe: −0.027 dB [−0.105, +0.086], noise; seed mean with seed 0 +0.049 dB ≥ −0.10, kept (claims.md S8, experiments.md section M; stage summary below).
   - `WEB_DEFAULT_FUSION` = `fusion/weights/postP5/m3_long3k_sardrop_s0.pt`: the Explorer and real-clouds default, labelled post hoc and never scored on test. Checked in the browser.
@@ -152,6 +153,30 @@ python -I -u program/run_jobs.py
   - Stage D: leave-one-region-out folds and evaluator, stress tests, ensemble uncertainty.
   - Their job plans are queued here once reviewed.
 
+
+## Stage summary: v2's third LORO seed, descriptive (2026-12-29 06:23; post hoc, train + val only; details in experiments.md section M, claims.md section S)
+1. Question: does a third out-of-region seed change the picture of v2, the web app's default fill? Trained after the keep decision, so it decides nothing; expectation written 28 Dec 15:00, before any run.
+2. v2 seed 2 − Stage A recipe: +0.066 dB [−0.086, +0.293], noise. Expected −0.10 to +0.20, most likely about +0.05: inside.
+3. Three seeds against three: +0.055 dB [−0.054, +0.230], noise. So v2 is no worse out of region and is not shown better; the same reading as with two seeds.
+4. Against the Gaussian fill, 3-seed means: v2 +0.272 dB [−0.021, +0.437], Stage A recipe +0.217 [−0.227, +0.442], both suggestive.
+5. v2 leads in 2 of 6 regions and at 16 of 31 sites. Most of the lead is one desert site, `thar_dunes` (4 of 115 scenes): +0.019 dB without it. Looked up after the result, so a hypothesis only.
+6. A practical warning from the same numbers: over dunes they never trained on, both recipes are far below the Gaussian fill (v2 −1.8 dB, Stage A −2.9 dB).
+7. New: `evaluation/loro_vs.py --more-seeds` compares seed means and applies no rule to them; the single-seed output is unchanged (checked).
+8. Web app: the Evaluation page shows the new seed marked `seed 2*`; the mean and the keep rule still read seeds 0 and 1 only (tested with a deliberately very bad seed 2). All 480 Python tests and 91 front-end tests pass (06:26).
+9. Compute: 6 trainings, 15.2 h with two at a time, then evals to 06:15; northwest stopped early by its own patience rule at iteration 2750.
+10. The test split was not used; the web default (v2 seed 0) and every Stage A number are unchanged.
+
+## Stage summary: web app, evaluation page corrected and pages tidied (2026-12-28 23:57; front end and API only, no model or score changed; details in docs/webapp.md)
+1. An error of ours, found and fixed: once v2 became the web default (28 Dec, morning), the Evaluation page looked for the *default* fill among the study's runs. The final fill dropped out of the key runs and the headline showed the single best run (+0.73 dB) instead. It now shows the study's final fill, seed 0 (+0.67 dB), with all 3 seeds in Fig. 1. The saved results were never wrong, only the page.
+2. Fig. 3's axis rounded its ticks (0.25 shown as 0.3). Fixed; ticks now carry the decimals their step needs.
+3. Every row of Figs. 1 to 3 prints its value, and its interval where the panel is wide enough. An "On this page" row jumps to each figure.
+4. Fig. 2 now says that its fusion fills are earlier models and that the final fill is not in that benchmark.
+5. Change: where the story check and Fig. 3 disagree by more than 5 pp (Dubai Islands) the page says so in view; a site the classifier was trained on is named as such.
+6. Provenance opens on a cached validation run; dates not run yet show the images a run will compare and links to the cached runs (new `GET /api/web/provenance/runs`).
+7. Explorer: before a run, the control panel says what each picked method does; the controls stay in view beside the map.
+8. API: two requests drawing the same layer at once could fail with a 500 on Windows (file in use). Now one request draws it and the others wait (`backend/api/web_routes.py`), and a refused file swap is tried again (`backend/web/cache.py`), with tests.
+9. Maps and swipes no longer show the previous picture under the next one's label while it loads or if it fails (the map says "loading" or "could not load"), and moving the opacity slider no longer refetches the image. Checked: 478 Python tests and 91 front-end tests pass, the production build is clean, and captures at 390, 768, 1024 and 1440 px show no sideways scroll, no text under 12 px and no console errors.
+10. The test split was not used and no test site is shown.
 
 ## Stage summary: v2 seed 2, descriptive (2026-12-28 11:55; post hoc, val only; details in experiments.md section M, claims.md section S)
 1. Question: does a third seed of v2 confirm seeds 0 and 1? Trained after the keep decision, so it changes no decision; expectation written 21 Dec 17:57.

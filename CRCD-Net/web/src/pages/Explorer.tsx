@@ -435,6 +435,24 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
             </p>
             {run.status === 'error' && <ErrorNote error={run.error} onRetry={start} />}
           </div>
+          {/* before a run, what it will compare; the takeaway and its scores take this place afterwards */}
+          {!last && methods.length > 0 && (
+            <div className="ex-result ex-before">
+              <h3 className="ex-before-title">What this run compares</h3>
+              <dl>
+                {METHOD_ORDER.filter((id) => methods.includes(id)).map((id) => (
+                  <div key={id}>
+                    <dt>
+                      <i className="swatch round" style={{ background: colors[id] }} aria-hidden />
+                      {shortMethod(id)}
+                    </dt>
+                    <dd>{METHOD_NOTE[id].replace(/^No fill: t/, 'T')}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="ex-fine">Scores appear here, and Figs. 2–4 and Table 1 under the map.</p>
+            </div>
+          )}
           {/* the takeaway stays mounted (it is a live region) and is shown once a run has scored something */}
           <div className={claim ? 'ex-result' : 'sr-only'}>
             <Takeaway claim={claim ?? ''} quiet={!claim}>
@@ -480,13 +498,7 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
         <DwCaveat scene real={real} />
       </div>
 
-      {last ? (
-        <CompareView result={last} colors={colors} />
-      ) : (
-        <p className="ex-pending">
-          <b>Fig. 2–4 and Table 1 appear here after a run:</b> each method side by side, the scores, and the per‑class detail.
-        </p>
-      )}
+      {last && <CompareView result={last} colors={colors} />}
     </div>
   )
 }

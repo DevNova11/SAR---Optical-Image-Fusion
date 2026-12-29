@@ -1,6 +1,6 @@
 // Pure helpers for the Provenance page (unit-tested in provenance.test.ts). The engine behind it is rule-based and
 // was never evaluated, so nothing here turns its scores into claims: descriptions repeat what the rules found.
-import type { Hotspot, LegendEntry } from './api'
+import type { Hotspot, LegendEntry, SavedProvRun } from './api'
 
 export const MIN_DATES = 2
 export const MAX_DATES = 8
@@ -13,6 +13,16 @@ export function pickDates(raw: string | undefined, available: string[]): string[
   if (!raw) return fallback
   const want = [...new Set(raw.split(',').map((d) => d.trim()))].filter((d) => available.includes(d)).sort()
   return want.length >= MIN_DATES ? want.slice(0, MAX_DATES) : fallback
+}
+
+/** The saved run the page opens on when no site is asked for: the newest on a validation site, else the newest on any
+ *  site of the study. A live area is never the opener: it is outside the study. */
+export function openerRun(runs: SavedProvRun[]): SavedProvRun | undefined {
+  return runs.find((r) => r.split === 'val') ?? runs.find((r) => r.split !== 'live')
+}
+
+export function isSavedRun(runs: SavedProvRun[], aoi: string, dates: string[]): boolean {
+  return runs.some((r) => r.aoi === aoi && r.dates.join() === dates.join())
 }
 
 /** Toggle one date in a selection, keeping it sorted and between 2 and 8 dates (a toggle that would break that is

@@ -64,3 +64,55 @@ def test_an_error_inside_drops_the_temp_folder(tmp_path):
             _write(tmp, "manifest.json", "{}")
             raise ValueError("boom")
     assert os.listdir(tmp_path) == []
+
+
+def test_a_file_a_twin_request_published_is_kept_instead_of_failing(tmp_path, monkeypatch):
+    """Two requests draw the same layer at once: Windows refuses the second rename while the first file is open."""
+    path = str(tmp_path / "s2_rgb.png")
+    calls = []
+
+    def refused(src, dst):
+        calls.append(src)
+        if not os.path.exists(path):
+            _write(str(tmp_path), "s2_rgb.png", "twin")
+        raise PermissionError(5, "Access is denied")
+
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    monkeypatch.setattr(C.os, "replace", refused)
+    C.write_bytes(path, b"twin")
+    assert len(calls) == 5 and os.listdir(tmp_path) == ["s2_rgb.png"]  # tried again, then no temp file left behind
+
+
+def test_a_refused_file_write_is_tried_again_and_raises_only_without_a_twin(tmp_path, monkeypatch):
+    path = str(tmp_path / "a.json")
+    real_replace, left = os.replace, [2]
+
+    def twice_refused(src, dst):
+        if left[0]:
+            left[0] -= 1
+            raise PermissionError(5, "Access is denied")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    monkeypatch.setattr(C.os, "replace", twice_refused)
+    C.write_json(path, {"x": 1})
+    assert C.read_json(path) == {"x": 1}
+    left[0] = 99
+    with pytest.raises(PermissionError):
+        C.write_json(str(tmp_path / "b.json"), {"x": 2})
+    assert os.listdir(tmp_path) == ["a.json"]
+
+
+def test_an_older_file_is_never_passed_off_as_the_new_one(tmp_path, monkeypatch):
+    """A redraw after new data must fail loudly, not leave the old picture in place as if it were current."""
+    path = str(tmp_path / "cloudy.png")
+    _write(str(tmp_path), "cloudy.png", "old")
+
+    def refused(src, dst):
+        raise PermissionError(5, "Access is denied")
+
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    monkeypatch.setattr(C.os, "replace", refused)
+    with pytest.raises(PermissionError):
+        C.write_bytes(path, b"new")
+    assert os.listdir(tmp_path) == ["cloudy.png"]

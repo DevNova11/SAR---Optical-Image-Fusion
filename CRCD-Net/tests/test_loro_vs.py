@@ -81,3 +81,27 @@ def test_no_by_region_without_regions():
     rep = LV.analyse(cand, [base], cluster="aoi", n_boot=200)
     assert "by_region" not in rep and "drop_one" not in rep
     assert "By held-out region" not in LV.markdown(rep)
+
+
+def test_more_seeds_compares_seed_means_and_applies_no_rule(tmp_path):
+    """3 seeds against 3: the candidate side is averaged scene by scene, and the single-seed keep rule is left out."""
+    import json
+
+    def save(name, summary):
+        summary["name"] = name
+        (tmp_path / f"{name}.json").write_text(json.dumps(summary), encoding="utf-8")
+        return str(tmp_path / f"{name}.json")
+
+    cands = [save(f"v2_s{i}", _summary(g, 10 + i)) for i, g in enumerate((0.40, 0.10, 0.25))]
+    bases = [save(f"base_s{i}", _summary(0.20, 20 + i)) for i in range(3)]
+    out = tmp_path / "mean.json"
+    assert LV.main([cands[0], "--more-seeds", *cands[1:], "--vs", *bases, "--n-boot", "300", "--json-out", str(out)]) == 0
+    rep = json.loads(out.read_text(encoding="utf-8"))
+    singles = [LV.analyse(json.loads(open(c, encoding="utf-8").read()), [json.loads(open(b, encoding="utf-8").read()) for b in bases],
+                          n_boot=100)["claims"][2]["mean_diff"] for c in cands]
+    assert rep["claims"][2]["mean_diff"] == pytest.approx(np.mean(singles))  # the mean of the seeds, exactly
+    assert rep["claims"][2]["name"].startswith("v2 (3-seed mean) vs baseline recipe (3-seed mean)")
+    assert rep["n_candidate_seeds"] == 3 and "rule" not in rep and len(rep["files"]["candidate"]) == 3
+    assert "no rule is applied" in (tmp_path / "mean.md").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="different pixels"):
+        LV.seed_mean([_summary(0.2), _summary(0.2, gauss=19.0)])

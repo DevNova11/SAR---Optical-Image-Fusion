@@ -3,6 +3,18 @@ import type { CkptOption } from './api'
 const STUDY = "The study's model"
 const V2 = 'Post-hoc v2 candidate'
 
+/** The study's final fill (the Stage A winner, first seed offered): the model the Evaluation page is about, whatever the
+ *  Explorer's default is. Null when the API does not offer it. */
+export function studyFill(g: { options: CkptOption[] } | undefined): string | null {
+  return g?.options.find((o) => o.group === STUDY)?.path ?? null
+}
+
+/** True when the Explorer's default fill is not the study's model (program M's v2, or a file set on this machine). */
+export function defaultIsNotStudy(g: { default: string | null; options: CkptOption[] } | undefined): boolean {
+  if (!g?.default) return false
+  return g.options.find((o) => o.path === g.default)?.group !== STUDY
+}
+
 /** Which fusion model the Explorer's default is, in plain words, from the API's checkpoint block: the study's model,
  *  program M's post-hoc v2 once the unseen-region check kept it, or a file set on this machine (CRCD_FUSION_CKPT). */
 export function fusionDefaultNote(g: {
@@ -23,11 +35,11 @@ export function fusionDefaultNote(g: {
 }
 
 /** A short name for the default fill model, for the Home page's facts row: the study's model by its label, program M's
- *  v2 as "Program M v2, post hoc" (it has no test score), anything else by its label or file name. */
+ *  v2 as "v2, post hoc" (it has no test score), anything else by its label or file name. */
 export function fusionShortName(g: { default: string | null; options: CkptOption[] } | undefined): string {
   if (!g?.default) return 'none'
   const o = g.options.find((x) => x.path === g.default)
-  if (o?.group === V2) return 'Program M v2, post hoc'
+  if (o?.group === V2) return 'v2, post hoc'
   return o?.label ?? g.default.split('/').pop()?.replace(/\.pt$/, '') ?? g.default
 }
 

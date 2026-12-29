@@ -1,0 +1,75 @@
+SKIP custom_11p0104_76p6499 2021-08-20: 89.3% nodata exceeds the 60% threshold — cloud masking likely failed to reduce cloud cover
+[loro_v2_tn_coast_s2] params=66,752,680 train_scenes=89 select_scenes=14 cfg={'arch': 'flex', 'depth': 5, 'base': 64, 'fusion': 'early', 'sar_branch': 'separate', 'head': 'refine', 'loss': 'l1_ssim', 'use_sar': True, 'use_optical': True, 'opt_in_ch': 9, 's2_scale': 0.5, 'iters': 3000, 'batch': 8, 'patch': 128, 'lr': 0.002, 'seed': 2, 'split': 'v2', 'protocol': 'P2', 'select_aois': ['godavari_delta', 'kolar_town', 'jaisalmer_desert_town', 'custom_25p1181_55p1333'], 'sar_dropout': 0.2}
+it    50 loss=0.1937 hidden_l1=0.0470 (5.62s/it)
+it   100 loss=0.1883 hidden_l1=0.0472 (5.58s/it)
+it   150 loss=0.2634 hidden_l1=0.0688 (5.54s/it)
+it   200 loss=0.1937 hidden_l1=0.0537 (5.53s/it)
+it   250 loss=0.1504 hidden_l1=0.0376 (5.59s/it)
+--- select @ 250: PSNR 20.420 SSIM 0.4121 RMSE 0.0510 SAM 7.18
+it   300 loss=0.2097 hidden_l1=0.0531 (5.59s/it)
+it   350 loss=0.2269 hidden_l1=0.0581 (5.57s/it)
+it   400 loss=0.1221 hidden_l1=0.0351 (5.50s/it)
+it   450 loss=0.1225 hidden_l1=0.0295 (5.49s/it)
+it   500 loss=0.1639 hidden_l1=0.0409 (5.48s/it)
+--- select @ 500: PSNR 20.492 SSIM 0.4114 RMSE 0.0506 SAM 7.21
+it   550 loss=0.1877 hidden_l1=0.0447 (5.48s/it)
+it   600 loss=0.1852 hidden_l1=0.0462 (5.47s/it)
+it   650 loss=0.1537 hidden_l1=0.0387 (5.47s/it)
+it   700 loss=0.1204 hidden_l1=0.0291 (5.46s/it)
+it   750 loss=0.1727 hidden_l1=0.0447 (5.46s/it)
+--- select @ 750: PSNR 20.477 SSIM 0.4250 RMSE 0.0504 SAM 7.18
+it   800 loss=0.1606 hidden_l1=0.0411 (5.45s/it)
+it   850 loss=0.1759 hidden_l1=0.0453 (5.45s/it)
+it   900 loss=0.1224 hidden_l1=0.0320 (5.45s/it)
+it   950 loss=0.1558 hidden_l1=0.0366 (5.45s/it)
+it  1000 loss=0.1974 hidden_l1=0.0494 (5.45s/it)
+--- select @ 1000: PSNR 20.617 SSIM 0.4287 RMSE 0.0497 SAM 7.11
+it  1050 loss=0.1285 hidden_l1=0.0325 (5.44s/it)
+it  1100 loss=0.1334 hidden_l1=0.0349 (5.44s/it)
+it  1150 loss=0.1199 hidden_l1=0.0339 (5.44s/it)
+it  1200 loss=0.2152 hidden_l1=0.0634 (5.44s/it)
+it  1250 loss=0.1720 hidden_l1=0.0426 (5.44s/it)
+--- select @ 1250: PSNR 20.450 SSIM 0.4252 RMSE 0.0509 SAM 7.47
+it  1300 loss=0.1506 hidden_l1=0.0377 (5.44s/it)
+it  1350 loss=0.1904 hidden_l1=0.0462 (5.43s/it)
+it  1400 loss=0.1892 hidden_l1=0.0496 (5.43s/it)
+it  1450 loss=0.1895 hidden_l1=0.0486 (5.43s/it)
+it  1500 loss=0.1601 hidden_l1=0.0434 (5.43s/it)
+--- select @ 1500: PSNR 20.436 SSIM 0.4282 RMSE 0.0510 SAM 7.16
+it  1550 loss=0.2018 hidden_l1=0.0456 (5.43s/it)
+it  1600 loss=0.1547 hidden_l1=0.0361 (5.43s/it)
+it  1650 loss=0.2247 hidden_l1=0.0650 (5.43s/it)
+it  1700 loss=0.1779 hidden_l1=0.0485 (5.43s/it)
+it  1750 loss=0.1731 hidden_l1=0.0455 (5.42s/it)
+--- select @ 1750: PSNR 20.712 SSIM 0.4317 RMSE 0.0492 SAM 7.04
+it  1800 loss=0.1518 hidden_l1=0.0407 (5.42s/it)
+it  1850 loss=0.2133 hidden_l1=0.0589 (5.42s/it)
+it  1900 loss=0.0914 hidden_l1=0.0248 (5.42s/it)
+it  1950 loss=0.1432 hidden_l1=0.0398 (5.42s/it)
+it  2000 loss=0.1765 hidden_l1=0.0447 (5.42s/it)
+--- select @ 2000: PSNR 20.806 SSIM 0.4333 RMSE 0.0489 SAM 7.13
+it  2050 loss=0.1899 hidden_l1=0.0463 (5.42s/it)
+it  2100 loss=0.1805 hidden_l1=0.0459 (5.42s/it)
+it  2150 loss=0.2041 hidden_l1=0.0551 (5.42s/it)
+it  2200 loss=0.2331 hidden_l1=0.0636 (5.42s/it)
+it  2250 loss=0.1451 hidden_l1=0.0385 (5.42s/it)
+--- select @ 2250: PSNR 20.864 SSIM 0.4372 RMSE 0.0483 SAM 6.79
+it  2300 loss=0.1664 hidden_l1=0.0402 (5.42s/it)
+it  2350 loss=0.1364 hidden_l1=0.0344 (5.42s/it)
+it  2400 loss=0.1341 hidden_l1=0.0352 (5.41s/it)
+it  2450 loss=0.2005 hidden_l1=0.0515 (5.41s/it)
+it  2500 loss=0.2327 hidden_l1=0.0577 (5.41s/it)
+--- select @ 2500: PSNR 20.784 SSIM 0.4369 RMSE 0.0487 SAM 7.03
+it  2550 loss=0.1399 hidden_l1=0.0348 (5.41s/it)
+it  2600 loss=0.1333 hidden_l1=0.0342 (5.41s/it)
+it  2650 loss=0.1774 hidden_l1=0.0412 (5.41s/it)
+it  2700 loss=0.1695 hidden_l1=0.0415 (5.41s/it)
+it  2750 loss=0.1788 hidden_l1=0.0479 (5.41s/it)
+--- select @ 2750: PSNR 20.696 SSIM 0.4364 RMSE 0.0495 SAM 6.92
+it  2800 loss=0.1423 hidden_l1=0.0382 (5.41s/it)
+it  2850 loss=0.2027 hidden_l1=0.0531 (5.41s/it)
+it  2900 loss=0.1822 hidden_l1=0.0503 (5.41s/it)
+it  2950 loss=0.1642 hidden_l1=0.0416 (5.41s/it)
+it  3000 loss=0.1803 hidden_l1=0.0424 (5.41s/it)
+--- select @ 3000: PSNR 20.726 SSIM 0.4368 RMSE 0.0493 SAM 6.96
+done in 16614s, best select PSNR 20.864 @ it 2250

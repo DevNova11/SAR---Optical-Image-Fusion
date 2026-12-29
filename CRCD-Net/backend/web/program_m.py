@@ -35,7 +35,8 @@ CANDIDATES = {  # recipe in plain words, from docs/experiments.md section M
 }
 SEEDS = (0, 1, 2)  # 0 and 1 decided; 2 was added after the decision (descriptive only)
 DECISION_SEEDS = (0, 1)
-LORO_SEEDS = (0, 1)
+LORO_SEEDS = (0, 1)  # the keep rule's two seeds, and only these
+LORO_LATER = (2,)  # trained after the decision: shown, never part of the mean or the rule
 MID = 0.10  # dB, the keep rule's tolerance (evaluation/loro_vs.py MID_RULE)
 
 
@@ -53,7 +54,7 @@ def sources(cfg: WebConfig) -> List[str]:
             out += [os.path.join(P, "stats", f"stats_{c}_s{s}_vs_base_landcover.json"),
                     os.path.join(P, "stats", f"rcm_pairs_{c}_s{s}_vs_base.json"),
                     os.path.join(P, "stats", f"stress_vs_{c}_s{s}_base.json")]
-    out += [os.path.join(P, "stats", f"loro_vs_v2_s{s}.json") for s in LORO_SEEDS]
+    out += [os.path.join(P, "stats", f"loro_vs_v2_s{s}.json") for s in LORO_SEEDS + LORO_LATER]
     return out
 
 
@@ -110,6 +111,27 @@ def _regions(d: Dict, pooled: float) -> Dict:
     top = max(drop, key=lambda x: abs(x["cand_minus_base"] - pooled)) if drop else None
     return {"n_regions": len(rows), "regions_ahead": ahead,
             "without_top": {"region": top["region"], "value": float(top["cand_minus_base"])} if top else None}
+
+
+def _loro_seed(cfg: WebConfig, s: int, errors: List[Dict]) -> Optional[Dict]:
+    """One LORO seed of the winner, from its loro_vs.py file; None when the file is absent or has no such claim."""
+    pl = os.path.join(_post(cfg), "stats", f"loro_vs_v2_s{s}.json")
+    d = _read(cfg, pl, errors, None)
+    if not isinstance(d, dict):
+        return None
+    claims = d.get("claims") if isinstance(d.get("claims"), list) else []
+    vs = next((x for x in claims if isinstance(x, dict) and " vs baseline recipe " in str(x.get("name", ""))), None)
+    gain = next((x for x in claims if isinstance(x, dict) and str(x.get("name", "")).startswith(f"{d.get('label')} vs Gaussian")), None)
+    cell = _cell(vs, _rel(cfg, pl))
+    if cell is None or cell["value"] is None:
+        errors.append({"file": _rel(cfg, pl), "error": "no candidate-vs-baseline claim"})
+        return None
+    g = _cell(gain, _rel(cfg, pl))
+    nb = d.get("n_baseline_seeds")
+    return {"seed": s, **cell, "gain_vs_gaussian": g["value"] if g else None,
+            "n_scenes": d.get("n_scenes") if isinstance(d.get("n_scenes"), int) else None,
+            "n_baseline_seeds": nb if isinstance(nb, int) and not isinstance(nb, bool) else None,
+            **_regions(d, cell["value"])}
 
 
 def collect(cfg: WebConfig) -> Optional[Dict]:
@@ -170,28 +192,11 @@ def collect(cfg: WebConfig) -> Optional[Dict]:
 
     loro = None
     if winner:
-        seeds_in = []
-        for s in LORO_SEEDS:
-            pl = os.path.join(P, "stats", f"loro_vs_v2_s{s}.json")
-            d = _read(cfg, pl, errors, None)
-            if not isinstance(d, dict):
-                continue
-            claims = d.get("claims") if isinstance(d.get("claims"), list) else []
-            vs = next((x for x in claims if isinstance(x, dict) and " vs baseline recipe " in str(x.get("name", ""))), None)
-            gain = next((x for x in claims if isinstance(x, dict) and str(x.get("name", "")).startswith(f"{d.get('label')} vs Gaussian")), None)
-            cell = _cell(vs, _rel(cfg, pl))
-            if cell is None or cell["value"] is None:
-                errors.append({"file": _rel(cfg, pl), "error": "no candidate-vs-baseline claim"})
-                continue
-            g = _cell(gain, _rel(cfg, pl))
-            nb = d.get("n_baseline_seeds")
-            seeds_in.append({"seed": s, **cell, "gain_vs_gaussian": g["value"] if g else None,
-                             "n_scenes": d.get("n_scenes") if isinstance(d.get("n_scenes"), int) else None,
-                             "n_baseline_seeds": nb if isinstance(nb, int) and not isinstance(nb, bool) else None,
-                             **_regions(d, cell["value"])})
+        seeds_in = [x for x in (_loro_seed(cfg, s, errors) for s in LORO_SEEDS) if x]
         mean = sum(x["value"] for x in seeds_in) / len(seeds_in) if seeds_in else None
         status = "pending" if not seeds_in else "decided" if len(seeds_in) == len(LORO_SEEDS) else "interim"
-        loro = {"seeds": seeds_in, "mean": mean, "status": status, "mid": MID,
+        later = [{**x, "after": True} for x in (_loro_seed(cfg, s, errors) for s in LORO_LATER) if x]
+        loro = {"seeds": seeds_in, "later": later, "mean": mean, "status": status, "mid": MID,
                 "kept": (mean >= -MID) if mean is not None and status == "decided" else None,
                 "rule": (f"kept as the web app's default fill if the mean over the {len(LORO_SEEDS)} LORO seeds of "
                          f"candidate − Stage A recipe is ≥ −{MID:.2f} dB (rule fixed 2026-12-20, seed mean fixed "

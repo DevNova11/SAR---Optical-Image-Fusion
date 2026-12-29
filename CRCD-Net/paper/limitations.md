@@ -120,7 +120,8 @@ this data**, not about SAR–optical fusion in general.
   val. Its only check on held-out ground is LORO on train + val. Every claim in this report is the Stage A model's.
   That LORO check kept it as the web app's default fill (2026-12-28: seed mean +0.05 dB against the Stage A recipe,
   within the 0.10 dB tolerance), which is a check that it does no worse out of region, not evidence that it does
-  better. A user of the web app therefore sees, by default, a fill model with no test score. A third seed, trained after
+  better. A third LORO seed, added after the decision, says the same: +0.05 dB [−0.05, +0.23] over three seeds (noise),
+  most of it from one desert site. A user of the web app therefore sees, by default, a fill model with no test score. A third seed, trained after
   the decision, shrinks v2's one apparent advantage (the current radar missing) to noise against the Stage A model
   (+0.11 dB); what holds on all three seeds is only that v2 stays above the Gaussian fill there.
 ## Phase 5: what the one test run changed (2026-12-02; `docs/claims.md` section P)

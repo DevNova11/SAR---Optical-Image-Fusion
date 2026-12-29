@@ -338,6 +338,29 @@ export function FigTitle({ n, children, small, id }: { n: number | string; child
   )
 }
 
+/** "On this page": jumps to a figure on a long page. Buttons, not links, because the hash is the app's router. The
+ *  target takes focus, so the keyboard carries on from there. */
+export function JumpNav({ items }: { items: { id: string; label: string }[] }) {
+  const reduce = useReducedMotion()
+  const go = (id: string) => {
+    const el = document.getElementById(id)
+    if (!el) return
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    el.setAttribute('tabindex', '-1')
+    el.focus({ preventScroll: true })
+  }
+  return (
+    <nav className="jump-nav" aria-label="On this page">
+      <span className="jump-label">On this page</span>
+      {items.map((x) => (
+        <button key={x.id} type="button" className="btn link" onClick={() => go(x.id)}>
+          {x.label}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
 /** The takeaway tile: one sentence a viewer should leave with, plus the numbers behind it. */
 export function Takeaway({
   claim,

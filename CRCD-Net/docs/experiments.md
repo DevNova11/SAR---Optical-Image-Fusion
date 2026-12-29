@@ -1572,3 +1572,30 @@ User, 2026-12-20: "make the final model perfect … test and train multiple time
   - Compute: about 4.5–5.3 h per training with 2 workers at a time, so 3 rounds, about 15 h (done around 06:00–07:00 on 29 Dec), then about 30 min of evals. Every single job is under the 6 h limit.
   - Expected, v2 s2 − Stage A recipe (3-seed mean), pooled out of region, headline 25 %: **−0.10 to +0.20 dB, most likely about +0.05**, verdict noise or suggestive. About 9 in 10 that it is ≥ −0.10. The 3-seed mean would then be about +0.05 (from +0.049). Reasoning: seeds 0 and 1 straddle +0.05; Stage A recipe seed 2 was its best LORO seed by 0.10–0.13 dB, and v2 seed 2 shares its seed but not its training, so I do not expect that luck to carry over in either direction.
   - Expected, v2 s2 vs the Gaussian fill out of region: +0.15 to +0.40 dB, noise or suggestive (s0 +0.343 suggestive, s1 +0.190 noise; the 3-seed Stage A recipe mean is +0.217 suggestive). Corrected at 15:00, before any job was queued: I first wrote "real or suggestive" without checking s1's verdict.
+  - Run note (written 2026-12-29 01:20, before any seed-2 score exists): `train_loro_v2_northwest_s2` stopped early at iteration 2750 of 3000 (00:59, exit 0, trainer marker present). This is the recipe's own rule (`--patience 6`, a check every 250 iterations), the same for every seed: its best selection PSNR, 21.427, came at iteration 1250, and that checkpoint is the one scored. It is the only one of the 15 finished v2 LORO runs that did not reach 3000. Seed 0's best northwest check was at 2000 (21.427), seed 1's at 2500 (21.390). Not a crash, and not rerun.
+  - Added analysis (planned 2026-12-29 06:20, **after** the three single-seed results were read, before it was run): v2's 3-seed scene mean against the Stage A recipe's 3-seed scene mean (`loro_vs.py --more-seeds`, same bootstrap), because one seed against a mean of three is a lopsided comparison. Its centre follows from the seeds (+0.055 dB), so the only new thing is the interval. Expected: it includes 0, noise; v2 ahead in 2 of 6 regions, and about −0.02 dB without northwest. Descriptive; no rule is applied to it.
+- **LORO v2 seed 2 result (written 2026-12-29 06:23; descriptive, after the keep decision; expectation above, written 2026-12-28 15:00).**
+  - Runs: the 6 `train_loro_v2_<region>_s2` folds (2026-12-28 15:01 to 2026-12-29 06:11, seed 2, v2 flags; all trainer markers present and `"final": true`; northwest stopped early at 2750, the others ran 3000), their evals (05:37–06:15), then `agg`, `stats` and `loro_vs_v2_s2` with the seed-0/1 commands. All exit 0. One rerun of `loro_vs.py` on the same files gave identical output.
+  - `logs/postP5/stats/loro_vs_v2_s2.{json,md}` (115 scenes, 31 sites, 6 held-out regions, headline 25 %, region-cluster bootstrap 10,000 draws, seed 0, Holm over 3):
+    - v2 s2 vs Gaussian fill: +0.284 [+0.028, +0.434], p (Holm) 0.136, suggestive.
+    - Stage A recipe (3-seed scene mean) vs Gaussian fill: +0.217 [−0.227, +0.442], suggestive (the same numbers as for seeds 0 and 1).
+    - **v2 s2 − Stage A recipe: +0.066 [−0.086, +0.293]**, p 0.574, noise. 55 % of scenes improved.
+  - Against the expectation:
+    - −0.10 to +0.20, most likely about +0.05, noise or suggestive, 9 in 10 on ≥ −0.10: **inside, and close to the likely value.**
+    - Against the Gaussian fill +0.15 to +0.40, noise or suggestive: inside.
+    - 3-seed mean about +0.05: it is +0.055 (+0.126 / −0.027 / +0.066).
+  - **3 seeds against 3** (`logs/postP5/stats/loro_vs_v2_mean3.{json,md}`, the added analysis above): v2 − Stage A recipe **+0.055 [−0.054, +0.230]**, noise, 51 % of scenes improved. v2 vs Gaussian +0.272 [−0.021, +0.437], suggestive. As expected: the interval includes 0, v2 is ahead in 2 of 6 regions, and −0.017 without northwest.
+  - Per held-out region, v2 − Stage A recipe, seed 0 / 1 / 2 / mean (dB):
+    - deccan_south +0.017 / −0.032 / −0.040 / −0.018
+    - east_coast +0.218 / −0.039 / +0.001 / +0.060
+    - gulf −0.229 / +0.282 / −0.186 / −0.044
+    - northwest +0.780 / +0.059 / +0.663 / **+0.501**
+    - tn_coast −0.114 / −0.043 / −0.148 / −0.102
+    - western_ghats −0.032 / −0.170 / +0.055 / −0.049
+  - **Where the lead comes from (looked up after the result, not planned; no test).** Mostly one site. At `thar_dunes` (northwest, 4 scenes) v2 is 1.05 dB better than the Stage A recipe on the seed mean, and better on every seed (−1.28 / −3.12 / −1.06 dB against the Gaussian fill, where the Stage A seeds give −2.26 / −3.98 / −2.36). **Without that site the pooled difference is +0.019 dB** on the other 111 scenes. v2 is ahead at 16 of the 31 sites, so about half.
+  - Reading:
+    - The seed-1 conclusion stands with a third seed: out of region, v2 and the Stage A recipe are the same within the 0.10 dB tolerance on average, and v2 is not shown better.
+    - The 27 Dec reading "v2 avoids the Stage A recipe's one bad region" was withdrawn after seed 1. Seed 2 brings part of the pattern back: v2 is ahead in northwest on all 3 seeds, by very different amounts. What holds is narrower: v2 is less wrong over sand dunes it never trained on. It is one site, found by looking, so it is a hypothesis and not a claim.
+    - **Neither recipe should be used on dunes it was not trained on:** both are well below the Gaussian fill there on every seed (v2 −1.82 dB, Stage A −2.87 dB on the seed means).
+  - Changes no decision: the keep rule reads seeds 0 and 1 (+0.049 dB, kept). `--more-seeds` in `evaluation/loro_vs.py` prints no rule for a seed mean.
+  - Web app: the Evaluation page listed the LORO seeds one by one, so leaving seed 2 out would have been selective. It is now shown there, marked `seed 2*` (added after the decision), in its own `later` list that the mean and the rule never read (`backend/web/program_m.py`, with a test that a very bad seed 2 changes nothing).

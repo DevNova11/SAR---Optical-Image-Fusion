@@ -16,12 +16,17 @@ Claims (PSNR at the hidden pixels, headline level; Holm over the three): candida
 Descriptive, no test (added 2026-12-27 after the seed-0 result, which rested mostly on one region): `by_region`, the
 scene-mean differences inside each held-out region, and `drop_one`, the pooled candidate − baseline with each region
 left out in turn. They change no claim and no rule.
+
+Descriptive (added 2026-12-29, after the seed-2 result was read): `--more-seeds` averages the candidate's own seeds scene
+by scene, as the baseline side always was, so 3 seeds can be compared with 3. The keep rule was fixed for the two
+single-seed files and is not applied to such a mean.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 from typing import Dict, List, Sequence
 
@@ -43,6 +48,17 @@ def _rows(res: Dict, level: str) -> Dict[tuple, Dict]:
     if "scenes" not in res:
         raise ValueError("not a LORO summary (no scenes)")
     return {(s["aoi"], s["date"]): s for s in res["scenes"] if s["level"] == level}
+
+
+def seed_mean(cands: Sequence[Dict], level: str = LEVEL, metric: str = "psnr") -> Dict:
+    """One recipe's seeds as one summary: `model[metric]` averaged scene by scene. The files must hold the same scenes,
+    scored on the same pixels (`paired` checks both)."""
+    first = _rows(cands[0], level)
+    if len(cands) == 1:
+        return cands[0]
+    keys, _, mean, _, _ = paired(cands[0], cands, level, metric)
+    return {**{k: v for k, v in cands[0].items() if k != "scenes"},
+            "scenes": [{**first[k], "model": {metric: float(m)}} for k, m in zip(keys, mean)]}
 
 
 def paired(cand: Dict, bases: Sequence[Dict], level: str = LEVEL, metric: str = "psnr"):
@@ -113,8 +129,9 @@ def markdown(rep: Dict) -> str:
         lo, hi = r["aoi"]["ci"]
         out.append(f"| {r['name']} | {r['mean_diff']:+.3f} | [{lo:+.3f}, {hi:+.3f}] | {r['aoi'].get('n_aois', '?')} | "
                    f"{r['p_aoi_adj']:.3g} | **{r['verdict']}** |")
-    ru = rep["rule"]
-    out += ["", f"Rule: {ru['text']}: {ru['candidate_minus_baseline']:+.3f} dB → **{'kept' if ru['kept'] else 'not kept'}**."]
+    ru = rep.get("rule")
+    out += ["", f"Rule: {ru['text']}: {ru['candidate_minus_baseline']:+.3f} dB → **{'kept' if ru['kept'] else 'not kept'}**."
+            if ru else f"Descriptive: the candidate is the scene mean of {rep['n_candidate_seeds']} seeds; no rule is applied to it."]
     if rep.get("by_region"):
         drop = {x["region"]: x["cand_minus_base"] for x in rep.get("drop_one", [])}
         out += ["", f"By held-out region (scene means, descriptive, no test; candidate ahead in {rep['n_regions_ahead']} "
@@ -134,6 +151,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("candidate")
     ap.add_argument("--vs", nargs="+", required=True)
+    ap.add_argument("--more-seeds", nargs="+", default=[], help="the candidate's other seeds: compare its seed mean (descriptive)")
     ap.add_argument("--cluster", choices=["region", "aoi"], default="region")
     ap.add_argument("--level", default=LEVEL)
     ap.add_argument("--n-boot", type=int, default=S.DEFAULT_N_BOOT)
@@ -141,9 +159,17 @@ def main(argv=None) -> int:
     ap.add_argument("--json-out")
     args = ap.parse_args(argv)
     cand = S.load_json(args.candidate)
-    rep = analyse(cand, [S.load_json(p) for p in args.vs], args.cluster, args.level, "psnr", args.n_boot, args.seed,
-                  cand.get("name") or os.path.splitext(os.path.basename(args.candidate))[0])
+    label = cand.get("name") or os.path.splitext(os.path.basename(args.candidate))[0]
+    n = 1 + len(args.more_seeds)
+    if n > 1:
+        cand = seed_mean([cand] + [S.load_json(p) for p in args.more_seeds], args.level)
+        label = f"{re.sub(r'_s[0-9]+$', '', label)} ({n}-seed mean)"
+    rep = analyse(cand, [S.load_json(p) for p in args.vs], args.cluster, args.level, "psnr", args.n_boot, args.seed, label)
     rep["files"] = {"candidate": args.candidate, "baseline": list(args.vs)}
+    if n > 1:
+        rep["files"]["candidate"] = [args.candidate, *args.more_seeds]
+        rep["n_candidate_seeds"] = n
+        del rep["rule"]
     md = markdown(rep)
     if args.json_out:
         os.makedirs(os.path.dirname(os.path.abspath(args.json_out)), exist_ok=True)
