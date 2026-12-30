@@ -32,6 +32,7 @@ several    where a day has two or more such neighbours: the clearest of them alo
 No two val dates are within multidate.SHARED_DAYS of each other, so no other date shares photos with the target.
 --robust: every regression discounts visible pixels that look like haze or shadow (multidate.clear_weights), as the web app
 does. Without it the plain fit of the first runs is scored, which is also what the networks were trained on.
+--curved: every regression may bend (docs/experiments.md, section AD).
 --ref-cloud LEVEL (part fill): the other dates are cloudy too, each under its own drawn cloud of that level, moved to a
 random place (`stray_cloud`). The clear dates of the exports are the easy case; this shows what is left when they are not.
 --frame missing: the empty frame around the exports (utils/frame.py) is treated as missing data by every fill and is not
@@ -90,12 +91,19 @@ def without_frame(s1, s2, valid):
 
 
 # ---------------------------------------------------------------- the fills
-def fills_of(site, d, hide, nets=(), which=None, exclude=(), scene=None, tag="", layers=None, robust=False):
+def _how(a: dict, hide=None) -> dict:
+    """How the regressions of a run are fitted, for multidate.regression_fill. The curved fit is asked for the hidden pixels
+    only, as in the apps; the straight one gives them the same values either way."""
+    curved = a.get("curved", False)
+    return {"robust": a["robust"], "curved": curved, **({"need": hide} if curved and hide is not None else {})}
+
+
+def fills_of(site, d, hide, nets=(), which=None, exclude=(), scene=None, tag="", layers=None, robust=False, curved=False):
     """{name: (H, W, 4) reflectance} for date `d` of a site ({date: (s1, s2, valid)}), clouded by `hide`.
 
     `which` limits the set; `scene` replaces the site's own image of the day (real clouds); `exclude` are dates no fill
-    may use; `tag` is added to the names; `layers` is a dict that keeps date_layers between calls; `robust` goes to the
-    regressions, but never to the one a network starts from."""
+    may use; `tag` is added to the names; `layers` is a dict that keeps date_layers between calls; `robust` and `curved`
+    go to the regressions, but never to the one a network starts from."""
     s1, s2, valid = scene or site[d]
     layers = {} if layers is None else layers
     lay = lambda q: layers.setdefault(q, MD.date_layers(*site[q]))  # noqa: E731
@@ -103,6 +111,7 @@ def fills_of(site, d, hide, nets=(), which=None, exclude=(), scene=None, tag="",
     dates = MD.other_dates(list(site), d, exclude=exclude, min_gap=MD.SHARED_DAYS)
     now = MD.date_layers(s1, np.zeros_like(s2), valid)
     want = lambda n: which is None or n in which  # noqa: E731
+    how = _how({"robust": robust, "curved": curved}, hide)
     out = {}
     if want("gaussian"):
         out["gaussian"] = TF._gaussian_fill(s2, visible)
@@ -113,16 +122,16 @@ def fills_of(site, d, hide, nets=(), which=None, exclude=(), scene=None, tag="",
     if want("regression") or nets:
         prior, _ = MD.regression_fill(s2, visible, now, [lay(q) for q in dates])
         out["regression"] = prior
-        if robust:
-            out["regression"], _ = MD.regression_fill(s2, visible, now, [lay(q) for q in dates], robust=True)
+        if robust or curved:
+            out["regression"], _ = MD.regression_fill(s2, visible, now, [lay(q) for q in dates], **how)
     if want("regression_nosar"):
-        out["regression_nosar"], _ = MD.regression_fill(s2, visible, now, [lay(q) for q in dates], use_sar=False, robust=robust)
+        out["regression_nosar"], _ = MD.regression_fill(s2, visible, now, [lay(q) for q in dates], use_sar=False, **how)
     if want("regression_1") and dates:
-        out["regression_1"], _ = MD.regression_fill(s2, visible, now, [lay(dates[0])], robust=robust)
+        out["regression_1"], _ = MD.regression_fill(s2, visible, now, [lay(dates[0])], **how)
     if want("regression_past"):
         past = [q for q in dates if q < d]
         if past:
-            out["regression_past"], _ = MD.regression_fill(s2, visible, now, [lay(q) for q in past], robust=robust)
+            out["regression_past"], _ = MD.regression_fill(s2, visible, now, [lay(q) for q in past], **how)
     if nets and dates:
         from fusion.multidate_net import net_fill
 
@@ -183,7 +192,7 @@ def fill_site(job):
             for level in a["levels"]:
                 hide = EF.level_mask(valid.shape, index[d], level)
                 hm = hide & valid
-                for name, f in fills_of(seen, d, hide, a["nets"], a["fills"], scene=site[d], layers=layers, robust=a["robust"]).items():
+                for name, f in fills_of(seen, d, hide, a["nets"], a["fills"], scene=site[d], layers=layers, **_how(a)).items():
                     e = ((f - tgt) ** 2).mean(-1)
                     ch, same = hm & both & (lab != old), hm & both & (lab == old)
                     rows.append({"aoi": aoi, "date": d, "level": level, "fill": name, "psnr": EF.psnr_from_mse(float(e[hm].mean())),
@@ -215,7 +224,7 @@ def landcover_site(job):
             for level in a["levels"]:
                 hide = EF.level_mask(valid.shape, index[d], level)
                 hm = hide & valid
-                fills = fills_of(site, d, hide, a["nets"], ("gaussian", "regression"), layers=layers, robust=a["robust"])
+                fills = fills_of(site, d, hide, a["nets"], ("gaussian", "regression"), layers=layers, **_how(a))
                 fills = {k: np.where(hm[..., None], f, s2).astype(np.float32) for k, f in fills.items()}
                 for n, c in clfs.items():
                     for pipe, z in CB.pipeline_logits(c, ctx[n], (aoi, d), s1, s2, valid, hide, fills).items():
@@ -247,7 +256,7 @@ def real_site(job):
             got = {}
             for tag, ex in (("", drop), ("_past", drop + [q for q in site if q > it["date"]])):
                 if len(ex) < len(site):
-                    got.update(fills_of(site, it["date"], it["hide"], a["nets"] if not tag else (), ("regression",), ex, scene, tag, layers, a["robust"]))
+                    got.update(fills_of(site, it["date"], it["hide"], a["nets"] if not tag else (), ("regression",), ex, scene, tag, layers, **_how(a)))
             fns = {k: (lambda *_, _f=f: _f) for k, f in got.items()}
             ev, bench = RC.evaluate_items([it], fns, clfs, log=lambda *_: None)
             for k, r in ev.items():
@@ -281,8 +290,8 @@ def change_site(job):
             for level in a["levels"]:
                 hide = EF.level_mask(valid.shape, index[d2], level)
                 m = hide & ev
-                fills = fills_of(site, d2, hide, a["nets"], ("gaussian", "regression"), layers=layers, robust=a["robust"])
-                fills.update(fills_of(site, d2, hide, a["nets"], ("regression",), exclude=(d1,), tag="_blind", layers=layers, robust=a["robust"]))
+                fills = fills_of(site, d2, hide, a["nets"], ("gaussian", "regression"), layers=layers, **_how(a))
+                fills.update(fills_of(site, d2, hide, a["nets"], ("regression",), exclude=(d1,), tag="_blind", layers=layers, **_how(a)))
                 maps = {k: np.where((hide & valid)[..., None], f, s2).astype(np.float32) for k, f in fills.items()}
                 for n, c in clfs.items():
                     out = {k: cls(c, d2, x) for k, x in maps.items()}
@@ -342,7 +351,7 @@ def map_site(job):
                 if not dates:
                     continue
                 out_of = drop if not scope else (*drop, *(q for q in site if q > d))
-                fill = fills_of(site, d, hide, (), ("regression",), exclude=out_of, scene=(s1, s2, valid), layers=layers, robust=a["robust"])["regression"]
+                fill = fills_of(site, d, hide, (), ("regression",), exclude=out_of, scene=(s1, s2, valid), layers=layers, **_how(a))["regression"]
                 shown = np.where((hide & valid)[..., None], fill, s2).astype(np.float32)
                 before = labels[dates[0]]
                 old = UM.old_map([probs[q] for q in dates], [(MD.day_number(d) - MD.day_number(q)) / 365.25 for q in dates])
@@ -379,8 +388,8 @@ def expect_site(job):
                 if not dates:
                     continue
                 info = {}
-                f, _ = MD.regression_fill(s2, ~hide & valid, now, [layers.setdefault(q, MD.date_layers(*site[q])) for q in dates], robust=a["robust"], info=info)
-                rows.append({"aoi": aoi, "date": d, "level": level, "scope": scope, "dates": dates, "expected": MD.expected_psnr(info["misfit"]),
+                f, _ = MD.regression_fill(s2, ~hide & valid, now, [layers.setdefault(q, MD.date_layers(*site[q])) for q in dates], info=info, **_how(a, hide))
+                rows.append({"aoi": aoi, "date": d, "level": level, "scope": scope, "dates": dates, "expected": MD.expected_psnr(**info),
                              "psnr": _mean_db(((seen(f) - seen(target)) ** 2).mean(-1)[hide & scored].mean())})
     return rows
 
@@ -416,7 +425,7 @@ def near_site(job):
                 fills, info = {"gaussian": TF._gaussian_fill(s2, visible)}, {}
                 for name, refs, close in (("far", far, ()), ("far_near", far, (near,)), ("near", [], (near,))):
                     info[name] = {}
-                    fills[name], _ = MD.regression_fill(s2, visible, now, refs, robust=a["robust"], info=info[name], near=close)
+                    fills[name], _ = MD.regression_fill(s2, visible, now, refs, info=info[name], near=close, **_how(a, hide))
                 fills["copied"] = np.where(open_near[..., None], it["s2_in"], fills["far"])
                 for name, f in fills.items():
                     e = ((seen(f) - seen(s2)) ** 2).mean(-1)
@@ -424,7 +433,7 @@ def near_site(job):
                     rows.append({"aoi": aoi, "date": it["date"], "today": today, "level": level, "fill": name, "dates": dates,
                                  "days": days[it["date"]], "shown": float(open_near[hm].mean()), "psnr": part(hm),
                                  "psnr_shown": part(hm & open_near), "psnr_not": part(hm & ~open_near),
-                                 "expected": MD.expected_psnr(info[name]["misfit"]) if name in info else None})
+                                 "expected": MD.expected_psnr(**info[name]) if name in info else None})
                 e_far = ((seen(fills["far"]) - seen(s2)) ** 2).mean(-1)
                 for q in items if a["across"] else ():
                     if q is it or q["date"] == today:
@@ -434,7 +443,7 @@ def near_site(job):
                         shows = without_frame(q["s1"], q["s2_in"], shows)
                     refs = sorted([(days[q["date"]], MD.date_layers(it["s1"], q["s2_in"], shows)),
                                    *((abs(MD.day_number(x) - MD.day_number(today)), y) for x, y in zip(dates, far))], key=lambda x: x[0])
-                    f, _ = MD.regression_fill(s2, visible, now, [y for _, y in refs], robust=a["robust"])
+                    f, _ = MD.regression_fill(s2, visible, now, [y for _, y in refs], **_how(a, hide))
                     m = hm & shows
                     if m.sum() > 50:
                         rows.append({"aoi": aoi, "date": it["date"], "today": today, "level": level, "fill": "across", "near": q["date"],
@@ -479,12 +488,12 @@ def several_site(job):
                     hm = hide & known
                     for name, use in (("far", ()), ("one", close[:1]), ("all", close)):
                         info = {}
-                        f, _ = MD.regression_fill(s2, ~hide & known, now, far, robust=a["robust"], info=info, near=use, need=hm)
+                        f, _ = MD.regression_fill(s2, ~hide & known, now, far, info=info, near=use, need=hm, **_how(a))
                         e = ((seen(f) - seen(s2)) ** 2).mean(-1)
                         rows.append({"aoi": aoi, "today": today, "level": level, "cloud": n, "fill": name, "dates": dates,
                                      "near": {d: days[d] for d in near}, "open": {d: float(images[d][2][valid].mean()) for d in (today, *near)},
                                      "shown_twice": float(twice[hm].mean()), "psnr": _mean_db(e[hm].mean()), "psnr_twice": _mean_db(e[hm & twice].mean()),
-                                     "expected": MD.expected_psnr(info["misfit"])})
+                                     "expected": MD.expected_psnr(**info)})
     return rows
 
 
@@ -761,6 +770,7 @@ def main(argv=None):
     ap.add_argument("--ref-cloud", choices=LEVELS, default=None, help="part fill: the other dates are cloudy too")
     ap.add_argument("--across", action="store_true", help="part near: also the site's other cloudy images, up to years away")
     ap.add_argument("--robust", action="store_true", help="regressions discount haze and shadow edges, as in the web app")
+    ap.add_argument("--curved", action="store_true", help="regressions may bend (docs/experiments.md, section AD)")
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--out", default=OUT)
@@ -777,7 +787,7 @@ def main(argv=None):
     keys = sorted(store)
     sites = {aoi: {k[1]: store[k] for k in keys if k[0] == aoi} for aoi in sorted({k[0] for k in keys})}
     fills = a.fills and ["gaussian", *(f for f in a.fills if f != "gaussian")]  # the Gaussian fill is the zero of every gain
-    cfg = {"nets": a.net, "clfs": clfs, "levels": a.levels, "threads": a.threads, "fills": fills, "frame": a.frame, "robust": a.robust,
+    cfg = {"nets": a.net, "clfs": clfs, "levels": a.levels, "threads": a.threads, "fills": fills, "frame": a.frame, "robust": a.robust, "curved": a.curved,
            "ref_cloud": a.ref_cloud, "across": a.across}
     parts = range(a.jobs if a.part == "several" else 1)  # few sites, many clouds: every process takes some of each
     jobs = [(aoi, site, {d: keys.index((aoi, d)) for d in site}, {**cfg, "shard": (i, len(parts))}) for i in parts for aoi, site in sites.items()]
@@ -791,7 +801,7 @@ def main(argv=None):
     else:
         for job in jobs:
             rows += work(job)
-    res = {"part": a.part, "split": "val", "post_hoc": True, "levels": a.levels, "nets": a.net, "frame": a.frame, "robust": a.robust, "ref_cloud": a.ref_cloud,
+    res = {"part": a.part, "split": "val", "post_hoc": True, "levels": a.levels, "nets": a.net, "frame": a.frame, "robust": a.robust, "curved": a.curved, "ref_cloud": a.ref_cloud,
            "clf": [stem(p) for p in clfs] if a.part not in ("fill", "expect", "near", "several") else [], "summary": table(rows, a.frame), "rows": rows}
     os.makedirs(a.out, exist_ok=True)
     path = os.path.join(a.out, f"{a.part}_{a.name}_val.json")

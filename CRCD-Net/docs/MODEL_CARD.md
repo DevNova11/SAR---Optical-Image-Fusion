@@ -27,6 +27,7 @@ The web app also uses two parts that came after the study and have no trained we
 ## 2. Intended use
 - **Fusion:** fill cloud gaps in Sentinel-2 B2/B3/B4/B8 (10 m) using co-registered Sentinel-1 VV/VH, before land-cover classification.
   - Intended for AOIs like the training AOIs: India and the UAE, dry-season ±45-day composites.
+  - It also gains at places nobody picked: +0.53 dB [+0.41, +0.66] over the Gaussian fill at 100 squares drawn by lot in South Asia and Arabia, half of the 200 images from April to November (real; post hoc 2026-12-30, `docs/claims.md` Y1). Every region of the study is in training there; what is left when a whole region is missing from it is the out-of-region column in section 5.
   - It is a research baseline for "does SAR help gap filling, and does better filling help land cover".
 - **Classifier:** 5-class land cover from S1 + S2 and an optical-validity mask.
   - It is designed to degrade gracefully when optical pixels are missing, by falling back on SAR.
@@ -66,7 +67,7 @@ The web app also uses two parts that came after the study and have no trained we
   - seed-ensemble uncertainty vs error.
 - **Test (7 AOIs):** used once, in Phase 5 (2026-12-02), with the checkpoints and seeds fixed in `docs/final_protocol.md`. Results in section 5.
 
-**Fusion** (hidden pixels, val, headline 25 %; Stage A winner, 3 seeds, mean ± std; diff = mean per-scene difference for seeds 0 / 1 / 2):
+**Fusion** (hidden pixels, val, headline 25 %, the least a mask hides: 30 % on average; Stage A winner, 3 seeds, mean ± std; diff = mean per-scene difference for seeds 0 / 1 / 2):
 
 | metric | Stage A winner | Gaussian fill | diff (s0 AOI 95 % CI) | verdict | out of region (LORO) |
 |---|---|---|---|---|---|
@@ -126,7 +127,7 @@ The fusion fill beats the Gaussian fill by +0.01 to +0.03 F1 in 54 of 60 claims 
   - c09 without its fill −0.165 (real).
 - **Change F1:** the Stage A fill beats the Gaussian fill in 11 of 12 claims; none is real.
 - **Missing current SAR:** no-fill mIoU −0.356 and fill −0.89 dB (both real); the fill ends 0.11 dB below the Gaussian fill.
-- **Post hoc (2026-12-29), val only, never on test:** a fill from other dates of the same place is +5.9 dB closer than the Stage A winner under drawn clouds and +4.1 dB under real ones (section 10, claims U). It uses more information, so this is no comparison of models on equal terms.
+- **Post hoc (2026-12-29 and 30), val only, never on test:** a fill from other dates of the same place is +6.3 dB closer than the Stage A winner under drawn clouds and +4.5 dB under real ones (section 10, claims Z; +5.9 and +4.1 dB in its first version, claims U). It uses more information, so this is no comparison of models on equal terms.
 - **Post hoc (2026-12-05), not pre-registered:** a second test AOI overlaps val (Bailadila, section 6). Without it the result is the same 9 of 11. Without both overlapping AOIs it is 8 of 11: T9 (c09 without its fill, −0.111) is suggestive with 5 AOIs (CI [−0.147, −0.013], Holm p 0.18). The T1 gains grow to +0.79 to +0.92 dB.
 
 ## 6. Limitations and caveats
@@ -185,35 +186,40 @@ The dashboard picks a model up via `CRCD_FUSION_CKPT` / `CRCD_CLASSIFIER_CKPT`, 
 | 2026-12-29 | post hoc, LORO only: v2's third out-of-region seed (+0.07 dB, noise; descriptive, after the decision) and the 3-against-3 comparison (+0.05 dB [−0.05, +0.23], noise) added to section 3, with a warning about untrained dunes. The decision and every Stage A number are unchanged |
 | 2026-12-29 | post hoc, val only: section 11 added for the change reading behind the web app's Provenance page (`docs/claims.md` section V), which replaces hand-set rules that had never been measured. No number for the study's models changed |
 | 2026-12-30 | post hoc, val only: the change reading uses two classifier recipes together (section 11), and section 12 describes the doubt maps (`docs/claims.md` section X). No number for the study's models changed |
+| 2026-12-30 | post hoc, on no split: the study's network, the web app's v2 and the multi-date fill scored at 100 places drawn by lot that none of them had seen (sections 2 and 10; `docs/experiments.md` AC.1, `docs/claims.md` section Y). The study's network is ahead of the Gaussian fill there by +0.53 dB [+0.41, +0.66], real. No earlier number changed |
+| 2026-12-30 | post hoc, on training sites only: the web app's classifier recipe trained again with 75 of those places added, each region left out in turn. More agreement in total, but ahead at 8 of 25 sites where the rule asked for 17: not adopted (`docs/experiments.md` AC.2, `docs/claims.md` section Y). No model and no number changed |
+| 2026-12-30 | post hoc: the web app's multi-date fill uses a curved fit (section 10; `docs/experiments.md` AD, `docs/claims.md` section Z). +0.36 dB over the straight line at 24 places kept aside for the check, real; +0.33 and +0.35 dB on val under drawn and real clouds, suggestive. All scores of that fill, and the doubt map's numbers (section 12), were computed again on val, the training sites and the drawn places. No number for the study's models changed |
 | 2026-12-29 | post hoc, val only: section 10 added for the multi-date fill and the updated map (`docs/claims.md` section U). The web app's default classifier is now `c06_p2_balanced`, picked on val (`docs/experiments.md` T.4, T.13); the study's c01 stays in its picker. No number for the study's models changed |
 
 ## 10. Added after the study: the multi-date fill and the updated map
-Both came after the one test run (2026-12-29). They were scored on the 6 val AOIs only and **never on the test split**. Details: `docs/experiments.md` section T; verdicts: `docs/claims.md` section U.
+Both came after the one test run (2026-12-29). They were scored on the 6 val AOIs, the multi-date fill also at 97 places drawn by lot, and **never on the test split**. Since 2026-12-30 the multi-date fill uses a curved fit. The numbers below are of that version; those of the straight line before it are in section U of `docs/claims.md`. Details: `docs/experiments.md` sections T and AD; verdicts: `docs/claims.md` sections U, Y and Z.
 
 | field | multi-date fill | updated map |
 |---|---|---|
-| what it is | a ridge regression, fitted anew inside every scene, from the other dates and today's radar to today's image | Dynamic World's maps of the other dates, corrected by today's evidence |
+| what it is | a regression, fitted anew inside every scene, from the other dates and today's radar to today's image. Since 2026-12-30 a curved one, the mean of 384 smooth curves and of small decision trees; a straight line before that, and still where fewer than 25,000 pixels are visible | Dynamic World's maps of the other dates, corrected by today's evidence |
 | code | `fusion/multidate.py` | `semantics/updated_map.py` |
 | trained weights | none | none of its own; it reads classifier `c06_p2_balanced` twice, at a weight of 0.1 each: on the multi-date filled image and with the gap left open |
 | inputs | the visible pixels of the day, Sentinel-1 of the day, Sentinel-2 of the place on other dates, and any images of the ten days around it | the same, and Dynamic World's maps of the other dates; a map counts less the older it is |
 | output | the 4 bands under the mask, and the PSNR it expects to reach | probabilities of the 5 classes; no image |
-| chosen on | the 25 train AOIs (kind of regression; haze step, with simulated haze and after a look at two real scenes outside the study; formula of the expected PSNR). How images of the same days are used: 4 images at 2 places, one of them the val site Dubai | the 4 selection AOIs (60 settings) |
-| scored on | 24 val scenes, drawn and real clouds | the same |
+| chosen on | the 25 train AOIs, for the curved fit also 75 places drawn by lot (kind of regression; haze step, with simulated haze and after a look at two real scenes outside the study; formula of the expected PSNR). How images of the same days are used: 4 images at 2 places, one of them the val site Dubai | the 4 selection AOIs (60 settings) |
+| scored on | 24 val scenes, drawn and real clouds; 194 scenes at 97 places drawn by lot, drawn clouds | the 24 val scenes |
 
 **Results on val** (hidden pixels; AOI 95 % CI):
-- **Reconstruction:** +6.60 dB [+4.51, +8.66] over the Gaussian fill under a drawn 25 % cloud and +4.81 dB [+2.46, +7.95] on 24 real cloudy scenes; both real.
-- **When the other dates are cloudy too:** +5.55 dB with 25 % of each hidden, +3.27 dB with 60 %.
-- **An image 2 to 10 days away** adds +3.04 dB [+2.23, +3.94] where it shows the ground. From 75 days on, one more image adds 0.1 to 0.2 dB. All images of these days are used at once; that rests on 4 images at 2 places.
-- **Expected PSNR:** 1.04 dB off on average at 25 % cloud, within 2.5 dB on 23 of 24 scenes. Under real clouds it cannot be checked.
-- **Land cover after the fill** (c06, mIoU against Dynamic World): 0.716 against 0.472 with the gap left open, real. Under real clouds 0.660 against 0.383, **suggestive**: 4 of 6 AOIs gain, and Dubai carries much of it.
-- **Updated map:** 0.826 at 25 % cloud and 0.853 under real clouds, +0.11 and +0.19 over the map after the fill, both real. Over the old maps alone it gains only where no later date exists (+0.070 [+0.007, +0.133]).
+- **Reconstruction:** +6.94 dB [+4.63, +9.25] over the Gaussian fill under a drawn 25 % cloud and +5.16 dB [+2.78, +8.12] on 24 real cloudy scenes; both real.
+- **What the curve adds:** +0.36 dB [+0.22, +0.53] over the straight line at 24 places drawn by lot that nothing was chosen on (real), +0.33 dB [+0.01, +0.72] on val under drawn and +0.35 dB [+0.01, +0.70] under real clouds (both suggestive).
+- **At 97 places drawn by lot, with one other date from another part of the year:** +4.50 dB [+3.95, +5.06] over the Gaussian fill, real; +3.1 dB at farmland, +7.2 dB at water. Its settings were chosen on 73 of them; at the 24 others it is +4.66 dB [+3.69, +5.80]. On val it has up to three dates, most of them of the same time of year. The PSNR it expects was within 2.5 dB of the measured one on 167 of 194 scenes.
+- **When the other dates are cloudy too:** +5.78 dB with at least 25 % of each hidden, +3.31 dB with at least 60 %.
+- **An image 2 to 10 days away** adds +3.32 dB [+2.69, +4.05] where it shows the ground. From two weeks on, one more image adds 0.2 to 0.4 dB on average. All images of these days are used at once; that rests on 4 images at 2 places.
+- **Expected PSNR:** 1.33 dB off on average at 25 % cloud, 0.55 dB too high, within 2.5 dB on 22 of 24 scenes. That is no better than with the straight line (1.04 dB, 23 of 24). Under real clouds it cannot be checked.
+- **Land cover after the fill** (c06, mIoU against Dynamic World): 0.718 against 0.472 with the gap left open, real. Under real clouds 0.671 against 0.383, real by the rule, but only 4 of 6 AOIs gain, an exact sign-flip test over them gives p = 0.16, and Dubai carries much of it. At 73 places drawn by lot, with one other date, 0.67 against 0.50 (+0.167 [+0.116, +0.219]; described, not tested), with no clear gain where forest is the main cover. The curve does next to nothing for the map: +0.002 mIoU over the straight line under drawn clouds, +0.011 under real ones.
+- **Updated map:** 0.826 at 25 % cloud and 0.853 under real clouds, +0.11 and +0.18 over the map after the fill, both real. Over the old maps alone it gains only where no later date exists (+0.067 [+0.009, +0.130]).
 
 **Do not use them for:**
 - **finding change under a cloud.** The other dates show the ground as it was: 24 % of the new built-up pixels are found, against 62 % on the true image. The updated map finds 9 % of the changed ground when only earlier dates exist.
 - **places without other images.** With no other date the multi-date fill has nothing to fit.
 - **a claim of accuracy.** The updated map is scored against the product it starts from, so part of its lead is Dynamic World agreeing with itself.
 
-**Not known:** other countries, a monsoon series in which every date is cloudy, images 11 to 74 days away (3 pairs), and the test sites.
+**Not known:** places outside South Asia and Arabia, a monsoon series in which every date is cloudy, images 11 to 74 days away (3 pairs), and the test sites.
 
 ## 11. Added after the study: the change reading
 It says where a place changed over its dates, since when, and how likely that is (web app, Provenance; 2026-12-29). Scored once on the 6 val AOIs, **never on the test split**. Details: `docs/experiments.md` section V; verdicts: `docs/claims.md` section V.
@@ -229,10 +235,10 @@ It says where a place changed over its dates, since when, and how likely that is
 - **Not known:** other choices of dates than all of a site's or its first and last, countries other than India and the United Arab Emirates, the test sites.
 
 ## 12. Added after the study: where a land-cover map is likely wrong
-The Explorer can shade the ground under the cloud by the chance that its class is wrong (2026-12-30). Read once on the 6 val AOIs, **never on the test split**. Details: `docs/experiments.md` section Z; summary: `docs/claims.md` section X.
+The Explorer can shade the ground under the cloud by the chance that its class is wrong (2026-12-30). Read on the 6 val AOIs, once for each version of the multi-date fill, **never on the test split**. The numbers below belong to the present, curved one. Details: `docs/experiments.md` sections Z and AD.3; summary: `docs/claims.md` section X.
 
 - **What it is:** `semantics/sureness.py`. The classifier's own probability for the class it puts down, turned by two numbers a way of filling into the likelihood that Dynamic World agrees. Fitted on the 25 train AOIs, each read by a network that never saw its region, for classifier `c06_p2_balanced` only.
 - **When it counts as holding** (fixed before val was read): in every tenth of likelihood with at least 2% of the hidden pixels, the share that agrees lies within 10 points of what is said.
-- **Holds** under drawn clouds after the multi-date fill (sure of 58% of the gap, 97% of that agrees), for the updated map (83%, 97%) and, just, for no fill (7%, 90%). Under real clouds for the updated map only (82%, 98%).
-- **Fails** after the Gaussian fill under any cloud, and under real clouds after the multi-date fill: there it says 75% where 55% agree. The web app shows the map only where it holds. The fusion fill shares the Gaussian fill's numbers and has none either.
+- **Holds** under drawn clouds after the multi-date fill (sure of 56% of the gap, 97% of that agrees), for the updated map (83%, 97%) and, just, for no fill (7%, 90%). Under real clouds for the updated map only (82%, 98%).
+- **Fails** after the Gaussian fill under any cloud, and under real clouds after the multi-date fill: there it says 75% where 54% agree. The web app shows the map only where it holds. The fusion fill shares the Gaussian fill's numbers and has none either.
 - **It does not say** how good the filled image is. A map of that was tried and not built: the tenth of the gap it trusted least held 23% of the squared error.

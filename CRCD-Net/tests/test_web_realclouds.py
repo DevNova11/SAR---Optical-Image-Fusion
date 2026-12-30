@@ -114,9 +114,42 @@ def test_lists_only_study_sites_with_complete_files(env):
     assert [p["t"] for p in d["pairs"][T.VAL]] == [T_CLOUDY, "2022-02-01", "2023-06-01"]  # 2023-01-01 has no files
     assert [p["labels"] for p in d["pairs"][T.VAL]] == [True, False, False]  # all-nodata DW, then no DW file
     p = d["pairs"][T.VAL][0]
-    assert p["t_ref"] == T_REF and p["gap_days"] == -5 and p["hide"] == pytest.approx(0.23)
+    assert p["t_ref"] == T_REF and p["gap_days"] == -5 and p["hide"] == pytest.approx(22 * 24 / (H * W))
     assert "different image" in d["disclaimer"] and "not ground truth" in d["disclaimer"]
     assert T.TEST not in json.dumps(d)
+
+
+def test_the_list_counts_the_hidden_ground_as_a_run_does(env, monkeypatch):
+    """The search estimates the cover on pixels of 60 m; the page shows the list's share next to a run's own."""
+    c, cfg = env["client"], env["cfg"]
+    p = os.path.join(cfg.real, "pairs", f"{T.VAL}_{T_CLOUDY}_S2REF.tif")
+    with rasterio.open(p) as src:
+        ref = np.moveaxis(src.read(), 0, -1)
+    ref[:, :12] = 0.0  # the clear image does not reach here: no ground to count, for the list either
+    _tif(p, ref, "float32", -9999.0)
+    p = os.path.join(cfg.real, "masks", f"{T.VAL}_{T_CLOUDY}_CLOUD.tif")
+    with rasterio.open(p) as src:
+        m = np.moveaxis(src.read(), 0, -1)
+    m[40, 20:30, 1] = 1  # specks the mask takes for cloud but leaves open: not hidden, so no part of what is
+    m[10, 20:30, 2] = 1  # under the cloud and in shadow: counted once
+    _tif(p, m, "uint8", 255, names=["cloud_prob", "cloud", "shadow", "hide", "scl"])
+    listed = lambda: next(r for r in c.get("/api/web/realclouds").get_json()["pairs"][T.VAL] if r["t"] == T_CLOUDY)  # noqa: E731
+    row = listed()
+    run = c.post("/api/web/realcompare", json={"aoi": T.VAL, "t": T_CLOUDY, "methods": ["baseline"]}).get_json()
+    n = H * (W - 12)
+    assert row["hide"] == pytest.approx(22 * 22 / n) == pytest.approx(run["scene"]["hidden_fraction"])
+    assert row["cloud"] == pytest.approx(16 * 22 / n) == pytest.approx(run["real"]["cloud_share_hidden"] * row["hide"])
+    assert row["shadow"] == pytest.approx(6 * 22 / n) == pytest.approx(run["real"]["shadow_share_hidden"] * row["hide"])
+
+    ground, counted = RC._ground, []
+    monkeypatch.setattr(RC, "_ground", lambda *a: counted.append(1) or ground(*a))
+    RC._list_cache.clear()
+    assert listed() == row and not counted  # kept on disk: a restart does not count again
+    _write_pair(cfg.real, T.VAL, T_CLOUDY, seed=5)
+    assert listed()["hide"] == pytest.approx(22 * 24 / (H * W)) and len(counted) == 1  # that scene alone has changed
+    with open(os.path.join(cfg.real, "masks", f"{T.VAL}_{T_CLOUDY}_CLOUD.tif"), "wb") as f:
+        f.write(b"not an image")
+    assert [listed()[k] for k in ("hide", "cloud", "shadow")] == [0.23, 0.19, 0.04]  # unreadable: what the search said
 
 
 def test_the_check_image_is_never_shown_to_the_multidate_fill(env):
@@ -381,7 +414,7 @@ def test_the_newest_cloudy_image_is_filled_and_nothing_is_scored(env):
     assert job["kind"] == "newest" and job["state"] == "done" and job["result"]["pairs"] == [T_CLOUDY]
     assert job["result"]["passed_over"][0]["why"].startswith("1%") and len(calls) == 1 and calls[0][0] == LIVE_AOI
     (p,) = c.get("/api/web/realclouds").get_json()["pairs"][LIVE_AOI]
-    assert p["t"] == T_CLOUDY and p["t_ref"] is None and p["gap_days"] is None and p["labels"] is False and p["hide"] == pytest.approx(0.23)
+    assert p["t"] == T_CLOUDY and p["t_ref"] is None and p["gap_days"] is None and p["labels"] is False and p["hide"] == pytest.approx(22 * 24 / (H * W))
     layer = lambda name: c.get(f"/api/web/realclouds/{LIVE_AOI}/{T_CLOUDY}/{name}.png").status_code  # noqa: E731
     assert [layer(x) for x in ("cloudy", "radar", "mask", "clear", "labels")] == [200, 200, 200, 404, 404]
     m = c.post("/api/web/realcompare", json={"aoi": LIVE_AOI, "t": T_CLOUDY}).get_json()
@@ -405,12 +438,12 @@ def test_images_of_the_same_days_go_into_the_fill(env, monkeypatch):
 
     monkeypatch.setattr(MD, "MIN_SHARED", 300)  # these scenes are small
     c, calls = env["client"], []
-    near = [("2021-03-15", 0.0), ("2021-03-05", 0.5)]
+    near = [("2021-03-15", 0.0), ("2021-03-05", 0.49)]  # 0.49 of 48 rows is 24 of them: the list counts the mask
     c.application.config.update(CRCD_WEB_LIVE_NEWEST=_newest(calls, near=near, clear=True), CRCD_WEB_LIVE_SYNC=True)
     os.makedirs(env["cfg"].live)
     for i, d in enumerate(T.DATES):
         T._write_scene(env["cfg"].live, LIVE_AOI, d, seed=7 + i)
-    assert c.post("/api/web/live/newest", json={"aoi": LIVE_AOI}).get_json()["result"]["near"][1] == {"t": "2021-03-05", "hide": 0.5}
+    assert c.post("/api/web/live/newest", json={"aoi": LIVE_AOI}).get_json()["result"]["near"][1] == {"t": "2021-03-05", "hide": 0.49}
     (p,) = c.get("/api/web/realclouds").get_json()["pairs"][LIVE_AOI]
     assert p["near"] == [{"t": "2021-03-15", "hide": 0.0}, {"t": "2021-03-05", "hide": 0.5}] and p["t_ref"] is None
     url = f"/api/web/realclouds/{LIVE_AOI}/{T_CLOUDY}/"
@@ -491,6 +524,7 @@ def test_find_newest_scans_exports_and_names_what_it_left(env, monkeypatch):
     assert req["result"]["near"] == [{"t": "2026-12-24", "hide": 0.03}]  # too clear to need a fill, and the best help for one
     assert req["result"]["passed_over"] == [{"t": "2026-12-24", "why": "3% under cloud or shadow"}]
     assert (seen["cfg"].start, seen["cfg"].end, seen["cfg"].cover_lo) == ("2026-09-30", "2026-12-30", 0.05)
+    assert seen["cfg"].s1_max_window_days == 24 and any("radar of 2026-12-19" in s for s in said)
     LIVE.find_newest(env["cfg"], req, req["dates"][0], said.append)  # again: the date is here, nothing is fetched twice
     assert len(exports) == 2 and req["result"]["pairs"] == ["2026-12-19"] and "already here" in said[-1]
     assert req["result"]["near"] == [{"t": "2026-12-24", "hide": 0.03}]
@@ -501,7 +535,7 @@ def test_find_newest_scans_exports_and_names_what_it_left(env, monkeypatch):
 
 def test_the_disclaimer_quotes_the_scored_estimate():
     """The Explorer says how far off the estimate was on the validation scenes: the numbers are the logged ones."""
-    paths = [os.path.join(ROOT, "logs", "multidate", f) for f in ("expect_T3_val.json", "near_T4_val.json")]
+    paths = [os.path.join(ROOT, "logs", "multidate", f) for f in ("expect_T5_val.json", "near_T5_val.json")]
     if not all(os.path.isfile(p) for p in paths):
         pytest.skip("not scored here")
     s, near = (json.load(open(p))["summary"] for p in paths)

@@ -187,20 +187,21 @@ python -I evaluation/lolo.py gap                       # -> logs/postP5/lolo_gap
 python -I make_figures.py --only lolo_gap              # figures/lolo_gap.png, figures/lolo_gap_by_aoi.png
 ```
 
-**A fill from other dates** (val only, 2026-12-29; `docs/experiments.md` section T, `docs/claims.md` section U). Nothing is trained: `fusion/multidate.py` fits each scene by itself. `real`, `map`, `expect` and `near` need `data/real_clouds/`, the parts with a map need the classifier weights. Each writes `logs/multidate/<part>_<name>_val.json`; with these names the files are the ones the web app reads:
+**A fill from other dates** (val only, 2026-12-29 and 30; `docs/experiments.md` sections T and AD, `docs/claims.md` sections U and Z). Nothing is trained: `fusion/multidate.py` fits each scene by itself. `real`, `map`, `expect` and `near` need `data/real_clouds/`, the parts with a map need the classifier weights. Each writes `logs/multidate/<part>_<name>_val.json`; with these names the files are the ones the web app reads. About an hour and a half in all with `--jobs 5 --threads 4` (`C="--robust --curved"`):
 ```
-python -I -u evaluation/multidate_eval.py fill --name T2 --robust --levels low_10 headline_25 medium_30 high_60   # and --name T2_noframe --frame missing
-python -I -u evaluation/multidate_eval.py fill --name T2_stray25 --robust --ref-cloud headline_25       # the other dates cloudy too; T2_stray60 with high_60
-python -I -u evaluation/multidate_eval.py landcover --name T2 --robust
-python -I -u evaluation/multidate_eval.py real --name T2 --robust --clf <the three seeds of c01_p2_saropt and of c06_p2_balanced>
-python -I -u evaluation/multidate_eval.py change --name T2 --robust --clf <the same six>
-python -I -u evaluation/multidate_eval.py map --name T2 --robust --levels headline_25 high_60 --clf <the three seeds of c06_p2_balanced>
-python -I -u evaluation/multidate_eval.py expect --name T3 --robust --frame missing --levels low_10 headline_25 medium_30 high_60
-python -I -u evaluation/multidate_eval.py near --name T4 --robust --frame missing --levels headline_25 high_60   # and --name T4_across --across
-python -I -u evaluation/multidate_eval.py several --name T4 --robust --frame missing --levels headline_25 high_60 --jobs 8
+python -I -u evaluation/multidate_eval.py fill --name T5 $C --levels low_10 headline_25 medium_30 high_60   # and --name T5_noframe --frame missing
+python -I -u evaluation/multidate_eval.py fill --name T5_stray25 $C --ref-cloud headline_25       # the other dates cloudy too; T5_stray60 with high_60
+python -I -u evaluation/multidate_eval.py landcover --name T5 $C
+python -I -u evaluation/multidate_eval.py real --name T5 $C --clf <the three seeds of c01_p2_saropt and of c06_p2_balanced>
+python -I -u evaluation/multidate_eval.py change --name T5 $C --clf <the same six>
+python -I -u evaluation/multidate_eval.py map --name T5 $C --levels headline_25 high_60 --clf <the three seeds of c06_p2_balanced>
+python -I -u evaluation/multidate_eval.py expect --name T5 $C --frame missing --levels low_10 headline_25 medium_30 high_60
+python -I -u evaluation/multidate_eval.py near --name T5 $C --frame missing --levels headline_25 high_60   # and --name T5_across --across
+python -I -u evaluation/multidate_eval.py several --name T5 $C --frame missing --levels headline_25 high_60
 python -I evaluation/multidate_claims.py                                                 # verdicts -> logs/multidate/claims_val.{json,md}
 ```
-`several` also reads the areas pulled in the web app (`data/live/`), which are not in the repository: without them it has one place instead of two.
+The straight fit before it (sections T and U) is the same without `--curved`, named T2; `expect` was T3 there, `near` and `several` T4. The last command also compares the two fits, so it reads both sets and `logs/more/fills_curved.json` (below), and writes the verdicts on the straight fit to `claims_straight_val.{json,md}`.
+`several` also reads the areas pulled in the web app (`data/live/`), which are not in the repository: without them it has one place instead of two. The saved T5 numbers were made before the curved fit drew its sample in the way it does now; repeated today they come out within about 0.02 dB (section AD.4, `fill` and `real` under the name T5_steady).
 
 **Change over many dates** (2026-12-29; `docs/experiments.md` section V, `docs/claims.md` section V). About two minutes each on the laptop CPU; needs the scenes, the leave-one-region-out classifiers and the seeds of c06 and c01.
 ```
@@ -283,6 +284,33 @@ python -I -u evaluation/adapt_eval.py score --split train        # -> logs/looks
 ```
 python -I -u evaluation/sure_eval.py fit --loro "semantics/weights/soft/b0_{region}_s0.pt"                  # 25 training sites -> logs/sure/training.json with two numbers a way
 python -I -u evaluation/sure_eval.py score --clf "semantics/weights/exp/c06_p2_balanced_s{run}.pt"          # the 6 validation sites -> logs/sure/val.json
+```
+
+**More places, drawn by lot** (2026-12-30; section AC). The draw is done once and its list is in the repository; the images are not. Fetching them needs an Earth Engine account and took 14 minutes with eight at a time:
+```
+python -I -u data_tools/more_sites.py pull --jobs 8              # -> data/more/ (200 scenes, 0.96 GB; goes on where it stopped)
+python -I    data_tools/more_sites.py check                      # scenes, visible ground and classes of what arrived
+```
+What the models of before do there, about 70 and 25 minutes:
+```
+python -I -u evaluation/more_eval.py score --jobs 1 --threads 8  # the fills on all 100 squares -> logs/more/fills.json
+python -I    evaluation/more_eval.py claims                      # verdicts -> logs/more/claims_fills.{json,md}
+python -I -u evaluation/recipe_eval.py score --split learn --name ac1 --recipes "c06=semantics/weights/exp/c06_p2_balanced_s{run}.pt"   # the land cover on the 75
+```
+The web app's fill of today, the curved fit (section AD). Its settings were chosen on the 75 squares to learn from, so the 25 fresh ones judge it (`evaluation/multidate_claims.py`, above):
+```
+python -I -u evaluation/more_eval.py curved --jobs 5 --threads 4                  # the 25 fresh squares, both fits -> logs/more/fills_curved.json
+python -I -u evaluation/more_eval.py curved --places learn --jobs 5 --threads 4   # the other 75 -> logs/more/fills_curved_learn.json
+python -I    evaluation/more_eval.py claims --fill curved                         # all 100 -> logs/more/claims_fills_curved.{json,md}, which the web app reads
+python -I -u evaluation/recipe_eval.py score --split learn --name ad3 --curved --recipes "c06=semantics/weights/exp/c06_p2_balanced_s{run}.pt"   # the land cover on the 75 after it
+```
+The web app's recipe with and without the 75 new places, each region left out in turn, two seeds (`W` as above; about 40 minutes for three at a time). The rule was not met, so nothing in the web app uses these weights:
+```
+python -I -u semantics/train_soft.py --name b0_<r>_s1 --region <r> --seed 1 --iters 3000 --targets hard --ema 0 --jitter 0
+python -I -u semantics/train_soft.py --name m1_<r>_s<0|1> --region <r> --seed <0|1> --iters 3000 --targets hard --ema 0 --jitter 0 --more
+python -I -u evaluation/recipe_eval.py score --split train --name ac2 --recipes "b0=W/b0_{region}_s{run}.pt" "m1=W/m1_{region}_s{run}.pt"
+python -I    evaluation/recipe_eval.py claims --split train --name ac2
+python -I -u evaluation/recipe_eval.py score --split train --name ac2b --recipes "b0=W/b0_{region}_s{run}.pt" "m1=W/m1_{region}_s{run}.pt" "b0+b0=W/b0_{region}_s0.pt&W/b0_{region}_s1.pt" "b0+m1=W/b0_{region}_s{run}.pt&W/m1_{region}_s{run}.pt"   # both networks read together
 ```
 
 **The report.** `python -I tools/build_report.py` assembles `paper/report.md` from the drafts in `paper/`, and refuses if a citation is not verified or a TODO is left.

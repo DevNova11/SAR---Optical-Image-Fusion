@@ -66,7 +66,10 @@ def _config(cfg: Any) -> Dict:
 
 # ================================================================ parsers
 def parse_fusion_eval(d: Dict, path: str) -> Dict:
-    levels = {}
+    levels, hidden = {}, {}
+    for s in d.get("scenes") or []:  # the share its cloud really hid: a level is the least it may hide
+        if isinstance(s, dict) and _num(s.get("hidden_frac")) is not None:
+            hidden.setdefault(s.get("level"), []).append(s["hidden_frac"])
     for lv, L in (d.get("levels") or {}).items():
         if not isinstance(L, dict):
             continue
@@ -81,6 +84,7 @@ def parse_fusion_eval(d: Dict, path: str) -> Dict:
         ds = L.get("downstream") or {}
         dg = L.get("downstream_bootstrap_model_vs_gaussian") or {}
         levels[lv] = {
+            "hidden": round(sum(hidden[lv]) / len(hidden[lv]), 4) if lv in hidden else None,
             "overall": {m: _pick(ov.get(m), FILL_METRICS) for m in ("model", "gaussian_fill", "mean_fill") if m in ov},
             "gain": gain,
             "downstream": {m: _num((v or {}).get("mIoU")) for m, v in ds.items() if isinstance(v, dict)},

@@ -93,3 +93,21 @@ From `evaluation/folds/aoi_meta.json` (Stage D; train + val only, all dates, DW 
 | labelled pixels (DW top p ≥ 0.5) | 11.05 M | 9.73 M | 3.76 M | 3.30 M |
 | class fractions F / A / U / B / W | 0.30 / 0.17 / 0.37 / 0.07 / 0.08 | 0.30 / 0.17 / 0.37 / 0.07 / 0.09 | 0.27 / 0.09 / 0.25 / 0.14 / 0.25 | 0.52 / 0.15 / 0.12 / 0.07 / 0.14 |
 | ignored-pixel fraction | not stored (`aoi_meta.json` keeps labelled counts only) | | | 0.26 (by AOI 0.03 to 0.55; `kutch_flats` highest) |
+
+## 7. The 100 squares drawn by lot (not part of the split; 2026-12-30)
+Drawn, fetched and used after the study (`docs/experiments.md`, section AC). They change nothing above: the split, the study's models and its one test run do not know them.
+
+| field | value |
+|---|---|
+| what | the same three exports, by the same code, for 100 squares over South Asia (78) and Arabia (22), two dates each: 200 scenes, 600 GeoTIFFs, 0.96 GB |
+| files | `data/more/more_<lat>_<lon>_<date>_{S1,S2,DW}.tif`, git-ignored; the list with each square's role, main cover and dates is `evaluation/more_sites.json` |
+| how drawn | `data_tools/more_sites.py`, seed 2026: random points of each class on ESA WorldCover, kept where that class is the largest in the square (35 to 90% of it) and the square lies at least 25 km from every site of the study and 50 km from every other square |
+| size | ±0.02°, about 4.4 km square (444 to 453 × 380 to 444 pixels) |
+| roles | 75 *learn* (farmland 19, bare ground 19, water 14, forest 12, built-up 11), 25 *fresh* (5 of each), for one last comparison |
+| sure pixels F / A / U / B / W | learn 0.23 / 0.15 / 0.13 / 0.31 / 0.18, fresh 0.29 / 0.16 / 0.12 / 0.28 / 0.16 |
+| dates | one from December to mid-March, one from April to November (2018 to 2025; at 96 squares from different years) |
+
+- **What they have been used for.** The fills were scored on all 100 (AC.1), the web app's classifier on the 75 *learn* squares (AC.1). The *learn* squares were then trained on, for a classifier that was not adopted (AC.2), and the settings of the curved fit were chosen on them and on the 25 training sites (AD.1). The 25 *fresh* squares served once more, as the last check of that fit (AD.2). No classifier has read them yet.
+- **They have no place names.** A name is its coordinates; nobody has looked up what lies there.
+- **Labels are as weak as before**: Dynamic World again, and it is unsure of 28% of the visible pixels (41% in farmland squares).
+- **Two dates only.** A fill from other dates has one image to go on, from another season. Most of the study's training and validation sites (24 of 31) offer three. At three squares the two dates are 90 days or less apart and share photos; there one does not fill the other.

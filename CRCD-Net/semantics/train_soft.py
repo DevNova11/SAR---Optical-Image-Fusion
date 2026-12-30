@@ -15,9 +15,10 @@ so its files load wherever the old ones do, and changes what surrounds it. Each 
     --dice 0.5       adds the overlap of each class to the loss, which is what mIoU counts
     --pairs 1        every batch shows the same ground on two dates, half of the places where Dynamic World's class changed
                      between them, and adds this much of a second question: do the two answers differ exactly there?
+    --more           learns from the sites drawn by lot as well (data_tools/more_sites.py), but not from their fresh ones
 
-WEAK SUPERVISION as before: Dynamic World is a pretrained model, not ground truth. Only sites of the training split are ever
-read here; the validation and the test sites cannot be named.
+WEAK SUPERVISION as before: Dynamic World is a pretrained model, not ground truth. Only sites of the training split, and with
+--more those drawn to learn from, are ever read here; the validation and the test sites cannot be named.
 """
 from __future__ import annotations
 
@@ -45,17 +46,33 @@ HAZE = np.array([1.0, 0.85, 0.7, 0.35], np.float32)  # blue, green, red, near in
 
 
 # ---------------------------------------------------------------- data
-def sites_for(region: str = "") -> List[str]:
-    """The training split's sites, without those of one region."""
-    train = sorted(load_splits()["train"])
-    if not region:
-        return train
+def region_map(region: str) -> Dict[str, str]:
     from evaluation.change_story_eval import regions
 
     of = regions()
     if region not in set(of.values()):
         raise SystemExit(f"no region called {region!r}: {sorted(set(of.values()))}")
+    return of
+
+
+def sites_for(region: str = "") -> List[str]:
+    """The training split's sites, without those of one region."""
+    train = sorted(load_splits()["train"])
+    if not region:
+        return train
+    of = region_map(region)
     return [s for s in train if of[s] != region]
+
+
+def more_for(region: str = "") -> List[str]:
+    """The sites drawn to learn from, without those near a site of the region that is left out."""
+    from data_tools import more_sites as MS
+
+    if not region:
+        return MS.names("learn")
+    with open(os.path.join(PROJECT_ROOT, "evaluation", "folds", "aoi_meta.json"), encoding="utf-8") as f:
+        at = json.load(f)["aois"]
+    return MS.names("learn", without=[(at[s]["lat"], at[s]["lon"]) for s, r in region_map(region).items() if r == region])
 
 
 def answers(aoi: str, date: str, seen: np.ndarray, data_dir: str = DATA):
@@ -71,8 +88,9 @@ def answers(aoi: str, date: str, seen: np.ndarray, data_dir: str = DATA):
     return hard, soft
 
 
-def load_scenes(aois: List[str], data_dir: str = DATA) -> Dict[Tuple[str, str], Tuple]:
-    """{(site, date): (s1, s2, seen, hard, soft)}; the empty frame of an export is not ground."""
+def load_scenes(aois: List[str], data_dir: str = DATA, shares: bool = True) -> Dict[Tuple[str, str], Tuple]:
+    """{(site, date): (s1, s2, seen, hard, soft)}; the empty frame of an export is not ground. Without `shares` the five
+    probabilities are zeros that take no memory: they are half of a scene, and hard targets do not use them."""
     from utils.frame import empty_frame
 
     out = {}
@@ -82,8 +100,21 @@ def load_scenes(aois: List[str], data_dir: str = DATA) -> Dict[Tuple[str, str], 
         if got is None or not (got[0] != IGNORE_INDEX).any():
             print(f"left out {key}: no Dynamic World labels")
             continue
-        out[key] = (s1, s2, seen, *got)
+        out[key] = (s1, s2, seen, got[0], got[1] if shares else np.broadcast_to(np.float32(0), got[1].shape))
     return out
+
+
+def norm_stats(store) -> Dict[str, List[float]]:
+    """Mean and standard deviation of every band over the visible ground, added up in double precision, scene by scene. The
+    study's compute_norm_stats adds all pixels up in single precision. On its 15 million that is off by up to 0.07 standard
+    deviations, on the 42 million of --more by a whole one, because a sum that large no longer notices one more pixel."""
+    n, total, squares = 0, 0.0, 0.0
+    for s1, s2, seen, *_ in store.values():
+        x = np.concatenate([s1[seen], s2[seen]], -1).astype(np.float64)
+        n, total, squares = n + len(x), total + x.sum(0), squares + (x * x).sum(0)
+    mean = total / n
+    std = np.sqrt(np.maximum(squares / n - mean * mean, 0)) + 1e-6
+    return {"s1_mean": mean[:2].tolist(), "s1_std": std[:2].tolist(), "s2_mean": mean[2:].tolist(), "s2_std": std[2:].tolist()}
 
 
 def jittered(s1: np.ndarray, s2: np.ndarray, rng: np.random.Generator, strength: float):
@@ -245,7 +276,7 @@ def train(store, a) -> Dict:
 
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
-    norm = compute_norm_stats({k: v[:3] for k, v in store.items()})
+    norm = norm_stats(store) if a.more else compute_norm_stats({k: v[:3] for k, v in store.items()})
     sampler = ClassBalancedSampler(store, sorted(store), a.patch, per_scene=a.per_scene, seed=a.seed)
     changes = ChangeSampler(store, a.patch, per_pair=a.per_scene, seed=a.seed) if a.pairs > 0 else None
     model = build_model(a.base, IN_CH).to(memory_format=torch.channels_last)
@@ -290,6 +321,7 @@ def main(argv=None):
     ap.add_argument("--jitter", type=float, default=1.0)
     ap.add_argument("--dice", type=float, default=0.0)
     ap.add_argument("--pairs", type=float, default=0.0, help="weight of the question whether two dates differ where they should; 0: single dates")
+    ap.add_argument("--more", action="store_true", help="also learn from the sites of evaluation/more_sites.json")
     ap.add_argument("--iters", type=int, default=6000)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--patch", type=int, default=96)
@@ -310,13 +342,19 @@ def main(argv=None):
 
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 5)
     aois = sites_for(a.region)
-    store = load_scenes(aois)
+    store = load_scenes(aois, shares=a.targets == "soft")
+    if a.more:
+        from data_tools.more_sites import OUT as MORE
+
+        more = more_for(a.region)
+        store.update(load_scenes(more, MORE, shares=a.targets == "soft"))
+        aois = aois + more
     print(f"{a.name}: {len(store)} scenes of {len(aois)} training sites, without {a.region or 'none'}; {vars(a)}", flush=True)
     got = train(store, a)
     cfg = {"recipe": "soft", "base": a.base, "in_ch": IN_CH, "use_sar": True, "temporal": False, "stack_dates": 0, "min_prob": DEFAULT_MIN_PROB,
            "patch": a.patch, "batch": a.batch, "iters": a.iters, "lr": a.lr, "weight_decay": a.decay, "targets": a.targets, "sharpen": a.sharpen, "ema": a.ema,
            "jitter": a.jitter, "dice": a.dice, "pairs": a.pairs, "p_cloud": a.p_cloud, "sampling": "balanced", "per_scene": a.per_scene, "seed": a.seed,
-           "left_out": a.region, "sites": aois, "protocol": "training sites only, no checkpoint picked"}
+           "left_out": a.region, "more": a.more, "sites": aois, "protocol": "training sites only, no checkpoint picked"}
     os.makedirs(WEIGHTS, exist_ok=True)
     os.makedirs(LOGS, exist_ok=True)
     path = os.path.join(WEIGHTS, a.name + ".pt")

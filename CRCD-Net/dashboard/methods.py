@@ -206,11 +206,31 @@ def load_scene(aoi: str, date: str, data_dir: str, splits_path: str = SPLITS_PAT
     return Scene(aoi, date, s1, s2, valid, None if lab is None else lab[0], bounds)
 
 
-def make_cloud_mask(shape, fraction: float = 0.25, seed: int = 0) -> np.ndarray:
-    """Synthetic cloud mask (True = hidden): the same union-of-rectangles generator the evaluation uses."""
+def drawn_cloud(valid: np.ndarray, share: float = 0.25, seed: int = 0) -> np.ndarray:
+    """Synthetic cloud (True = hidden) over `share` of the scene's `valid` pixels, within a quarter of a percent: the
+    evaluation's rectangles in their order (fusion/train_fusion.py random_hide_mask), the last one kept as small as that needs.
+    The evaluation lays whole ones until its level is passed, so 25% hides 30% of a validation scene on average, and seed 0
+    draws one and the same cloud for every level from 10% to 25%. Here a larger share always holds the smaller one."""
     from fusion.train_fusion import random_hide_mask
 
-    return random_hide_mask(shape[0], shape[1], np.random.default_rng(seed), fraction, fraction)
+    hide, want = np.zeros(valid.shape, bool), share * valid.sum()
+    while (missing := want - (hide & valid).sum()) > 0:
+        level = (hide.sum() + 0.5) / hide.size  # one pixel more than now: the next rectangle that hides anything new
+        more = random_hide_mask(*valid.shape, np.random.default_rng(seed), level, level)
+        new = more & ~hide
+        if not new.any():
+            break
+        if (new & valid).sum() > missing:  # grow it from its middle, an edge at a time, to where the share fits best
+            y, x = np.nonzero(new)
+            (y0, y1), (x0, x1) = (y.min(), y.max()), (x.min(), x.max())
+            out = np.maximum(np.abs(y - (y0 + y1) / 2 + 0.25) / (y1 - y0 + 1), np.abs(x - (x0 + x1) / 2 + 0.125) / (x1 - x0 + 1))
+            steps, at = np.unique(out, return_inverse=True)
+            hidden = np.cumsum(np.bincount(at, valid[y, x]))
+            keep = out <= steps[np.argmin(np.abs(hidden - missing))]
+            hide[y[keep], x[keep]] = True
+            break
+        hide = more
+    return hide
 
 
 OWN_DAYS = 45  # a clear date is a composite over this many days either side: any closer, it can be made of today's own image
@@ -266,9 +286,9 @@ def _real_fusion_fill(handle, s1, s2, valid, hide):
 def _real_multidate_fill(s1, s2, valid, hide, others, near=()):
     from fusion.multidate import expected_psnr, multidate_fill
 
-    info: Dict = {}  # as scored: logs/multidate/*_T2_val.json, and near_T4_val.json with images of the same days
-    fill, done = multidate_fill((s1, s2, valid), others, hide, near=near, robust=True, info=info)
-    return fill, done, expected_psnr(info["misfit"])
+    info: Dict = {}  # as scored: logs/multidate/*_T5_val.json, near_T5_val.json with images of the same days
+    fill, done = multidate_fill((s1, s2, valid), others, hide, near=near, robust=True, curved=True, info=info)
+    return fill, done, expected_psnr(**info)
 
 
 def old_maps(aoi: str, date: str, others: Sequence[tuple], data_dir: str) -> List[tuple]:

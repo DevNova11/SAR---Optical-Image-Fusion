@@ -66,6 +66,7 @@ REAL_MIN_DAYS, REAL_MAX_DAYS = 30, 3 * 366  # the scan costs about 10 s per year
 REAL_PAIRS = {"min": 1, "max": 4, "default": 2}
 NEWEST_DAYS = 90  # how far back the search for the newest cloudy image goes
 NEWEST_COVER = (0.05, 0.80)  # less needs no fill, more leaves too little ground to fit to
+NEWEST_RADAR = 24  # days: the radar passes over some places only every 12 to 24, and the networks learned from medians of 45 either side
 NEAR_DAYS = 10  # the images this many days to either side come with it (= data_tools/real_cloud_export.py Config.near_days)
 NO_NEWEST = (f"no image of the last {NEWEST_DAYS} days has {NEWEST_COVER[0]:.0%} to {NEWEST_COVER[1]:.0%} of the area under cloud "
              "and a radar image near it")
@@ -360,9 +361,11 @@ def find_newest(cfg: WebConfig, req: Dict, window: str, log: Callable[[str], Non
     """The newest image of a pulled area with a cloud worth filling, exported with its radar image, its mask and the images of
     the same days (data_tools/real_cloud_export.py plan_newest). req["result"] names those that came with it, and the newer
     images with why each was left: the newest one may simply be clear."""
+    from backend.web.realclouds import near_hide
     from data_tools import real_cloud_export as RCE
 
-    grid, rcfg, cands, radar = _scan(cfg, req, log, cover_lo=NEWEST_COVER[0], cover_hi=NEWEST_COVER[1], near_days=NEAR_DAYS)
+    grid, rcfg, cands, radar = _scan(cfg, req, log, cover_lo=NEWEST_COVER[0], cover_hi=NEWEST_COVER[1], near_days=NEAR_DAYS,
+                                     s1_max_window_days=NEWEST_RADAR)
     sel = RCE.plan_newest(cands, rcfg, radar)
     for d, why in sel["passed_over"]:
         log(f"{d}: {why}, passed over")
@@ -370,6 +373,7 @@ def find_newest(cfg: WebConfig, req: Dict, window: str, log: Callable[[str], Non
         raise RuntimeError(NO_NEWEST)
     (pair,), t = sel["pairs"], sel["pairs"][0]["t"]
     log(f"{t}: {pair['cloudy']['hide']:.0%} under cloud or shadow, and {len(pair['near'])} more of the {rcfg.near_days} days around it")
+    log(f"{t}: radar of {', '.join(pair['s1_dates'])}")
     known = lambda: ((RCE.load_manifest(cfg.live_real)["aois"].get(req["aoi"]) or {}).get("pairs") or {}).get(t) or {}  # noqa: E731
     dates = lambda p: {n["date"] for n in p.get("near") or ()}  # noqa: E731
     if known().get("status") == "ok" and "near" in known() and dates(pair) <= dates(known()):  # nothing new to fetch
@@ -377,7 +381,7 @@ def find_newest(cfg: WebConfig, req: Dict, window: str, log: Callable[[str], Non
         req["result"] = {"pairs": [t]}
     else:
         _export(cfg, req, grid, rcfg, sel["pairs"], log)
-    req["result"]["near"] = [{"t": n["date"], "hide": n["hide"]} for n in known().get("near") or ()]
+    req["result"]["near"] = [{"t": n["date"], "hide": near_hide(cfg, req["aoi"], n["date"], n["hide"])} for n in known().get("near") or ()]
     req["result"]["passed_over"] = [{"t": d, "why": why} for d, why in sel["passed_over"]]
 
 

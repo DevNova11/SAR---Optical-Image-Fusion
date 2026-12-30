@@ -63,7 +63,10 @@ patch) until a target fraction is covered (10–40 % in training). The U-Net and
 smooth "blob" clouds, mixed 50/50 with rectangles (`fusion/train_unet.blob_hide_mask`, `--clouds mix`).
 Evaluation uses rectangles at four cover levels: 10, 25 (headline), 30 and 60 % (`fusion/eval_fusion.LEVELS`,
 `level_mask`), with the seed fixed by the cover level and the scene's position in the evaluated list. Every method
-scored on the same list sees identical masks, so comparisons are paired.
+scored on the same list sees identical masks, so comparisons are paired. **A level is the least a mask hides**, since whole
+rectangles are laid until it is passed: on the 24 validation scenes the four levels hide 16.0, 30.0, 35.2 and 61.8 % on
+average (the 25 % level between 25 and 34 %). The 24 real cloudy scenes of a later check (`docs/claims.md` section R) hide
+47.0 % (28–52 %).
 
 **Network input** (`build_example`). SAR (2 channels, z-scored) and a 9-channel optical tensor: 4 z-scored
 bands with hidden or nodata pixels set to 0, a validity channel, and a **context prior**. The prior is the

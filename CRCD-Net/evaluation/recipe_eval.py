@@ -5,13 +5,19 @@
     python -I -u evaluation/recipe_eval.py score --split val --recipes c06=semantics/weights/exp/c06_p2_balanced_s{run}.pt \\
                                                                       x1=semantics/weights/soft/x1_s{run}.pt
     python -I evaluation/recipe_eval.py claims --split val --name c06_x1     # verdicts on those rows, one family (Holm)
+    python -I -u evaluation/recipe_eval.py score --split learn --recipes c06=semantics/weights/exp/c06_p2_balanced_s{run}.pt
+    python -I evaluation/recipe_eval.py seasons --split learn --name c06     # the same rows, one half of the year at a time
 
 On the training split a recipe's pattern must hold {region}: each of the 25 sites is read by the network that was trained
 without its region. {run} stands for 0, 1, 2; patterns joined by & are read together, their probabilities averaged. Scored on: clear images,
 and only on hidden pixels with 25% and 60% of the scene under a drawn cloud, once as the cloud leaves it (the network has to
-use the radar there) and once after the multi-date fill as the web app runs it. The change reading's average precision is
-taken before the four fitted numbers, which belong to one classifier. Agreement with Dynamic World, not accuracy against
-ground truth. The test split is not an option.
+use the radar there) and once after the multi-date fill: the straight fit, on which all recipes were compared, or with
+`--curved` the one the web app runs since 2026-12-30. The change reading's average precision is taken before the four fitted
+numbers, which belong to one classifier. Agreement with Dynamic World, not accuracy against ground truth. The test split is
+not an option.
+
+`--split learn` and `--split fresh` are the squares drawn by lot (data_tools/more_sites.py; docs/experiments.md, section AC), which
+are not part of the study's split. The fresh ones are for one last comparison; nothing is chosen by them.
 
 The first recipe is the one the others are set against. Output: logs/soft/compare_<name>_<split>.json, claims_<...>.{json,md}.
 """
@@ -40,6 +46,22 @@ ON = [  # what every recipe is compared on, fixed before the validation run (doc
 ]
 
 
+DRAWN = ("learn", "fresh")  # roles of data_tools/more_sites.py, not splits of the study
+
+
+def where(split: str):
+    """(sites, region of each, folder of their scenes)"""
+    if split in DRAWN:
+        from data_tools import more_sites as MS
+
+        sites = MS.names(split)
+        return sites, dict.fromkeys(sites, ""), MS.OUT
+    from evaluation.change_story_eval import regions
+    from fusion.train_fusion import load_splits
+
+    return sorted(load_splits()[split]), regions(), DATA
+
+
 def files_of(pattern: str, region: str, runs: int = 3) -> List[str]:
     """The weight files a pattern stands for at one site, one per run that exists ("a.pt&b.pt" for two read together)."""
     full = lambda p: p if os.path.isabs(p) else os.path.join(PROJECT_ROOT, p)  # noqa: E731
@@ -62,6 +84,7 @@ def site_rows(job) -> List[Dict]:
     from evaluation import classifier_benchmark as CB
     from evaluation.multidate_eval import _labels, fills_of, without_frame
     from fusion import eval_fusion as EF
+    from fusion import multidate as MD
     from fusion import train_fusion as TF
     from provenance import change_story as CS
     from semantics.train_classifier import predict_probs
@@ -73,9 +96,9 @@ def site_rows(job) -> List[Dict]:
         nets = [(name, run, [loaded[p] for p in f.split("&")]) for name, paths in recipes.items() for run, f in enumerate(paths)]
         for c in loaded.values():
             refuse_known_sites(c, aoi)
-        site = {k[1]: (s1, s2, without_frame(s1, s2, v)) for k, (s1, s2, v) in TF.load_store(DATA, [aoi]).items()}
+        site = {k[1]: (s1, s2, without_frame(s1, s2, v)) for k, (s1, s2, v) in TF.load_store(a["data"], [aoi]).items()}
         dates = sorted(d for d, v in site.items() if v[2].sum() > 500)
-        labels = {d: _labels(aoi, d, site[d][2]) for d in dates}
+        labels = {d: _labels(aoi, d, site[d][2], a["data"]) for d in dates}
         known: Dict = {}  # what each network said last, for the recipes that share it
 
         def read(cs, s1, s2, valid, vis=None, at=None):
@@ -98,7 +121,7 @@ def site_rows(job) -> List[Dict]:
             for level in a["levels"]:
                 hide = EF.level_mask(valid.shape, index[d], level)
                 hm = hide & valid
-                fill = fills_of(site, d, hide, (), ("regression",), layers=layers, robust=True).get("regression")
+                fill = fills_of(site, d, hide, (), ("regression",), layers=layers, robust=True, curved=a.get("curved", False)).get("regression") if MD.other_dates(list(site), d, min_gap=MD.SHARED_DAYS) else None
                 s2f = None if fill is None else np.where(hm[..., None], fill, s2).astype(np.float32)
                 for name, run, c in nets:
                     add(f"nofill_{level}", d, name, run, read(c, s1, s2, valid, ~hide, at=("nofill", level)), hm)
@@ -107,7 +130,7 @@ def site_rows(job) -> List[Dict]:
             known.clear()
         if len(dates) > 1:
             valid = np.logical_and.reduce([site[d][2] for d in dates])
-            first, last = _labels(aoi, dates[0], valid), _labels(aoi, dates[-1], valid)
+            first, last = _labels(aoi, dates[0], valid, a["data"]), _labels(aoi, dates[-1], valid, a["data"])
             sure = valid & (first != 255) & (last != 255)
             truth = sure & (first != last)
             if truth.sum() >= SE.MIN_CHANGED:
@@ -149,31 +172,52 @@ def write_claims(name: str, split: str) -> None:
                 "Agreement with Dynamic World, not accuracy against ground truth.\n")
 
 
+SEASONS = {"December to mid-March": lambda d: d[5:] >= "12-01" or d[5:] <= "03-15", "the rest of the year": lambda d: "03-15" < d[5:] < "12-01"}
+
+
+def write_seasons(name: str, split: str) -> None:
+    """The saved rows, one half of the year at a time. Most of the study's images are of 1 February, so this shows what a network
+    that learned from them is worth in the rest of the year. A description beside the claims, not one of them."""
+    with open(os.path.join(OUT, f"compare_{name}_{split}.json"), encoding="utf-8") as f:
+        res = json.load(f)
+    ref, out = next(iter(res["recipes"])), {}
+    for season, takes in SEASONS.items():
+        rows = [r for r in res["rows"] if r["on"] != "change" and takes(r["date"])]
+        if rows:
+            s = out[season] = summary(rows, ref=ref)
+            s.pop("change", None)
+            s["scenes"] = len({(r["aoi"], r["date"]) for r in rows})
+            print(f"\n{season}, {s['scenes']} scenes" + table({k: v for k, v in s.items() if k != "scenes"}, ref=ref))
+    with open(os.path.join(OUT, f"seasons_{name}_{split}.json"), "w", encoding="utf-8") as f:
+        json.dump({"split": split, "post_hoc": True, "recipes": res["recipes"], "seasons": out}, f)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=["score", "claims"])
-    ap.add_argument("--split", choices=["train", "val"], default="train")
+    ap.add_argument("part", choices=["score", "claims", "seasons"])
+    ap.add_argument("--split", choices=["train", "val", *DRAWN], default="train")
     ap.add_argument("--recipes", nargs="+", default=[], metavar="NAME=PATTERN")
     ap.add_argument("--name", default="", help="of the output file; the recipes' names by default")
     ap.add_argument("--sites", nargs="*", help="only these of the split, for a trial; written down only with a --name")
+    ap.add_argument("--curved", action="store_true", help="fill the gaps with the curved fit, as the web app does")
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--threads", type=int, default=3)
     a = ap.parse_args(argv)
-    if a.part == "claims":
-        return write_claims(a.name, a.split)
+    if a.part != "score":
+        return {"claims": write_claims, "seasons": write_seasons}[a.part](a.name, a.split)
     if not a.recipes:
         ap.error("part score needs --recipes")
-    from evaluation.change_story_eval import regions
     from fusion import train_fusion as TF
 
     recipes = dict(r.split("=", 1) for r in a.recipes)
     if a.split == "train" and not all("{region}" in p for p in recipes.values()):
         raise SystemExit("on the training split a recipe is scored region by region: its pattern needs {region}")
-    region = regions()
-    sites = sorted(s for s in TF.load_splits()[a.split] if not a.sites or s in a.sites)
-    keys = sorted((s, d) for s in sites for d in TF.list_scenes(DATA).get(s, []))
+    sites, region, data = where(a.split)
+    sites = [s for s in sites if not a.sites or s in a.sites]
+    there = TF.list_scenes(data)
+    keys = sorted((s, d) for s in sites for d in there.get(s, []))
     jobs = [(s, {n: files_of(p, region[s]) for n, p in recipes.items()}, {d: keys.index((s, d)) for k, d in keys if k == s},
-             {"threads": a.threads, "levels": LEVELS}) for s in sites]
+             {"threads": a.threads, "levels": LEVELS, "data": data, "curved": a.curved}) for s in sites if s in there]
     missing = sorted({f"{n} for {region[j[0]]}" for j in jobs for n, p in j[1].items() if not p})
     if missing:
         raise SystemExit(f"no weights: {missing}")
@@ -190,7 +234,7 @@ def main(argv=None):
         os.makedirs(OUT, exist_ok=True)
         path = os.path.join(OUT, f"compare_{a.name or '_'.join(recipes)}_{a.split}.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"split": a.split, "sites": len(sites), "post_hoc": True, "recipes": recipes, "summary": s, "rows": rows}, f)
+            json.dump({"split": a.split, "sites": len(jobs), "post_hoc": True, "curved": a.curved, "recipes": recipes, "summary": s, "rows": rows}, f)
         print("wrote", os.path.relpath(path, PROJECT_ROOT))
 
 

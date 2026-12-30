@@ -35,7 +35,7 @@ def test_pick_breaks_a_shared_middle_by_the_better_matched_clear_image():
 
 
 def test_the_other_fill_is_ranked_on_the_same_scene(tmp_path):
-    p = tmp_path / "logs" / "multidate" / "real_T2_val.json"
+    p = tmp_path / "logs" / "multidate" / "real_T5_val.json"
     p.parent.mkdir(parents=True)
     row = lambda a, fill, g: {"aoi": a, "date": "2020-01-01", "fill": fill, "model": {"psnr": 20 + g}, "gaussian_fill": {"psnr": 20}}  # noqa: E731
     obj = {"split": "val", "rows": [row("a", "regression", 3), row("b", "regression", 5), row("c", "regression", 1), row("a", "regression_past", 9)]}

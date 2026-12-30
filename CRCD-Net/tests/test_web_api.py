@@ -90,9 +90,9 @@ def _fake_backends(calls):
     return MT.Backends(gfill, load_fusion, ffill, load_clf, classify, rule)
 
 
-def _mask_fn(shape, fraction, seed):
-    m = np.zeros(shape, bool)
-    k = max(1, int(round(shape[0] * fraction)))
+def _mask_fn(valid, share, seed):
+    m = np.zeros(valid.shape, bool)
+    k = max(1, int(round(len(m) * share)))
     m[seed % 5: seed % 5 + k, 5: 5 + k] = True
     return m
 
@@ -110,7 +110,8 @@ def _logs(d):
         "downstream_bootstrap_model_vs_gaussian": {"gain": -0.027, "scene_ci95": [-0.05, 0.0], "p_gain_le_0": 0.96},
     }
     json.dump({"ckpt": "fusion\\weights\\exp\\e01_crcdnet_v2.pt", "split": "val", "n_scenes": 24,
-               "config": {"arch": "dual_unet", "depth": 4}, "levels": {"headline_25": lvl}},
+               "config": {"arch": "dual_unet", "depth": 4}, "levels": {"headline_25": lvl, "low_10": lvl},
+               "scenes": [{"aoi": VAL, "level": "headline_25", "hidden_frac": x} for x in (0.27, 0.32)]},
               open(os.path.join(d, "eval_e01_crcdnet_v2_val.json"), "w"))
     json.dump({"raw": {"split": "val", "fusion": ["fusion\\weights\\exp\\e01_crcdnet_v2.pt"], "scenes": [{}]},
                "aggregate": {"headline_25": {
@@ -583,6 +584,7 @@ def test_results_normalised_scrubbed_and_degrading(env):
     g = fe["levels"]["headline_25"]["gain"]["psnr"]
     assert g["mean"] == pytest.approx(0.41) and g["ci95"] == [0.21, 0.64]
     assert fe["levels"]["headline_25"]["downstream"]["gaussian_fill"] == pytest.approx(0.46)
+    assert fe["levels"]["headline_25"]["hidden"] == 0.295 and fe["levels"]["low_10"]["hidden"] is None
     lc = body["landcover"][0]["levels"]["headline_25"]
     assert {x["pipeline"] for x in lc["rows"]} == {"nofill", "gaussian"}
     assert lc["contrasts"][0]["diff"] == pytest.approx(-0.018) and lc["contrasts"][0]["p_le_0"] == pytest.approx(0.81)
@@ -667,6 +669,8 @@ def test_spa_route_and_app_registration(env):
     (dist / "assets" / "w.mjs").write_text("self.onmessage = () => {}")
     r = c.get("/app/assets/w.mjs")
     assert r.status_code == 200 and r.mimetype == "text/javascript"  # module workers need a JS MIME type
+    r = c.get("/app/assets/Explorer-OldBuild.js")  # asked for by a tab from before the last build
+    assert r.status_code == 404 and "reload" in r.get_json()["error"]
 
 
 def test_built_app_caching(env):
@@ -1005,3 +1009,21 @@ def test_the_comparison_and_the_change_page_have_their_own_default_classifier(tm
     assert CMP.resolve_checkpoint("classifier", None, cfg) == balanced
     monkeypatch.setenv(MT.ENV_CLASSIFIER, "x/own.pt")
     assert CMP.checkpoint_options("classifier", cfg)["default"] == "x/own.pt"
+
+
+def test_a_run_keeps_to_its_threads():
+    """numpy's and scikit-learn's threads are capped during a run, as PyTorch's are, and given back afterwards."""
+    pools = pytest.importorskip("threadpoolctl").threadpool_info
+    import torch
+
+    from backend.web.compare import limited_threads
+    from fusion.multidate import boosted_trees
+
+    boosted_trees()  # scikit-learn's own pool is there only once it is loaded
+    before, torch_before = {p["filepath"]: p["num_threads"] for p in pools()}, torch.get_num_threads()
+    assert len(before) >= 2
+    with pytest.raises(RuntimeError):
+        with limited_threads(2):
+            assert max(p["num_threads"] for p in pools()) <= 2 and torch.get_num_threads() == 2
+            raise RuntimeError("a run that fails gives them back too")
+    assert {p["filepath"]: p["num_threads"] for p in pools()} == before and torch.get_num_threads() == torch_before

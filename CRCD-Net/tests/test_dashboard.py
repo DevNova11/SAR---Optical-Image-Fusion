@@ -449,12 +449,23 @@ def test_real_checkpoints_load_and_run_on_synthetic_array(kind):
             assert np.allclose(r["filled"][~(hide & valid)], s2[~(hide & valid)])
 
 
-def test_real_make_cloud_mask_matches_evaluation_generator():
+def test_a_drawn_cloud_hides_the_share_it_is_asked_for():
     from fusion.train_fusion import random_hide_mask
 
-    m = MT.make_cloud_mask((80, 90), 0.3, seed=5)
-    ref = random_hide_mask(80, 90, np.random.default_rng(5), 0.3, 0.3)
-    assert m.dtype == bool and np.array_equal(m, ref) and 0.25 < m.mean() < 0.6
+    valid = np.ones((200, 210), bool)
+    valid[:, :13] = False  # an empty border is no part of the scene
+    for seed in range(12):
+        smaller = np.zeros(valid.shape, bool)
+        for share in np.arange(1, 13) / 20:
+            m = MT.drawn_cloud(valid, share, seed)
+            assert m.dtype == bool and (m & valid).sum() / valid.sum() == pytest.approx(share, abs=0.0025)
+            assert not (smaller & ~m).any()  # more cloud never uncovers anything: moving the slider only grows it
+            study = random_hide_mask(*valid.shape, np.random.default_rng(seed), share, share)
+            assert not (m & ~study).any() or (study & valid).mean() < share  # the evaluation's rectangles, the last one kept smaller
+            smaller = m
+    whole = random_hide_mask(200, 210, np.random.default_rng(5), 0.3, 0.3)
+    assert np.array_equal(MT.drawn_cloud(np.ones_like(valid), whole.mean(), 5), whole)  # its own share: the same cloud
+    assert not MT.drawn_cloud(np.zeros_like(valid), 0.3).any() and MT.drawn_cloud(valid, 1.0).mean() > 0.9  # nothing to hide; it gives up
 
 
 # ================================================================ leaflet map

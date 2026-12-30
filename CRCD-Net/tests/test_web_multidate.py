@@ -14,6 +14,7 @@ sys.path.insert(0, ROOT)
 from backend.web import multidate as MD  # noqa: E402
 from backend.web import results as R  # noqa: E402
 from backend.web.config import WebConfig  # noqa: E402
+from evaluation import stats as ST  # noqa: E402
 
 
 def _write(root, part, obj, after=""):
@@ -66,13 +67,13 @@ def test_numbers_are_copied_and_gains_counted(cfg, tmp_path):
     q = d["real"]["rows"][0]
     assert (q["id"], q["scenes_ahead"], q["study_psnr"], q["gain"]["ci"]) == ("regression", 4, 19.3, [1.9, 7.2])
     assert d["real"]["miou"]["regression"]["c01"] == pytest.approx(0.55) and d["real"]["miou"]["nofill"]["c01"] == pytest.approx(0.35)
-    left = [f"{p}_{MD.NAME}" for p in ("landcover", "change", "map")] + [f"fill_{MD.NAME}_{x}" for x in ("noframe", "stray25", "stray60")] + ["expect_T3", "near_T4", "near_T4_across", "several_T4", "claims"]
-    assert d["landcover"] is None and d["cloudy"] is None and d["missing"] == [f"logs/multidate/{x}_val.json" for x in left]
+    left = [f"{p}_{MD.NAME}" for p in ("landcover", "change", "map")] + [f"fill_{MD.NAME}_{x}" for x in ("noframe", "stray25", "stray60")] + ["expect_T5", "near_T5", "near_T5_across", "several_T5", "claims"]
+    assert d["landcover"] is None and d["cloudy"] is None and d["missing"] == [f"logs/multidate/{x}_val.json" for x in left] + ["logs/more/claims_fills_curved.json"]
     assert "never on the test sites" in d["note"] and not d["errors"]
 
 
 def test_the_foretold_psnr_stands_beside_the_measured_one(cfg, tmp_path):
-    p = tmp_path / "root" / "logs" / "multidate" / "expect_T3_val.json"
+    p = tmp_path / "root" / "logs" / "multidate" / "expect_T5_val.json"
     p.parent.mkdir(parents=True)
     one = {"n": 18, "expected": 26.8, "measured": 27.1, "bias": {"mean": -0.3}, "miss": {"mean": 1.1}, "within": 17 / 18, "margin": 2.5, "r": 0.9, "guess": 3.3}
     row = {"aoi": "a", "date": "2020-01-01", "level": "headline_25", "scope": "all", "dates": ["2019-01-01"], "expected": 30.0, "psnr": 31.5}
@@ -91,10 +92,10 @@ def test_what_an_image_of_the_same_days_adds(cfg, tmp_path):
     fills = {"far": {"psnr": 28.0}, "far_near": {"psnr": 29.1, "lead": lead(1.1), "lead_shown": lead(3.0), "told_off_by": 1.2},
              "copied": {"psnr": 25.0, "lead": lead(-2.4), "lead_shown": lead(-4.4)}}
     row = {"level": "headline_25", "fill": "far_near", "expected": 29.0, "psnr": 28.0}
-    (folder / "near_T4_val.json").write_text(json.dumps({"split": "val", "summary": {"headline_25": {"n": 4, "shown": 0.48, "fills": fills}},
+    (folder / "near_T5_val.json").write_text(json.dumps({"split": "val", "summary": {"headline_25": {"n": 4, "shown": 0.48, "fills": fills}},
                                                          "rows": [row, {**row, "psnr": 24.0}, {**row, "fill": "far", "psnr": 1.0}]}), encoding="utf-8")
     groups = [{"from": 0, "to": 10, "days": [2, 5, 10], **lead(3.1)}, {"from": 11, "to": 60, "days": [15, 45], **lead(0.4)}]
-    (folder / "near_T4_across_val.json").write_text(json.dumps({"split": "val", "summary": {"headline_25": {"n": 4, "by_days": groups}}}), encoding="utf-8")
+    (folder / "near_T5_across_val.json").write_text(json.dumps({"split": "val", "summary": {"headline_25": {"n": 4, "by_days": groups}}}), encoding="utf-8")
     d = MD.collect(cfg)
     got = d["near"]["headline_25"]
     assert (got["n"], got["shown"], got["scenes_ahead"], got["miss"], got["n_within"], got["margin"]) == (4, 0.48, 3, 1.2, 1, 2.5) and got["measured"] == 29.1
@@ -105,14 +106,38 @@ def test_what_an_image_of_the_same_days_adds(cfg, tmp_path):
 def test_several_images_and_the_verdicts(cfg, tmp_path):
     folder = tmp_path / "root" / "logs" / "multidate"
     folder.mkdir(parents=True)
-    images = [{"aoi": "a", "lead": 1.2}, {"aoi": "a", "lead": -0.1}, {"aoi": "b", "lead": 1.1}]
-    (folder / "several_T4_val.json").write_text(json.dumps({"split": "val", "summary": {"headline_25": {"lead": 0.73, "images": images}}}), encoding="utf-8")
+    images = [{"aoi": "a", "lead": 1.2}, {"aoi": "a", "lead": -0.1}, {"aoi": "b", "lead": 1.1}, {"aoi": "b", "lead": 0.004}]
+    (folder / "several_T5_val.json").write_text(json.dumps({"split": "val", "summary": {"headline_25": {"lead": 0.73, "images": images}}}), encoding="utf-8")
     claim = {"id": "map_real_c06", "name": "x", "metric": "mIoU", "mean_diff": 0.277, "aoi_ci": [-0.004, 0.34], "verdict": "suggestive", "n": 24, "n_sites": 6, "sites_ahead": 4}
     (folder / "claims_val.json").write_text(json.dumps({"split": "val", "families": {"land cover": [claim], "real clouds": [{**claim, "id": "other", "verdict": "real"}]}}), encoding="utf-8")
     d = MD.collect(cfg)
-    assert d["several"] == {"headline_25": {"images": 3, "places": 2, "lead": 0.73, "images_ahead": 2}}
+    assert d["several"] == {"headline_25": {"images": 4, "places": 2, "lead": 0.73, "images_ahead": 2}}  # +0.004 dB is no gain
+    assert MD.COUNTS_DB == ST.DEFAULT_MID["psnr"]
     assert d["claims"]["map_real_c06"] == {"value": 0.277, "ci": [-0.004, 0.34], "verdict": "suggestive", "n": 24, "n_sites": 6, "sites_ahead": 4}
     assert d["claims"]["other"]["verdict"] == "real" and not d["errors"]
+
+
+def test_the_places_drawn_by_lot(cfg, tmp_path):
+    folder = tmp_path / "root" / "logs" / "more"
+    folder.mkdir(parents=True)
+    cell = lambda x, ci=(0.1, 0.3): {"scenes": 40, "sites": 20, "gain": x, "ci": list(ci) if ci else None, "ahead": 0.725, "sites_ahead": 15}  # noqa: E731
+    d = {"split": "drawn", "level": "headline_25", "claims": [{"id": "multidate_gaussian", "verdict": "real"}], "said": {"scenes": 194, "within": 150 / 194, "margin_db": 2.5},
+         "seasons": {"validation": {"scenes": 24, "same": 16, "none": 4}, "drawn": {"scenes": 200, "same": 6, "none": 194}},
+         "groups": [{"places": "all", "multidate": cell(2.0), "study": cell(0.2), "v2": cell(0.1)}, {"places": "Forest", "multidate": cell(None, None), "study": cell(0.3), "v2": cell(0.2)},
+                    {"places": "set aside", "multidate": cell(1.9), "study": cell(0.2), "v2": cell(0.1)}]}
+    (folder / "claims_fills_curved.json").write_text(json.dumps(d), encoding="utf-8")
+    got = MD.collect(cfg)["elsewhere"]
+    assert (got["level"], got["n"], got["n_within"], got["margin"], got["verdicts"]) == ("headline_25", 194, 150, 2.5, {"multidate_gaussian": "real"})
+    first, second = got["places"]
+    assert got["seasons"]["validation"]["same"] == 16
+    assert first["name"] == "all" and first["multidate"] == {"value": 2.0, "ci": [0.1, 0.3], "n": 40, "n_sites": 20, "sites_ahead": 15, "scenes_ahead": 29}
+    assert second["multidate"]["value"] is None and second["multidate"]["ci"] is None and second["study"]["value"] == 0.3
+    assert got["aside"]["value"] == 1.9 and got["aside"]["scenes_ahead"] == 29  # and it is no kind of place of its own
+    (folder / "claims_fills_curved.json").write_text(json.dumps({**d, "groups": d["groups"][:2]}), encoding="utf-8")
+    assert MD.collect(cfg)["elsewhere"]["aside"] is None
+    (folder / "claims_fills_curved.json").write_text(json.dumps({**d, "split": "val"}), encoding="utf-8")  # they belong to no split
+    broken = MD.collect(cfg)
+    assert broken["elsewhere"] is None and broken["errors"][0]["file"] == "logs/more/claims_fills_curved.json"
 
 
 def test_the_scores_without_the_empty_borders_stand_beside_the_others(cfg, tmp_path):

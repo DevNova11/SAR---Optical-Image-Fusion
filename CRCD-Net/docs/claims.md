@@ -18,7 +18,7 @@ All numbers come from saved files via `evaluation/stats.py` (no compute). The so
 - Reconstruction is scored on synthetic clouds over cloud-free scenes.
 - The test split appears only in section P (Phase 5, run once after sign-off).
 
-Default setting: 25% synthetic cloud, hidden pixels, val, P2 protocol.
+Default setting: 25% synthetic cloud, hidden pixels, val, P2 protocol. A cloud level is the least a mask hides: whole rectangles are laid until it is passed, so 10, 25, 30 and 60% hide 16, 30, 35 and 62% of a validation scene on average.
 
 ## A. Reconstruction (fusion fill vs Gaussian fill)
 
@@ -381,7 +381,7 @@ The first numbers under real clouds. The masks and scenes were exported on 2026-
 Land-cover scores are **agreement with Dynamic World, not ground truth**.
 
 - **What holds.** The fill gain over the Gaussian fill (A1, +0.67 to +0.72 dB on synthetic val) survives real cloud shapes and a real cloudy acquisition at about the same size.
-  - Both methods lose about 2.3 dB of absolute PSNR on real scenes: Stage A s0 19.31 dB against 21.62 synthetic. Part of that is the larger masks, which hide 28–52% of each scene against 25% synthetic.
+  - Both methods lose about 2.3 dB of absolute PSNR on real scenes: Stage A s0 19.31 dB against 21.62 synthetic. Part of that is the larger masks, which hide 28–52% of each scene, 47% on average, against 25–34% and 30% for the synthetic ones. (Corrected 2026-12-30 16:15 from "against 25% synthetic".)
 - **What I got wrong.** I expected the gain on real scenes to shrink to +0.0 to +0.5 dB, with at least one seed's CI including 0. It did not shrink.
 - **Land cover.** The advice not to fill before classifying holds in direction, and it may be larger under real mask shapes than on synthetic val (+0.020, noise). It is only suggestive, and the second mask draw shrinks it to noise. I expected ±0.05; two of six contrasts fall outside.
 - **Where it fails.** The four worst scenes are the four `dubai_islands_v2` pairs (6.5–11.5 dB). Averaged over seeds, the model loses to the Gaussian fill on three of them: the two with under 35% cover and the two with a 10-day gap, which share one scene. In transplant mode it also loses on three scenes, all Dubai. (Corrected 2026-12-08 17:11 from "the model loses on all four".)
@@ -427,7 +427,9 @@ After the one test run, three recipe changes were tried on the Stage A winner (D
 
 The study's fill sees one date: the cloudy image, its radar and the visible ground around the gap. The **multi-date fill** (`fusion/multidate.py`) also sees the place on other dates. It has no trained weights: inside each scene a ridge regression learns, on the visible ground, how today's image follows from the other dates and today's radar, and is then applied under the cloud. It uses more information than the study's fill, so these rows do not say that the study's network is a poor use of *its* inputs. (Letter U, not T: T1 to T11 are the predictions of Phase 5.)
 
-Verdicts by the same rule as above, computed by `evaluation/multidate_claims.py` from the saved rows (`logs/multidate/claims_val.{json,md}`; AOI-cluster bootstrap, Holm within each of four families: drawn clouds 7 claims, real clouds 2, images of the same days 4, land cover 9). 24 scenes at 6 sites, 18 where only earlier dates count. The families were put together after the results were known.
+**These rows are of the first version, the straight line.** Since 2026-12-30 the web app fills with a relation that may bend; section Z has the same rows for that one.
+
+Verdicts by the same rule as above, computed by `evaluation/multidate_claims.py` from the saved rows (`logs/multidate/claims_straight_val.{json,md}`; AOI-cluster bootstrap, Holm within each of four families: drawn clouds 7 claims, real clouds 2, images of the same days 4, land cover 9). 24 scenes at 6 sites, 18 where only earlier dates count. The families were put together after the results were known.
 
 | # | claim | diff | AOI 95% CI | verdict |
 |---|---|---|---|---|
@@ -456,7 +458,8 @@ Land-cover scores are **agreement with Dynamic World, not ground truth**. For th
 - **The fill can say how good it is.** Its own misfit on the visible ground tells the PSNR under a drawn 25% cloud to 1.04 dB on average [0.69, 1.46], within 2.5 dB in 23 of 24 scenes. Under real clouds this cannot be checked: the nearest clear image is another day's, and the estimate lies 3.3 dB above what is measured against it.
 - **What it does not do.** It shows the ground as the other dates know it. New built-up ground under a cloud is mostly lost: 24% is found, against 62% on the true image (class-balanced classifier). The updated map finds 23% of the changed ground, and 9% with earlier dates only.
 - **What I got wrong.** Other dates that are cloudy too cost more than I expected. A network was to add +0.3 to +1.0 dB and added 0.11. I expected images up to six months away to help by 0.5 dB or more; from 75 days on they add 0.1 to 0.2 dB, and between 11 and 74 days there are only 3 pairs to go by. And I first decided that only the clearest image of the same days should count, from one image at one site; three of four images say the opposite (U11).
-- **Not covered.** The test split (spent), any site outside India and the UAE, a monsoon series in which every date is cloudy, and U11 beyond two places. The haze step was chosen on simulated haze and two real scenes, the class-balanced classifier on val.
+- **One season.** 20 of the 24 validation images are of a 1 February. On 16 of the 24 validation scenes all other dates are of the same time of year (within 30 days), on 4 none is. Those four gain as much (+6.8 dB), but they are two sites. Section Y measures the fill with one date from another part of the year at 97 places drawn by lot: +3.97 dB.
+- **Not covered.** The test split (spent), a monsoon series in which every date is cloudy, and U11 beyond two places. The haze step was chosen on simulated haze and two real scenes, the class-balanced classifier on val.
 
 ## V. Post hoc (2026-12-29): where a place changed, and how likely that is (val only; details in experiments.md section V)
 
@@ -531,3 +534,65 @@ The table is a record, not a family of verdicts. Where it says "new regions", th
 - **Which change to believe in a new region.** At 30% or more, 63% of what is called new built-up land had changed for Dynamic World too, and 28% of what is called a swap between farmland and forest. The other kinds are too rare at most sites to give a share that means much.
 - **What was expected and did not come.** The new recipe was to gain 0.005 to 0.02 mIoU, and pairs of dates 0.02 to 0.05 AP; both lost. The pair was thought not to be enough, and was.
 - **Not covered.** The test split. A second seed of any new recipe. Places outside India and the United Arab Emirates.
+
+## Y. Post hoc (2026-12-30): 100 places drawn by lot (details in experiments.md section AC)
+
+The sites of the study were picked by hand, with many towns and little bare ground or open water, and 90 of the 116 images of its training and validation sites are of a 1 February. So 100 squares of 4.4 km were drawn by lot in South Asia and Arabia, 16 to 24 for each of the five land covers, each with two clear dates from different parts of the year (`evaluation/more_sites.json`; draw fixed before any image was seen). No network had seen them when this was measured. Drawn cloud of 25%, hidden pixels only. The multi-date fill is the straight line of section U. One family of four, Holm; `python -I evaluation/more_eval.py claims`, `logs/more/claims_fills.{json,md}`.
+
+| # | claim | diff | 95% CI over places | verdict |
+|---|---|---|---|---|
+| Y1 | the study's network (mean of its 3 seeds) vs the Gaussian fill, PSNR, 200 scenes at 100 places | +0.53 dB | [+0.41, +0.66] | **real** |
+| Y2 | the web app's network *v2* (mean of its 3 seeds) vs the Gaussian fill, same scenes | +0.61 dB | [+0.48, +0.75] | **real** |
+| Y3 | the multi-date fill with one other date vs the Gaussian fill, 194 scenes at 97 places | +3.97 dB | [+3.45, +4.52] | **real** |
+| Y4 | the multi-date fill with one other date vs the study's network, same scenes | +3.45 dB | [+2.95, +3.99] | **real** |
+
+- **What holds.** Both fills keep their lead at places nobody chose, for every kind of land cover: the study's network by +0.28 dB (bare ground) to +1.22 dB (water), the multi-date fill by +2.81 dB (farmland) to +6.14 dB (water). The network's lead does not shrink with the distance to its training sites (+0.55 dB within 200 km, +0.54 dB beyond 400 km).
+- **What it does not say.** It does not overturn the leave-one-region-out result of section A (+0.17 to +0.29 dB, not established): there a whole region is missing from training, here all six regions are in it. Nor does it reach beyond South Asia and Arabia.
+- **How far U1 reaches.** The multi-date fill gained +6.60 dB on validation. There it has up to three other dates, and on 16 of the 24 scenes all of them are of the same time of year. From the nearest one alone it was +5.18 dB, and here, with one date from another part of the year, it is +3.97 dB (+4.50 dB with the curved fit of section Z). For a place of one's own the last number is the one to expect.
+- **Its own estimate** of the PSNR lay within 2.5 dB of the measured value on 85% of the 194 scenes.
+- **Land cover there** (described, not tested; the web app's classifier c06, 75 of the squares, 150 scenes). On clear images 0.70 mIoU against Dynamic World, against 0.75 on validation. Under a 25% cloud 0.66 after the multi-date fill and 0.50 with the gap left open: +0.163 [+0.113, +0.214] over 73 places. So U12 holds with one date of another season too, except where forest is the main cover (12 places, −0.013 [−0.103, +0.066]). The classifier is weakest on farmland (IoU 0.49) and forest (0.57), and takes one for the other.
+- **Do 75 more places to learn from improve the land cover? Not reliably, so they were not adopted** (AC.2; the 25 training sites, each read by networks that never saw its region, two seeds, one family of six). With the squares the web app's recipe reaches 0.817 mIoU on clear images against 0.768 without (+0.048 [−0.026, +0.126], suggestive), and 0.769 against 0.740 after the fill of a 25% cloud (+0.028 [−0.049, +0.115], noise). It is ahead at 8 and 10 of the 25 sites; the rule fixed beforehand asked for 17. Almost all of the gain comes from one site (+0.003 on clear images without it): the farmland of rural Punjab, which the network without the north-west takes for forest half of the time. In the Cauvery delta the squares make the same mistake more frequent, from 37% of the farmland to 73%. `logs/soft/claims_ac2_train.{json,md}`
+  - Read together, the old and the new network come closer: +0.055 mIoU [+0.006, +0.116] on clear images at 18 of 25 sites, +0.052 [+0.006, +0.113] after the 25% fill at 15 of 25 (both suggestive). That is still two sites short of the same rule, so this was not adopted either (AC.2b, `logs/soft/claims_ac2b_train.{json,md}`).
+
+## Z. Post hoc (2026-12-30): the fill from other dates with a curved fit (val and places drawn by lot; details in experiments.md section AD)
+
+The fill of section U draws a straight line from the other dates to today's image. From one season to another that relation bends: fields turn green while forest and roofs stay as they are. The **curved fit** (`curved=True` in `fusion/multidate.py`) takes the mean of smooth curves and of small decision trees, both fitted to the same visible pixels, and gives the haze around a cloud inputs of its own, which are left out of the fill. Nothing is trained beforehand here either, and where fewer than 25,000 pixels are visible the fit stays straight.
+
+Its settings were chosen on the 25 training sites and on 75 of the squares of section Y. The other 25 squares and the validation sites were read once, with the code frozen and the rule written down before: adopted if it gains at least 0.10 dB on the 25 squares, at least suggestive, and loses no more than 0.10 dB on validation, drawn or real. The rule is met, and the web app has filled this way since. One family of three, Holm; `python -I evaluation/multidate_claims.py`, `logs/multidate/claims_val.{json,md}`.
+
+| # | claim | diff | 95% CI over places | verdict |
+|---|---|---|---|---|
+| Z1 | curved vs straight fit, PSNR, 25 squares that nothing was chosen on (48 scenes at 24 places), one other date, drawn 25% cloud | +0.36 dB | [+0.22, +0.53] | **real** |
+| Z2 | the same on the 6 validation sites (24 scenes), all other dates | +0.33 dB | [+0.01, +0.72] | suggestive |
+| Z3 | the same under the 24 real clouds | +0.35 dB | [+0.01, +0.70] | suggestive |
+
+**The rows of sections U and Y again, with the curved fit.** Same scenes, clouds, families and rule; no decision hung on them. U6 is missing: its network was trained on top of the straight fill. The places drawn by lot include the 75 its settings were chosen on; on the 25 others it gains +4.66 dB over the Gaussian fill, where the straight fit gains +4.30.
+
+| row | what | straight fit | curved fit | 95% CI, curved | verdict, curved |
+|---|---|---|---|---|---|
+| U1 | vs the Gaussian fill, drawn 25% cloud | +6.60 dB | +6.94 dB | [+4.63, +9.25] | **real** |
+| U2 | vs the study's fill | +5.92 dB | +6.25 dB | [+4.07, +8.39] | **real** |
+| U3 | U1 with earlier dates only (18 scenes) | +5.95 dB | +6.33 dB | [+3.96, +8.71] | **real** |
+| U4 | U1 when the other dates are cloudy too (25% / 60%) | +5.55 / +3.27 dB | +5.78 / +3.31 dB | [+4.03, +7.37] / [+2.05, +4.92] | **real** / **real** |
+| U5 | the radar's share | +0.16 dB | +0.37 dB | [+0.13, +0.65] | **real** |
+| U7 | 24 real clouds: vs the Gaussian fill / vs the study's fill | +4.81 / +4.11 dB | +5.16 / +4.46 dB | [+2.78, +8.12] / [+2.09, +7.82] | **real** / **real** |
+| U8 | with vs without an image 2 to 10 days away (25% / 60%) | +1.11 / +1.07 dB | +1.25 / +1.05 dB | [+0.80, +1.73] / [+0.72, +1.38] | **real** / **real** |
+| U9 | U8 on the ground it shows | +3.04 dB | +3.32 dB | [+2.69, +4.05] | **real** |
+| U10 | that image pasted in as it is, same ground | −4.39 dB | −4.54 dB | [−6.78, −2.06] | **real** (worse) |
+| U11 | all images of the same days at once vs the clearest one only (4 images at 2 places; 25% / 60%) | +0.84 / +1.04 dB | +0.60 / +0.79 dB | – | no test: 2 places |
+| U12 | land cover after the fill vs gap left open, 25% (class-balanced / the study's classifier) | +0.244 / +0.191 | +0.247 / +0.194 | [+0.066, +0.301] / [+0.083, +0.245] | **real** / **real** |
+| U13 | U12 under real clouds | +0.277 / +0.161 | +0.286 / +0.180 | [+0.021, +0.351] / [+0.036, +0.231] | **real** / **real** (was suggestive / suggestive) |
+| U14 | the updated map vs our map after the fill (25% / real clouds) | +0.110 / +0.193 | +0.108 / +0.183 | [+0.059, +0.205] / [+0.109, +0.240] | **real** / **real** |
+| U15 | the updated map vs the old maps alone (25% / real clouds) | +0.008 / −0.010 | +0.008 / −0.011 | [+0.005, +0.041] / [−0.024, +0.020] | negligible / noise |
+| U16 | U15 with earlier dates only, 25% (18 scenes) | +0.070 | +0.067 | [+0.009, +0.130] | **real** |
+| Y3 | 97 places drawn by lot, one other date: vs the Gaussian fill | +3.97 dB | +4.50 dB | [+3.95, +5.06] | **real** |
+| Y4 | Y3 vs the study's fill | +3.45 dB | +3.98 dB | [+3.46, +4.52] | **real** |
+
+- **What holds.** A closer image at places that had no part in any choice, at 21 of 24 of them and on 43 of 48 scenes. Every lead of section U over another fill stays and is a little larger. The radar image is worth more to the curves than to the line (+0.37 against +0.16 dB).
+- **What holds only in part.** On validation the gain is as large but not established: 4 of 6 sites are ahead, with drawn and with real clouds. Under drawn clouds most of it comes from Nagarjuna Sagar (+1.13 dB) and Dubai (+0.65), under real ones from Madikeri (+1.11) and again Nagarjuna Sagar (+0.64).
+- **Where it gains.** More on ground whose class in Dynamic World is another one than on the nearest other date: +0.78 dB there, at all 6 sites, and +0.15 dB elsewhere, at 3 of 6 (25% cloud; +0.75 and +0.20 at 60%; described, not tested). But that ground is 3% of the gap, and only a third of the squared error the curves take away lies on it; two thirds lie on ground that kept its class. New buildings are missed as before all the same: 24% of the new built-up ground is found, against 62% on the true image.
+- **What it does not do: better maps.** After the curved fit the land-cover map agrees with Dynamic World by +0.002 mIoU more under a drawn cloud, by +0.011 under real ones and by +0.004 [−0.002, +0.011] at 73 of the places drawn by lot. The updated map stays the same. The two rows U13 are now real by the rule, but an exact sign-flip test over the 6 sites does not agree (p = 0.16 and 0.09, unadjusted), and the weak spots are the old ones: at Mandya and Telangana the gap left open does as well with the class-balanced classifier (−0.04 and −0.02 mIoU), and Dubai carries much of the mean (without it +0.125 [+0.000, +0.204]).
+- **Its own estimate is no better than before** and a little too hopeful: under a drawn 25% cloud on validation it is 1.33 dB off on average (1.04 with the straight line), 0.55 dB too high, and within 2.5 dB on 22 of 24 scenes (23 with the line). At the places drawn by lot it is within 2.5 dB on 167 of 194 scenes (164 with the line).
+- **What I expected**, written before the check: +0.4 to +0.9 dB on the squares (it is +0.36, less), 0 to +0.3 dB on validation (+0.33, a little more), +0.3 to +1.0 dB under real clouds (+0.35, the low end). The first trials had promised more: +0.59 dB on the 75 squares its settings were chosen on.
+- **What it costs.** 2.7 to 3.3 seconds a scene on four threads instead of 0.4 to 0.9.
+- **What is used up.** The 25 squares. A next version of this fill needs places nobody has looked at.

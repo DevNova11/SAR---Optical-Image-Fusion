@@ -1,6 +1,6 @@
 // The multi-date fill's saved scores in words and chart rows (Evaluation, Home). Pure, so it is unit-tested. Every
 // sentence follows the numbers: where a gain is not clear, it says so.
-import type { MapScore, Multidate, MultidateRow, SiteGain } from './api'
+import type { DrawnGain, MapScore, Multidate, MultidateRow, SiteGain } from './api'
 import { fmtNum, fmtPct, fmtSigned, isNum } from './format'
 
 /** The fill the Explorer runs, as the scoring names it. */
@@ -171,6 +171,71 @@ export function spanLabel(from: number, to: number): string {
   return `${at(from)} to ${at(to)} ${unit}`
 }
 
+/** Dynamic World's classes as the main cover of a place. */
+const COVER: Record<string, string> = { Forest: 'Forest', Agriculture: 'Farmland', Urban: 'Built‑up', 'Bare Land': 'Bare ground', Water: 'Water' }
+const everywhere = (md: Multidate | null | undefined) => md?.elsewhere?.places.find((p) => p.name === 'all')
+
+/** The places drawn by lot: all of them, with the study's fill beside it, then the multi-date fill by the main cover of the place. */
+export function elsewhereRows(md: Multidate | null | undefined): { id: string; label: string; sub: string; gain: DrawnGain }[] {
+  const all = everywhere(md)
+  if (!all || !isNum(all.multidate.value)) return []
+  const by = md!.elsewhere!.places.filter((p) => COVER[p.name] && isNum(p.multidate.value))
+  return [
+    { id: MULTIDATE, label: 'Multi‑date fill', sub: `${all.multidate.n_sites} places with a second date`, gain: all.multidate },
+    ...(isNum(all.study.value) ? [{ id: STUDY, label: 'The study’s fill', sub: `all ${all.study.n_sites} places`, gain: all.study }] : []),
+    ...by.map((p) => ({ id: p.name, label: COVER[p.name], sub: `multi‑date fill, ${p.multidate.n_sites} places`, gain: p.multidate })),
+  ]
+}
+
+export function elsewhereClaim(md: Multidate | null | undefined): string | null {
+  const g = everywhere(md)?.multidate
+  if (!g || !isNum(g.value)) return null
+  if (!clear(g)) return `With one other clear date the multi‑date fill gains ${db(g.value)} on the Gaussian fill there, but its interval reaches zero.`
+  return `With one other clear date the multi‑date fill comes ${fmtNum(g.value)} dB closer to the true image there than the Gaussian fill, and closer on ${g.scenes_ahead} of ${g.n} scenes.`
+}
+
+/** One sentence for somebody about to fill a place of their own, where nothing can be scored beforehand. */
+export function expectAnywhere(md: Multidate | null | undefined): string | null {
+  const g = everywhere(md)?.multidate
+  return clear(g) && isNum(g?.value) ? `At ${g.n_sites} places drawn by lot in South Asia and Arabia, one other clear date was enough for the multi‑date fill to gain ${fmtNum(g.value)} dB on the Gaussian fill.` : null
+}
+
+const lessOrAsMuch = (here: number, there: number) => (here < there ? 'Less than at the study’s sites' : 'As much as at the study’s sites')
+
+/** What the chart of these places cannot show: why the gain is another one than on the validation sites, what our network does
+ *  there, and whether the fill's own estimate holds. */
+export function elsewhereReadings(md: Multidate | null | undefined): { title: string; text: string }[] {
+  const e = md?.elsewhere
+  const all = everywhere(md)
+  if (!e || !all || !isNum(all.multidate.value)) return []
+  const out: { title: string; text: string }[] = []
+  const rows = md?.fill?.[e.level]?.rows
+  const [there, one] = [rowOf(rows, MULTIDATE)?.gain.value, rowOf(rows, 'regression_1')?.gain.value]
+  const [val, here] = [e.seasons?.validation, e.seasons?.drawn]
+  if (isNum(there) && val && here && val.same > val.scenes / 2 && here.none > 0.9 * here.scenes)
+    out.push({
+      title: lessOrAsMuch(all.multidate.value, there),
+      text: `There the fill gains ${db(there)} from up to three other dates${isNum(one) ? ` and ${db(one)} from the nearest alone` : ''}. On ${val.same} of the ${val.scenes} scenes all of them show the same time of year. Here it has one, from another part of the year.`,
+    })
+  const aside = e.aside
+  if (aside && isNum(aside.value))
+    out.push({
+      title: 'On the places kept aside',
+      text: `The fill’s settings were chosen on ${all.multidate.n_sites - aside.n_sites} of these places. On the ${aside.n_sites} kept aside for a last check it gains ${db(aside.value)}${interval(aside)}, closer on ${aside.scenes_ahead} of ${aside.n} scenes.`,
+    })
+  if (isNum(all.study.value))
+    out.push({
+      title: clear(all.study) ? 'The study’s fill gains here too' : 'The study’s fill gains little here',
+      text: `${db(all.study.value)}${interval(all.study)} over the Gaussian fill, closer on ${all.study.scenes_ahead} of ${all.study.n} scenes. It has only radar and the ground around the gap to go by.`,
+    })
+  if (e.n > 0 && isNum(e.margin))
+    out.push({
+      title: e.n_within >= 0.8 * e.n ? 'Its own estimate holds' : 'Its own estimate is less sure here',
+      text: `The PSNR it expects lay within ${fmtNum(e.margin, 1)} dB of the measured one on ${e.n_within} of ${e.n} scenes.`,
+    })
+  return out
+}
+
 /** What one more image adds to the fill where it shows the ground, by how far from the day it was taken. The first group is
  *  what the search for the newest image fetches. */
 export function sameDaysRows(md: Multidate | null | undefined): { id: string; label: string; pairs: number | null; gain: SiteGain; ahead: number | null }[] {
@@ -229,10 +294,10 @@ export function cloudyReading(md: Multidate | null | undefined): { title: string
   const habit = 'The other dates are mostly from the same month of other years, so a place that changes fast will gain less.'
   if (!some || !isNum(some.value))
     return { title: 'The easy part of the problem', text: `The other dates are clear images. A place that is rarely clear will gain less. ${habit}` }
-  const more = most && isNum(most.value) ? `, and with 60% of each ${db(most.value)}${interval(most)}` : ''
+  const more = most && isNum(most.value) ? `, and with at least 60% of each ${db(most.value)}${interval(most)}` : ''
   return {
     title: 'If the other dates are cloudy too',
-    text: `Every other date above is clear. With a quarter of each under cloud as well, the gain at 25% cloud is ${db(some.value)}${interval(some)}${more}. ${habit}`,
+    text: `Every other date above is clear. With at least a quarter of each under cloud as well, the gain at 25% cloud is ${db(some.value)}${interval(some)}${more}. ${habit}`,
   }
 }
 
@@ -301,9 +366,10 @@ export function updatedReadings(md: Multidate | null | undefined): { id: string;
   return out
 }
 
-type HomeRow = { id: string; label: string; sub: string; value: number; ci: [number, number] | null }
+export type HomeRow = { id: string; label: string; sub: string; value: number; ci: [number, number] | null }
 
-/** Home's chart: the multi-date fill under drawn and under real clouds, to stand above the fusion fill's rows. */
+/** Home's chart: the multi-date fill under drawn clouds, under real ones and at the places drawn by lot, to stand above the
+ *  fusion fill's rows. */
 export function homeDateRows(md: Multidate | null | undefined, level = 'headline_25'): HomeRow[] {
   const row = (id: string, label: string, g: SiteGain | undefined): HomeRow[] =>
     g && isNum(g.value)
@@ -312,7 +378,22 @@ export function homeDateRows(md: Multidate | null | undefined, level = 'headline
   return [
     ...row('dates-val', 'Multi‑date fill, drawn clouds', rowOf(md?.fill?.[level]?.rows, MULTIDATE)?.gain),
     ...row('dates-real', 'Multi‑date fill, real clouds', md?.real?.rows.find((r) => r.id === MULTIDATE)?.gain),
+    ...row('dates-lot', 'Multi‑date fill, places drawn by lot', everywhere(md)?.multidate).map((r) => ({ ...r, sub: `${r.sub}, one other date` })),
   ]
+}
+
+/** The fusion fill at the same places, for the same chart. */
+export function homeLotRow(md: Multidate | null | undefined): HomeRow[] {
+  const g = everywhere(md)?.study
+  if (!g || !isNum(g.value)) return []
+  return [{ id: 'lot', label: 'Fusion fill, places drawn by lot', sub: `${g.n} scenes, mean of three runs`, value: g.value, ci: g.ci && isNum(g.ci[0]) && isNum(g.ci[1]) ? [g.ci[0], g.ci[1]] : null }]
+}
+
+/** Do both fills keep their gain where nobody chose the place? Null before that was scored, or where one does not. */
+export function homeLotSentence(md: Multidate | null | undefined): string | null {
+  const all = everywhere(md)
+  if (!all || !clear(all.study) || !clear(all.multidate)) return null
+  return `At ${all.study.n_sites} places drawn by lot in South Asia and Arabia the fusion fill gains ${fmtNum(all.study.value)} dB. At the ${all.multidate.n_sites} of them with a second date the multi‑date fill gains ${fmtNum(all.multidate.value)} dB.`
 }
 
 /** What the other dates are worth against the study's fill, and what they cannot do. Null before it was scored. */

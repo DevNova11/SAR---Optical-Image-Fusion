@@ -6,6 +6,9 @@ import { turnTo } from './place'
 export const PAGES = ['overview', 'live', 'explorer', 'provenance', 'change', 'results'] as const
 export type Page = (typeof PAGES)[number]
 
+/** What somebody may type who goes by the menu, where the page of results is called Evaluation. */
+const ALSO: Record<string, Page> = { evaluation: 'results' }
+
 export interface Route {
   page: Page
   params: Record<string, string>
@@ -15,7 +18,7 @@ export function parseHash(hash: string): Route {
   const raw = hash.replace(/^#\/?/, '')
   const [path, query = ''] = raw.split('?')
   const name = path.split('/')[0]
-  const page: Page = (PAGES as readonly string[]).includes(name) ? (name as Page) : 'overview'
+  const page: Page = (PAGES as readonly string[]).includes(name) ? (name as Page) : (ALSO[name] ?? 'overview')
   const params: Record<string, string> = {}
   new URLSearchParams(query).forEach((v, k) => {
     params[k] = v

@@ -9,6 +9,7 @@ import {
   isP1Run,
   landcoverAnswer,
   landcoverClaim,
+  levelNote,
   type MapRun,
   mapRuns,
   pColumn,
@@ -163,6 +164,13 @@ describe('the sentence over the gain chart', () => {
     expect(borderNote(at([[0.67, 0.68], [0.72, 0.66], [0.68, 0.66]]), 'high_60')).toBeNull()
     expect(borderNote(at([[0.84, 0.63]]), 'low_10')).toBeNull()
     expect(borderNote(null, 'high_60')).toBeNull()
+  })
+
+  it('says what a cloud level really hides', () => {
+    const run = (hidden?: number | null) => ({ ...ev('a', 0.5), levels: { headline_25: { ...ev('a', 0.5).levels.headline_25, hidden } } })
+    expect(levelNote([run(), run(0.3004)], 'headline_25')).toBe('The cloud cover is a minimum: at 25% the drawn clouds hide 30% of a scene on average.')
+    expect(levelNote([run(null), run()], 'headline_25')).toBeNull()
+    expect(levelNote([run(0.3)], 'low_10')).toBeNull()
   })
 
   it('reads the site-level interval, not the narrower one over scenes', () => {

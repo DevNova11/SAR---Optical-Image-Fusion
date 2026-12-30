@@ -2,7 +2,7 @@
 
 Every number is copied from the `summary` that evaluation/multidate_eval.py wrote to logs/multidate/; nothing is
 recomputed, only the scenes and sites that gain are counted. Post hoc: made after the study's one test run, scored on
-the validation sites only, never on the test sites.
+the validation sites (and, under `elsewhere`, on squares that belong to no split), never on the test sites.
 
     fill       fill_<NAME>_val.json        reconstruction under the study's drawn clouds, per level (and, as
                fill_<NAME>_noframe_val.json, with the empty borders of the exports treated as missing data)
@@ -12,11 +12,13 @@ the validation sites only, never on the test sites.
     map        map_<NAME>_val.json         the map under the cloud: older Dynamic World maps, a classifier, and both
                                            together (semantics/updated_map.py)
     cloudy     fill_<NAME>_stray<25|60>_val.json  the fill at 25% cloud when every other date is that cloudy as well
-    expect     expect_T3_val.json          the PSNR the fill foretells itself, against the measured one
-    near       near_T4_val.json            the fill with one more image, taken a few days from the day itself, and
-               near_T4_across_val.json     what such an image is worth the further away it was taken
-    several    several_T4_val.json         all images of the same days at once, against the clearest of them alone
+    expect     expect_<NAME>_val.json      the PSNR the fill foretells itself, against the measured one
+    near       near_<NAME>_val.json        the fill with one more image, taken a few days from the day itself, and
+               near_<NAME>_across_val.json what such an image is worth the further away it was taken
+    several    several_<NAME>_val.json     all images of the same days at once, against the clearest of them alone
     claims     claims_val.json             the verdicts of the study's rule (evaluation/multidate_claims.py)
+    elsewhere  ../more/claims_fills_curved.json   the fills at 100 places drawn by lot, which belong to no split and which no network
+                                           has seen (evaluation/more_eval.py)
 
 An absent file is listed under ``missing`` and a broken one under ``errors``; the page never fails on either.
 """
@@ -29,18 +31,21 @@ from typing import Any, Dict, List, Optional
 
 from backend.web.config import WebConfig
 
-NAME = "T2"  # the scored set the page shows: the fill as the apps run it, with the haze step
+NAME = "T5"  # the scored set the page shows: the fill as the apps run it, the curved fit with its haze step (section AD)
 PARTS = ("fill", "real", "landcover", "change", "map")
-NO_FRAME = "fill_no_frame"  # fill_T_noframe_val.json: the empty borders of the exports as missing data
+NO_FRAME = "fill_no_frame"  # fill_<NAME>_noframe_val.json: the empty borders of the exports as missing data
 CLOUDY = {"headline_25": "stray25", "high_60": "stray60"}  # cloud of the other dates -> the run it was scored in
 CHANGE_KIND = "first_last"  # the study's main pairing: a site's first and last date
-NOTE = ("Post hoc: made after the study's one test run and scored on the validation sites only, never on the test sites. "
+COUNTS_DB = 0.1  # a smaller gain in PSNR counts as none, as in the study's verdicts (evaluation/stats.py DEFAULT_MID)
+NOTE = ("Post hoc: made after the study's one test run and scored on the validation sites and on places of no split, never on the test sites. "
         "The study's fill sees one date only; this one sees every other clear date of the site.")
 FILES = {**{p: f"{p}_{{}}" for p in PARTS}, NO_FRAME: "fill_{}_noframe", **{f"cloudy_{lv}": f"fill_{{}}_{run}" for lv, run in CLOUDY.items()},
-         "expect": "expect_T3", "near": "near_T4", "near_across": "near_T4_across", "several": "several_T4", "claims": "claims"}
+         "expect": "expect_{}", "near": "near_{}", "near_across": "near_{}_across", "several": "several_{}", "claims": "claims", "elsewhere": None}
 
 
 def _path(cfg: WebConfig, part: str) -> str:
+    if part == "elsewhere":
+        return os.path.join(cfg.logs_dir, "more", "claims_fills_curved.json")
     return os.path.join(cfg.logs_dir, "multidate", f"{FILES[part].format(NAME)}_val.json")
 
 
@@ -167,9 +172,9 @@ def _across(d: Dict) -> Dict:
 
 def _several(d: Dict) -> Dict:
     """{level: by how much the fill from all images of the same days leads the one from the clearest alone}; `images_ahead`
-    counts the images that gain, on average over their clouds."""
+    counts the images that gain at least COUNTS_DB, on average over their clouds."""
     return {lv: {"images": len(t["images"]), "places": len({i["aoi"] for i in t["images"]}), "lead": _num(t.get("lead")),
-                 "images_ahead": sum((_num(i.get("lead")) or 0) > 0 for i in t["images"])} for lv, t in d["summary"].items()}
+                 "images_ahead": sum((_num(i.get("lead")) or 0) >= COUNTS_DB for i in t["images"])} for lv, t in d["summary"].items()}
 
 
 def _claims(d: Dict) -> Dict:
@@ -178,8 +183,25 @@ def _claims(d: Dict) -> Dict:
                       "n_sites": r.get("n_sites"), "sites_ahead": r.get("sites_ahead")} for v in d["families"].values() for r in v}
 
 
+def _elsewhere(d: Dict) -> Dict:
+    """{level, places: [{name, multidate, study, v2: gain over the Gaussian fill}] (everywhere first, then by kind of place), n and
+    n_within of the scenes the fill foretold within `margin`, verdicts, seasons: how many scenes have only (`same`) or no (`none`)
+    other dates of their own time of year, here (`drawn`) and on the validation sites, aside: the gain at the places no setting of
+    the fill was chosen on}"""
+    def gain(c: Dict) -> Dict:
+        ci = c.get("ci")
+        return {"value": _num(c.get("gain")), "ci": [_num(ci[0]), _num(ci[1])] if ci else None, "n": c.get("scenes"), "n_sites": c.get("sites"),
+                "sites_ahead": c.get("sites_ahead"), "scenes_ahead": round((_num(c.get("ahead")) or 0) * (c.get("scenes") or 0))}
+
+    s, aside = d["said"], next((g for g in d["groups"] if g["places"] == "set aside"), None)
+    return {"level": d["level"], "places": [{"name": g["places"], **{f: gain(g[f]) for f in ("multidate", "study", "v2")}} for g in d["groups"] if g is not aside],
+            "aside": gain(aside["multidate"]) if aside else None,
+            "n": s["scenes"], "n_within": round(s["within"] * s["scenes"]), "margin": _num(s.get("margin_db")),
+            "verdicts": {c["id"]: c["verdict"] for c in d["claims"]}, "seasons": d.get("seasons")}
+
+
 PARSE = {"fill": _fill, NO_FRAME: _fill, "real": _real, "landcover": _landcover, "change": _change, "map": _map, "expect": _expect,
-         "near": _near, "near_across": _across, "several": _several, "claims": _claims,
+         "near": _near, "near_across": _across, "several": _several, "claims": _claims, "elsewhere": _elsewhere,
          **{f"cloudy_{lv}": _cloudy for lv in CLOUDY}}
 
 
@@ -197,8 +219,8 @@ def collect(cfg: WebConfig) -> Optional[Dict[str, Any]]:
         try:
             with open(path, encoding="utf-8") as f:
                 d = json.load(f)
-            if d.get("split") != "val":
-                raise ValueError("not a validation file")
+            if d.get("split") != ("drawn" if p == "elsewhere" else "val"):
+                raise ValueError("not the split this part is about")
             out[p] = PARSE[p](d)
         except Exception as exc:  # a broken file drops its part, never the page
             errors.append({"file": rel, "error": f"{type(exc).__name__}: {exc}"[:200]})

@@ -13,6 +13,7 @@ import {
   fillGains,
   isP1Run,
   landcoverClaim,
+  levelNote,
   levelsOf,
   mapRuns,
   NO_FILL_CLAIM,
@@ -132,6 +133,7 @@ export function Results() {
   )
   const answer = fillAnswer(study, levelLabel(lv), m.unit, m.digits)
   const border = metric === 'psnr' ? borderNote(res.robustness, lv) : null
+  const covers = levelNote(res.fusion_eval, lv)
   const maps = mapRuns(res.fusion_eval, lv, (r) => !!fill && stem(r) === stem(fill))
   const other = res.fusion_eval.find((e) => e.run === maps[0]?.run)?.levels[lv]?.downstream
   const verdicts = siteVerdicts(res.robustness)
@@ -198,7 +200,7 @@ export function Results() {
           <Empty title={`No run has ${m.label} at ${levelLabel(lv)}`} />
         )}
         <p className="note eval-note">
-          One dot per training run: its mean gain over the Gaussian fill, with the 95% interval over the {study[0]?.n_aois ?? res.study?.val ?? 6} sites. {m.what}
+          One dot per training run: its mean gain over the Gaussian fill, with the 95% interval over the {study[0]?.n_aois ?? res.study?.val ?? 6} sites. {m.what} {covers}
           {meta.data?.checkpoints.fusion.default_source === 'program_m' && res.program_m && ' The Explorer runs a later fill, chosen after the study and never scored on the test sites; its search is under All tables.'}
           {every === 'all' && gains.some((g) => isP1Run(g.run)) && ' P1 marks early runs whose weights were picked on validation, so their gain is optimistic.'}
         </p>

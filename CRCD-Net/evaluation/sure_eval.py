@@ -82,7 +82,7 @@ def site_rows(job) -> List[Dict]:
             hm = hide & scored
             if labels is None or not (hm & (labels != 255)).any():
                 continue
-            fills = fills_of(site, d, hide, (), ("regression", "gaussian"), exclude=drop, scene=(s1, s2, valid), layers=layers, robust=True)
+            fills = fills_of(site, d, hide, (), ("regression", "gaussian"), exclude=drop, scene=(s1, s2, valid), layers=layers, robust=True, curved=True)  # the fill of the web app
             if fusion is not None:
                 fills["fusion"] = TF._predict_scene(fusion[0], fusion[1]["norm"], s1, s2, valid, hide, "cpu")
             dates = [q for q in MD.other_dates(list(site), d, exclude=drop, min_gap=MD.SHARED_DAYS) if old[q] is not None]

@@ -1890,6 +1890,12 @@ For comparison, the study's fill gains +0.67 / +0.72 / +0.68 at 25%. Leaving the
 - **New here: under real clouds the land-cover map after the fill is only "suggestive"** (+0.277 mIoU [-0.004, +0.340] with c06, +0.161 [+0.011, +0.215] with c01). It leads on 4 of 6 sites. At Mandya and Telangana leaving the gap open does as well, and without Dubai the lead of c06 is +0.10 [-0.02, +0.19]. T.6 gave the means without saying so. The Evaluation page now does.
 
 
+**T.19 The search for the newest cloudy image, run for real (runs 2026-12-30 07:52 and 07:56, written 2026-12-30 08:12).** Until then it had only run against a stand-in for Earth Engine. One live area near Hyderabad, asked on 30 December:
+- *First run, 67 s:* it took the image of 18 December (43% hidden) and passed over those of 28 and 23 December, for want of a radar image within 12 days. That limit was made for the study's real pairs, which are chosen from years of images. Sentinel-1 passes over this place, and over Mandya, only every 12 to 24 days (four times between 21 October and 8 December); over Dubai every 3.
+- *Changed:* for the newest image alone the search now looks for radar within 6, then 12, then 24 days. The networks learned from radar medians of 45 days to either side, and radar gives the multi-date fill 0.16 dB (27.55 against 27.40 at 25% cloud, `fill_T2_val.json`), so an older radar image costs less than an older optical one. The study's pairs keep their 12 days. The Explorer says how old the radar image is when it is more than 6 days away.
+- *Second run, 43 s:* it took 28 December (28% hidden), two days old, with the radar of 8 December and the images of 18 and 23 December. The Explorer filled it in 7.6 s, from those two and the earlier dates. The fill expects to be within 27.6 ± 2.5 dB; nothing checks that, because no image is kept back.
+- *Not measured:* what a radar image of 20 days ago costs the land-cover map, which leans on it more than the fill does.
+
 ### V. Where did a place change? The rules of the Provenance page measured for the first time, and a better reading (this part written 2026-12-29 21:07, before the scored val run)
 
 **Why.** The Provenance page still ran on the hand-set rules of August. It said so, and that nobody had checked them. On the six val sites the saved runs call 7% to 25% of every site "changed" and list 30 to 305 hotspots per site, which is far more than the ground can do in a few years. So the first question was how often the rules are right, and the second whether the trained classifier can do better.
@@ -2365,3 +2371,330 @@ At 30% or more; new regions are the 25 training sites, each read by the study's 
 - This is steadier than *apart* with numbers of its own. Those also show more of everything else, and in a new region less of that is right.
 
 **Decided after seeing these numbers, on the training sites alone:** an area outside the study starts without the swaps, because there half of what is shown would be ground of which one part in four had changed. The page says how much is left out and what such a swap is worth, and a click brings it back. The study's sites start with the swaps, as before. This reading would have passed the rule above (+2.6 points on the validation sites), but it is a second try on the same six sites, so it changes nothing there.
+
+### AC. More places to learn from, drawn by lot (this part written 2026-12-30 07:59, before any site was drawn)
+
+**Why.** The 25 training sites are lopsided. 14 of them are at least a fifth built-up, 5 farmland, 3 water and 2 bare ground; one desert (`thar_dunes`) holds 75% of all pixels of bare ground and one lagoon (`chilika_lagoon`) 69% of all water. 70 of their 94 scenes were taken around 1 February. Four new recipes did not read regions they had never seen any better (X, X.2, X.4), so the next thing to try is the data. Today the user agreed to further downloads from Earth Engine.
+
+**The draw** (`data_tools/more_sites.py`, seed 2026). 100 squares of 4.4 km: 75 to learn from and 25 *fresh* ones that nothing is trained on and nothing is chosen by.
+- *Where:* land below 1,500 m in 8 to 32° N, 68 to 93° E (South Asia) and 17 to 28° N, 43 to 59.5° E (Arabia), the parts of the world the study's sites come from.
+- *How:* random points in each of the five classes of ESA WorldCover 2021. A square is taken if that class is the largest in it and covers 35 to 90% of it, so that something else lies beside it.
+- *How many:* 24 farmland, 24 bare ground, 19 water, 17 forest, 16 built-up, more of what the training sites lack. 5 of each, by lot, are the fresh ones.
+- *Distance:* at least 25 km from every site of the study, the test sites included (only their position is read), and 50 km from each other.
+- *When:* two dates each, one between December and mid-March and one between April and November, the years 2018 to 2025 by lot. The same export as for the study's sites (medians of 45 days to either side, Dynamic World of the nearest day).
+They stay apart from the study: `evaluation/splits.json` does not change, the images go to `data/more/`, and the test split is not used.
+
+**AC.1 What the present models do at places they never saw.** Fixed now, scored before anything is trained.
+- *Fills*, all 100 squares, PSNR on the hidden pixels under the study's drawn cloud of 25%: the study's network (mean of its three seeds) and the web app's *v2* (three seeds) against the Gaussian fill, and the multi-date fill, which here has only one other date, from another season and often another year. None of these has seen any of the places. The study could not settle whether its network's gain holds in regions it never saw (+0.17 to +0.29 dB, noise or suggestive); 100 places can.
+- *Land cover*, the 75 squares to learn from only: the web app's classifier (three runs of c06) on clear images. The fresh ones wait for AC.3.
+- *What I expect:* the study's network +0.1 to +0.3 dB over the Gaussian fill, *v2* about the same; the multi-date fill +1 to +4 dB, less than with three dates of the same season (+6.6); the classifier well below its 0.77 on clear validation images, 0.55 to 0.65 mIoU, bare ground and farmland worst.
+- *Added 08:07, before the first score* (`evaluation/more_eval.py`): a scene counts if at least 5,000 of its hidden pixels are ground, the empty frame of an export left out as in the web app. The four comparisons of fills are one family (Holm). Read as description only: the gains per kind of place, and how often the multi-date fill's own statement of its error, ±2.5 dB, holds here. The web app shows that statement for any area, and it was fitted on the 25 training sites.
+
+**AC.2 Learning from them.** *m1* is the recipe of *b0* (X) with the 75 squares added and nothing else changed: most likely class, 3,000 iterations of 8 class-balanced patches, last weights. It is judged like the recipes before it, on the 25 training sites, each read by a network that never saw its region; a new square within 150 km of a site of the region left out is left out as well. Two seeds of *m1* and of *b0*, both counted whatever comes out. **Rule, as in X:** it goes on if it is ahead of *b0* by at least 0.01 mIoU on clear images and after the 25% fill, with two thirds of the 25 sites ahead. I expect +0.02 to +0.05, most of it from farmland and bare ground.
+
+**AC.3 If it goes on:** three seeds on all 100 sites to learn from (25 and 75), against the three runs of c06, on the 25 fresh squares and on the 6 validation sites, each read once. The web app takes it for its land-cover maps if on the fresh squares it is ahead by at least 0.01 mIoU on clear images and after the 25% multi-date fill, with at least the verdict *suggestive*, and on the validation sites it is nowhere behind by 0.01 or more. *Provenance* is a question of its own, on the terms of X.3.
+
+#### AC.0 The draw and the download (drawn 08:02, fetched 08:03 to 08:17, written 2026-12-30 08:20)
+
+- Of 2,000 random points (400 a class) 667 squares fit: forest 216, farmland 250, built-up 128, bare ground 40, water 33. The first of each class, in random order, that kept their distances were taken. 78 squares lie in South Asia, 22 in Arabia; the nearest training or validation site is 52 to 1,198 km away (median 361). The list is `evaluation/more_sites.json`.
+- All 100 squares have two dates, 200 scenes, 0.96 GB in `data/more/` (never committed). For 8 of the 200 dates the first choice could not be had (no cloud-free Sentinel-2 image 4 times, no Sentinel-1 image 3 times, an almost empty image once), and the first spare date was taken.
+- **They fill the gaps they were drawn for.** Sure pixels per class, forest / farmland / built-up / bare / water: the 25 training sites 30 / 17 / 37 / 7 / 8%, the 75 new ones to learn from 23 / 15 / 13 / 31 / 18%, the 25 fresh ones 29 / 16 / 12 / 28 / 16%. Farmland gains the least, although as many squares were drawn for it as for bare ground: in its squares Dynamic World is unsure of 41% of the visible pixels, more than in any other kind (all squares: 28%), and unsure pixels are not learned from.
+- *An oversight of the plan:* the two dates come from different years, but December counts to the next one, so at 3 squares (2 to learn from, 1 fresh) they are 90 days or less apart. Medians of 45 days to either side then share photos, so there one date is not used to fill the other, as everywhere else in this project. These squares count for everything but the multi-date fill.
+
+**A trap found before the first training with new sites (08:27).** Every trainer here brings the bands to mean 0 and spread 1 with `compute_norm_stats`, which adds up all visible pixels in single precision. Such a sum stops growing once it is so large that one more pixel is lost in rounding. Measured:
+
+| pixels | VV, dB | VH, dB | blue | green | red | near infrared |
+|---|---|---|---|---|---|---|
+| 25 training sites (14.6 million), exact | −9.46 | −16.72 | 0.0713 | 0.0972 | 0.1069 | 0.2341 |
+| the same, as the study's trainers add up | −9.41 | −17.01 | 0.0736 | 0.0979 | 0.1041 | 0.2403 |
+| with the 75 new ones (42.2 million), exact | −11.07 | −18.74 | 0.0880 | 0.1207 | 0.1380 | 0.2438 |
+| the same, as the study's trainers add up | −9.32 | −12.87 | 0.0831 | 0.1031 | 0.1234 | 0.1990 |
+
+- For every network trained so far the error is at most 0.07 standard deviations. The numbers are stored with the weights, so training and use agree, and nothing has to be repeated. The function is part of the frozen protocol and stays as it is.
+- With the new sites the VH mean would be off by a whole standard deviation. *m1* therefore uses `norm_stats` in `semantics/train_soft.py`, which adds up in double precision, scene by scene. This is the only thing besides the data in which *m1* differs from *b0*. *b0* keeps the old function, so that its second seed is the recipe of its first.
+
+#### AC.1 The models as they are, at places nobody chose: the fills (scored 08:22 to 09:21, this part written 2026-12-30 09:23)
+
+`python -I -u evaluation/more_eval.py score --jobs 1 --threads 8`, then `claims`; `logs/more/fills.json`, `logs/more/claims_fills.{json,md}`. Drawn cloud of 25%, hidden pixels only, the empty frame left out. 200 scenes at 100 squares; the multi-date fill has 194 scenes at 97 (three squares have no other date to use). One family of four, Holm.
+
+| claim | difference in PSNR [95% interval over squares] | squares ahead | verdict | expected |
+|---|---|---|---|---|
+| the study's network (mean of 3 seeds) against the Gaussian fill | +0.53 dB [+0.41, +0.66] | 86 of 100 | **real** | +0.1 to +0.3 |
+| the web app's network *v2* (mean of 3 seeds) against the Gaussian fill | +0.61 dB [+0.48, +0.75] | 92 of 100 | **real** | about the same |
+| the multi-date fill, one other date, against the Gaussian fill | +3.97 dB [+3.45, +4.52] | 95 of 97 | **real** | +1 to +4 |
+| the multi-date fill against the study's network | +3.45 dB [+2.95, +3.99] | 94 of 97 | **real** | |
+
+By the main cover of the square, gain over the Gaussian fill in dB (a description, no test):
+
+| | farmland | built-up | forest | water | bare ground |
+|---|---|---|---|---|---|
+| the study's network | +0.51 [+0.36, +0.66] | +0.29 [+0.14, +0.45] | +0.39 [+0.24, +0.54] | +1.22 [+0.79, +1.66] | +0.28 [+0.13, +0.43] |
+| the multi-date fill | +2.81 [+2.17, +3.51] | +3.21 [+2.24, +4.29] | +3.49 [+2.48, +4.60] | +6.14 [+4.54, +7.76] | +4.42 [+3.39, +5.49] |
+
+- **The network's gain is not tied to the places it learned from.** It does not fall with the distance to the nearest training or validation site: +0.55 dB within 200 km (23 squares), +0.51 up to 400 km (31), +0.54 beyond (46). Each seed gains by itself (+0.59, +0.49, +0.52). Without the water squares it is +0.37 [+0.29, +0.45].
+- **How this goes with the leave-one-region-out result** (+0.19, +0.17 and +0.29 dB for three seeds over 31 sites, none of them established). Those networks were trained without the whole region they were scored on, and the interval is over six regions, of which the north-west was negative for every seed. This is the study's own network, trained on 25 sites in all six regions, at 100 places between and around them. The two answer different questions: what a network does in a region it knows nothing about, and what the trained network does somewhere else in South Asia and Arabia. The interval here is over squares, so it says nothing about a third part of the world.
+- **One other date is worth less than several, and season matters.** On the validation sites the same fill gains +6.60 dB from all other dates and +5.18 from the nearest alone. There 16 of 24 scenes have only other dates of their own time of year, because most of the study's images are of a 1 February. Here 198 of 200 have none (30 days; median 112 days apart in the year). An image up to 4 years away gives about +4.5 dB, an older one +2.7.
+- **Its own estimate holds here too**, though a little less tightly: within 2.5 dB of the measured PSNR on 85% of 194 scenes (23 of 24 on validation), 1.4 dB off on average, correlation 0.88. It is wrong on the safe side more often: 20 scenes came out more than 2.5 dB better than it said, 10 worse.
+- **Where it fails.** The multi-date fill is behind the Gaussian fill on 3 of 194 scenes. The worst (−2.6 dB) is a square of bare ground at 25.5° N 59.2° E, where it also expected 25.0 dB and got 21.2. The study's network is behind on 32 of 200, at worst by 1.1 dB.
+
+**AC.1, second half: the land cover at the 75 squares to learn from (scored 09:21 to 09:38, written 2026-12-30 09:39).** `python -I -u evaluation/recipe_eval.py score --split learn --name ac1 --recipes "c06=semantics/weights/exp/c06_p2_balanced_s{run}.pt" --jobs 3 --threads 3`; `logs/soft/compare_ac1_learn.json`. Three runs of c06, none of which saw a square; agreement with Dynamic World on the pixels it is sure of. A description, no verdicts: nothing here was set against anything beforehand but my guess.
+
+| 150 scenes at 75 squares | mIoU | agreement | forest | farmland | built-up | bare | water |
+|---|---|---|---|---|---|---|---|
+| clear image | **0.702** | 82% | 0.57 | 0.49 | 0.73 | 0.80 | 0.93 |
+| 25% cloud, gap left open | 0.502 | 66% | 0.45 | 0.34 | 0.51 | 0.53 | 0.68 |
+| 25% cloud, multi-date fill from the one other date | 0.662 | 79% | 0.53 | 0.44 | 0.67 | 0.80 | 0.88 |
+| 60% cloud, gap left open | 0.456 | 63% | 0.43 | 0.31 | 0.42 | 0.48 | 0.64 |
+| 60% cloud, multi-date fill | 0.660 | 79% | 0.55 | 0.44 | 0.66 | 0.78 | 0.87 |
+
+- **Better than I expected** (0.55 to 0.65), not far from the 0.75 to 0.76 it reaches on the clear validation images (W1). Farmland is worst, as expected; bare ground is not, forest is. Where Dynamic World sees forest at the forest squares, c06 says farmland for 36% of it.
+- **Filling from one other date helps the map here too:** +0.163 mIoU over the gap left open at 25% cloud (95% interval over 73 squares +0.113 to +0.214), +0.202 at 60% (+0.149 to +0.255). Not at the 12 forest squares with a second date: −0.013 (−0.103 to +0.066). There radar alone tells forest from farmland better than the image does (75% of the forest found with the gap open, 60% after the fill, 62% on the clear image).
+- **A trial that misled me.** Before the run I had scored one farmland square to see how long it takes, and there the fill made the map worse than the gap left open (0.448 against 0.461 mIoU at 25%). Over all squares it is the other way round. Nothing was decided on that one square.
+- **Season is not the problem.** In leave-one-region-out *b0* had 0.77 mIoU on the 77 training scenes from December to mid-March and 0.54 on the 14 from the rest of the year, and I took that for a sign that the recipe is weak outside its season. At the new squares it is 0.69 and 0.70. The 14 scenes are at 6 sites, and at those *b0* has only 0.60 in winter as well: most of the gap was the sites.
+- *One step out of order:* the first training of AC.2 was started at 09:29, before this scoring was finished, because a processor was free. Its recipe had been fixed at 07:59 and does not depend on these numbers.
+
+#### AC.2 Learning from them: the rule is not met (trained until 12:15, scored 12:16 to 12:27, written 2026-12-30 12:28)
+
+`semantics/train_soft.py --more` for *m1* and without it for the second seed of *b0*, one training for each of six regions and each new seed (the second seed of *b0* was ready at 09:53, *m1* ran from 09:29 to 12:15); then `python -I -u evaluation/recipe_eval.py score --split train --name ac2 --recipes "b0=semantics/weights/soft/b0_{region}_s{run}.pt" "m1=semantics/weights/soft/m1_{region}_s{run}.pt"` and `claims`; `logs/soft/compare_ac2_train.json`, `logs/soft/claims_ac2_train.{json,md}`. Split v2, its 25 training sites, 91 scenes, each site read by networks that never saw its region. mIoU against Dynamic World, pixels of both seeds pooled; one family of six, Holm.
+
+| | *b0*, 25 sites | *m1*, with the new squares | difference [95% interval over sites] | sites ahead | verdict | agreement *b0* | *m1* |
+|---|---|---|---|---|---|---|---|
+| clear image | 0.768 | 0.817 | +0.048 [-0.026, +0.126] | 8 of 25 | suggestive | 86% | 90% |
+| 25% cloud, multi-date fill | 0.740 | 0.769 | +0.028 [-0.049, +0.115] | 10 of 25 | noise | 85% | 87% |
+| 60% cloud, multi-date fill | 0.743 | 0.771 | +0.028 [-0.050, +0.116] | 13 of 25 | noise | 84% | 87% |
+| 25% cloud, gap left open | 0.477 | 0.480 | +0.003 [-0.040, +0.036] | 7 of 25 | noise | 67% | 66% |
+| 60% cloud, gap left open | 0.407 | 0.375 | -0.032 [-0.058, +0.013] | 8 of 25 | suggestive | 61% | 58% |
+
+- **The rule asked for at least +0.01 on clear images and after the 25% fill, with two thirds of the 25 sites ahead (17). The first half is met, the second is not** (8 and 10 sites). So *m1* does not go on, AC.3 is not run, and the web app keeps c06. The fresh squares and the validation sites were not read for this.
+- **The gain is large but sits in a few places.** Without `punjab_rural` alone the pooled gain on clear images is +0.003 mIoU instead of +0.048. Change in agreement on clear images, in points: `punjab_rural` +50, `sandur_mining` +17, `ludhiana_city` +10, `kolar_town` +8; at the other end `cauvery_rural` -14, `custom_25p2900_55p3400` -11, `godavari_delta` -8, `jaisalmer_desert_town` -7. It is one mistake that moves: farmland taken for forest. Without the north-west *b0* does that to 53% of the farmland in rural Punjab and *m1* to 1%; in the Cauvery delta it is 37% for *b0* and 73% for *m1*. Of the 25 sites 8 gain more than one point, 4 lose more than one, the rest stay as they are.
+- By class, clear images: forest 0.68 to 0.77, farmland 0.47 to 0.57, built-up 0.93 to 0.94, bare ground 0.85 to 0.85, water 0.91 to 0.94. I had expected farmland and bare ground to gain; it is forest and farmland. Both seeds say the same (0.765 and 0.771 against 0.827 and 0.806).
+- With the gap left open, where the network has only radar, the new squares do not help and at 60% cloud rather harm.
+- The change reading's average precision is +0.045 [-0.012, +0.106] (11 of 21 sites ahead, noise).
+- *My expectation* (+0.02 to +0.05) was right for the pooled number and says nothing about how many sites gain. The second condition was there for exactly this case.
+
+#### AC.2b Both networks read together? (plan written 2026-12-30 13:04, before the run)
+
+*b0* and *m1* make the same mistake in opposite places: *b0* takes farmland for forest in Punjab, *m1* in the Cauvery delta. So their class probabilities are averaged and read as one map. Same 25 training sites, same scenes, the same trained networks; nothing is trained. Set against single *b0* networks, and against the two seeds of *b0* averaged, so that what averaging alone brings can be told from what the new places bring (in X.3 a second recipe trained on the same places brought nothing for land cover).
+
+**Rule:** the pair goes on to AC.3, trained on all regions, if it is ahead of *b0* by at least 0.01 mIoU on clear images and after the 25% fill with two thirds of the 25 sites ahead (17), as asked of *m1* alone, and also ahead of the averaged *b0* by at least 0.01 on both.
+
+**What I expect:** +0.02 to +0.04 over *b0* with all pixels in one pot, 12 to 17 sites ahead, so more likely than not the rule fails again.
+
+**Result (13:04 to 13:20, written 2026-12-30 13:20): the rule is not met, by two sites.** `python -I -u evaluation/recipe_eval.py score --split train --name ac2b` with the four recipes, then `claims`; `logs/soft/compare_ac2b_train.json`, `logs/soft/claims_ac2b_train.{json,md}`. The family now has 18 claims (Holm), so the verdicts are stricter than in AC.2.
+
+| mIoU | *b0* | two seeds of *b0* averaged | *b0* and *m1* averaged | two seeds of *b0* vs *b0* [95% over sites], sites ahead | *b0* and *m1* vs *b0* |
+|---|---|---|---|---|---|
+| clear image | 0.768 | 0.774 | 0.823 | +0.006 [+0.000, +0.015], 22 of 25, suggestive | +0.055 [+0.006, +0.116], 18 of 25, suggestive |
+| 25% cloud, multi-date fill | 0.741 | 0.752 | 0.792 | +0.012 [+0.004, +0.033], 20 of 25, real | +0.052 [+0.006, +0.113], 15 of 25, suggestive |
+| 60% cloud, multi-date fill | 0.743 | 0.751 | 0.793 | +0.009 [+0.002, +0.024], 21 of 25, suggestive | +0.050 [+0.002, +0.112], 19 of 25, suggestive |
+| 25% cloud, gap left open | 0.477 | 0.489 | 0.501 | +0.012 [+0.002, +0.018], 16 of 25, suggestive | +0.024 [-0.010, +0.045], 11 of 25, noise |
+| 60% cloud, gap left open | 0.407 | 0.412 | 0.405 | +0.005 [-0.001, +0.011], 19 of 25, noise | -0.002 [-0.017, +0.021], 14 of 25, noise |
+
+- Asked were +0.01 and 17 of 25 sites, both on clear images and after the 25% fill. On clear images the pair has +0.055 and 18 sites, after the fill +0.052 and **15 sites**. It is also ahead of the averaged *b0* by 0.050 and 0.040, as asked. One of the four conditions fails, so the pair does not go on to AC.3, and c06 stays.
+- It is the steadier reader, though: where *m1* alone loses 14 points of agreement in the Cauvery delta on clear images, the pair loses 4, and in rural Punjab it keeps 45 of *m1*'s 50. After the 25% fill it still loses 8 points in the Godavari delta.
+- In the pooled numbers one place weighs most. Without `punjab_rural` the pair is ahead by 0.019 on clear images and 0.022 after the fill; the mean gain of a site is 0.013 and 0.011.
+- *My expectation* (+0.02 to +0.04, 12 to 17 sites, rule more likely failed than met) was too low for the size and right for the rest.
+- These 25 sites have now judged twelve recipes and mixtures against *b0* (X, X.2, X.3, AC.2, AC.2b). I try no further variant on them: the next one that passes could be the lucky one.
+
+### AD. A curved fit for the fill from other dates (plan written 2026-12-30 09:49, after a probe on 8 squares and before anything else)
+
+**Why.** The multi-date fill learns, inside each scene, how today's image follows from the other dates. The relation is almost a straight line (a ridge regression with a few products). In T.1 boosted trees were only 0.22 dB better at 40 times the cost, but that was with up to three dates of the same season. From one date of another season the relation should bend: fields turn green while forest and roofs stay as they are.
+
+**AD.0 The probe** (09:42 to 09:48; scratch script, 16 scenes at 8 of the 75 squares to learn from, 25% cloud). Gain over the Gaussian fill:
+
+| fit | gain | against the web app's fill | ahead on | time, 2 busy threads |
+|---|---|---|---|---|
+| the web app's fill: straight, with the haze step (T.5) | +3.38 dB | | | 0.8 s |
+| the same without the haze step | +3.89 | +0.51 | 12 of 16 | 0.4 s |
+| ridge on 384 random Fourier features | +4.74 | +1.36 | 15 of 16 | 3.7 s |
+| boosted trees | +4.94 | +1.56 | 15 of 16 | 20.9 s |
+| small network trained inside the scene | +4.55 | +1.17 | 15 of 16 | 9.8 s |
+
+So the haze step costs half a decibel where there is no haze: ground that another season makes look different is taken for a veil and left out of the fit.
+
+**AD.1 Choosing**, on the 75 squares to learn from (one other date, another season) and on the 25 training sites (all their other dates, mostly the same season), both under drawn 25% clouds. No validation scene, none of the 25 fresh squares. Open: the kind of fit, its width and size, position in the scene as an input, averages of two kinds, and what becomes of the haze step, which is judged on clean scenes and on simulated haze as in T.5. Taken is the best mean of the two sets of sites among fits that need no more than about 5 s for a scene on four free threads; between fits within 0.05 dB, the simpler one.
+
+**AD.2 Checking**, once each, with the fit and every setting frozen: the 25 fresh squares, the 24 validation scenes under drawn 25% clouds, and the 24 real cloudy scenes of the validation sites. **Rule:** it replaces the present fill in the web app if it is ahead by at least 0.10 dB on the fresh squares with at least the verdict *suggestive*, and not behind by 0.10 dB or more on validation, neither with drawn nor with real clouds. If it does, every number the pages show for this fill is scored again with it, and the fill's own estimate of its error is fitted again on the 25 training sites and the 75 squares.
+
+**What I expect:** +0.8 to +1.4 dB on the fresh squares, +0.1 to +0.4 dB on validation with drawn clouds, and no clear difference under real ones, where haze matters more than curves.
+
+#### AD.1 What the trials said (09:49 to 13:03, written 2026-12-30 13:03)
+
+Scratch scripts on development scenes; the gains of all 32 fits and of every haze step, and each scene of the two frozen versions, are in `logs/multidate/ad1_trials.json`. One scene each at 23 of the 75 squares to learn from (one other date) and at the 25 training sites (2.6 other dates on average), drawn 25% cloud. Gain in dB over the web app's present fill, which itself is 4.10 dB ahead of the Gaussian fill at the squares and 5.13 dB at the training sites. "Curves" are random Fourier features in a ridge regression, "trees" are boosted ones, one model a band; a mixture is the plain mean of the two. Here the new fits have no haze step yet; without its own, the present fill is +0.39 dB better at the squares and -0.01 at the training sites.
+
+| fit | 23 squares | ahead | 25 training sites | ahead | mean of the two | seconds, 2 busy threads |
+|---|---|---|---|---|---|---|
+| 384 curves, width 0.5 | +1.10 | 23 of 23 | +0.15 | 15 of 25 | +0.63 | 3 |
+| 384 curves, width 1 | +1.16 | 22 of 23 | +0.04 | 12 of 25 | +0.60 | 3 |
+| 384 curves, widths of every size around 0.5 | +1.12 | 22 of 23 | +0.15 | 15 of 25 | +0.63 | 3 |
+| 60 trees of 15 leaves (with position) | +1.03 | 22 of 23 | +0.27 | 19 of 25 | +0.65 | 8 |
+| a small network trained inside the scene (with position) | +1.18 | 21 of 23 | not run |  |  | 17 |
+| 60 trees of 15 leaves + curves, width 0.5 | +1.29 | 23 of 23 | +0.39 | 20 of 25 | +0.84 | 11 |
+| 30 trees of 31 leaves + the same curves | +1.30 | 23 of 23 | +0.38 | 19 of 25 | +0.84 | 8 |
+| 20 trees of 31 leaves + the same curves | +1.27 | 23 of 23 | +0.38 | 19 of 25 | +0.82 | 7 |
+| **30 trees of 15 leaves + the same curves (taken)** | +1.27 | 23 of 23 | +0.37 | 18 of 25 | +0.82 | 7 |
+| 120 trees of 31 leaves + 768 curves (with position) | +1.43 | 23 of 23 | not run |  |  | 32 |
+| the same + the small network | +1.48 | 23 of 23 | not run |  |  | 50 |
+
+- **Curves and trees are better together than either alone**, by about 0.2 dB. Every size of trees I tried in the mixture lies within 0.05 dB, so by the rule the smallest was taken. The two large mixtures at the bottom gain another 0.1 to 0.2 dB at the squares, for several times the time allowed.
+- **What did not help** (curves alone, 23 squares): the other dates blurred more widely -0.01 dB, their local contrast +0.09, a vegetation index +0.02, today's radar blurred more widely -0.03, Dynamic World's classes on the other dates -0.09, the first three together +0.05. Another reach of the correction at the edge of the gap: +0.04 at best. All left as they were.
+- **Position in the scene was tried as an input and taken out again.** It was worth +0.04 dB at the squares and +0.08 at the training sites (there with 60,000 pixels for the curves instead of 30,000), but a fit that knows where a pixel lies can bend along with the haze around a cloud: on one of the two real cloudy scenes of a live area outside the study (T.5) it lost 1.0 dB.
+
+**Haze, first round (10:47 to 11:07).** 9 of the squares and 9 of the training sites, simulated clouds as in T.5: clean, with haze around the cloud, with haze and shadow. The web app's fill reaches 26.1 / 25.2 / 25.5 dB at the squares and 25.9 / 24.9 / 25.2 at the training sites; gain over it (curves only, width 1 where nothing else is said):
+
+| fit | squares: clean | haze | haze and shadow | training sites: clean | haze | haze and shadow |
+|---|---|---|---|---|---|---|
+| straight fit without the haze step | +0.22 | -3.53 | -1.83 | -0.01 | -2.43 | -1.76 |
+| curves without the haze step | +0.83 | -3.28 | -1.47 | +0.15 | -2.32 | -1.55 |
+| curves, haze judged by the mean of the visible bands | +0.63 | +0.41 | +0.35 | +0.16 | +0.00 | -0.11 |
+| curves, judged by a filter tuned to the colour of cloud | +0.75 | +0.64 | +0.56 | +0.11 | -0.00 | -0.13 |
+| **curves, judged by the blue band (taken)** | +0.67 | +0.70 | +0.60 | +0.25 | +0.20 | +0.12 |
+| the same, judged on the 30,000 sampled pixels only (width 1) | +0.68 | +0.21 | +0.33 | +0.12 | -0.28 | -0.17 |
+| straight fit, judged by the blue band | +0.03 | +0.30 | +0.18 | -0.01 | +0.08 | +0.13 |
+
+The haze step cannot be left out: without it haze costs about 2 to 4 dB. Blue is the band thin cloud brightens most and a change of season least, and judged by it, on every visible pixel, the step kept most of the gain.
+
+**Little visible ground.** 12 squares and 8 training sites with 60 to 99% of the scene hidden, gain over the web app's fill by the number of visible pixels to learn from:
+
+| visible pixels | squares | ahead | worst | training sites | ahead | worst |
+|---|---|---|---|---|---|---|
+| under 6,000 | -0.05 | 6 of 15 | -2.10 | -0.03 | 5 of 10 | -0.62 |
+| 6,000 to 12,000 | +0.14 | 5 of 7 | -1.26 | +0.00 | 7 of 11 | -0.44 |
+| 12,000 to 25,000 | -0.05 | 8 of 12 | -2.63 | +0.10 | 6 of 9 | -0.33 |
+| 25,000 to 50,000 | +0.43 | 17 of 21 | -1.27 | +0.28 | 9 of 10 | -0.25 |
+| over 50,000 | +0.70 | 10 of 11 | -0.07 | +0.32 | 7 of 8 | -0.11 |
+
+Under 25,000 visible pixels, about a seventh of the 185,000 a drawn square has, there is nothing to gain and now and then much to lose, so there the fit stays straight. (The scenes with 60, 90, 97 and 99% hidden still had trees of 31 leaves, those with 75 and 82% the final ones of 15.) It also stays straight for ground that is less than 5% of the gap (each set of dates that shows a pixel is a fit of its own).
+
+**The first version** was frozen at 11:36 and run on all development scenes (first column of the last table). Its haze step cost more on clean images than the first round had shown: on the same 23 squares the gain was +1.27 dB without the step and +0.85 with it, on the same 25 training scenes +0.37 and +0.29, and 4 of the 23 squares lost 1.4 to 1.6 dB.
+
+**Haze, second round (12:02 to 12:51), before anything was checked.** I looked at the five squares that lost most and at two in the middle. On the clean images the step leaves out 9 to 45% of the visible ground, 42 to 78% of it too bright, and it lies about as far from the gap as all visible ground (0.6 to 1.5 times the median distance). With simulated haze it is 32 to 41%, 58 to 78% of it too bright, and closer to the gap (0.4 to 0.7 times). So three kinds of remedy were tried on one scene each of 23 squares and 25 training sites, curves alone: gentler steps, steps that look at the distance to the gap, and a **veil of its own**: curves that fade with the distance d to the gap, exp(-d / 8 px) and exp(-d / 25 px), join the fit as further inputs, and their part is taken off the visible ground before anything else is learned from it. The rule was written down at 12:37, after a look at two squares and the two real scenes and before the run on all 48: the best mean of the six columns, the simpler one within 0.05 dB, and not behind the first version on either real scene.
+
+| haze step | squares: clean | haze | haze and shadow | training sites: clean | haze | haze and shadow | mean |
+|---|---|---|---|---|---|---|---|
+| no haze step | +0.95 | -2.86 | -1.93 | +0.31 | -3.76 | -3.03 | -1.72 |
+| the first version: 3 rounds, blue band | +0.62 | +0.72 | +0.60 | +0.23 | -0.09 | +0.07 | +0.36 |
+| 1 round | +0.85 | -0.14 | +0.20 | +0.29 | -1.15 | -0.81 | -0.13 |
+| 2 rounds | +0.75 | +0.55 | +0.57 | +0.26 | -0.40 | -0.17 | +0.26 |
+| cut at 4 instead of 2.5 sd | +0.75 | +0.08 | +0.31 | +0.25 | -0.58 | -0.31 | +0.08 |
+| floor 0.025 instead of 0.015 | +0.75 | +0.26 | +0.26 | +0.28 | -0.67 | -0.46 | +0.07 |
+| spread taken from all visible ground in every round | +0.70 | +0.37 | +0.47 | +0.24 | -0.29 | -0.10 | +0.23 |
+| the same, cut at 2 sd | +0.66 | +0.57 | +0.57 | +0.23 | -0.17 | +0.01 | +0.31 |
+| near the gap only what goes beyond the share left out far away, nothing far away | +0.96 | -2.34 | -1.44 | +0.31 | -3.00 | -2.40 | -1.32 |
+| the same, too bright and too dark ground apart | +0.95 | -1.46 | -0.71 | +0.31 | -1.84 | -1.50 | -0.71 |
+| the whole step only where near the gap 1.2 times as much is left out as far away | +0.90 | +0.63 | +0.60 | +0.27 | -0.15 | +0.08 | +0.39 |
+| **veil as an input, 3 rounds** | +0.54 | +1.46 | +1.17 | +0.14 | +1.51 | +1.16 | +1.00 |
+| veil as an input, no rounds | +0.83 | +0.26 | +0.32 | +0.20 | -0.10 | -0.04 | +0.25 |
+| veil as an input, cut at 4 sd | +0.66 | +1.55 | +1.18 | +0.17 | +1.51 | +1.17 | +1.04 |
+| veil as an input, 2 rounds | +0.66 | +1.55 | +1.23 | +0.17 | +1.49 | +1.15 | +1.04 |
+| a richer veil (3 reaches, also times the bands of the nearest date), cut at 4 sd | +0.42 | +1.33 | +0.97 | -0.01 | +1.16 | +0.93 | +0.80 |
+
+- Gentler steps lose with haze what they gain without it, and the distance to the gap is no better as a criterion.
+- **The veil of its own nearly triples the mean gain.** It costs 0.08 and 0.09 dB on clean images. Three versions lie within 0.05 dB; taken is the one that keeps the rounds and the cut of T.5 and so needs no further setting. A richer veil is worse, and on the hazy real scene it fell behind the present fill.
+- My simulated haze has just this shape, so the simulation flatters the idea. On the two real scenes of the live area it is ahead too: the full fit reaches 22.41 and 21.77 dB, the first version 22.34 and 21.38, the present fill 21.57 and 20.81. They were looked at while choosing, so that is no check. The 24 real scenes of AD.2 are.
+
+**Taken and frozen (12:51):** the mean of 384 curves (width 0.5) and 30 trees of 15 leaves for each band, both fitted to 30,000 visible pixels, no position; the two veil inputs, then three rounds as in T.5, judged by the blue band; straight under 25,000 visible pixels. `curved=True` in `fusion/multidate.py`, off by default. A scene takes 2.7 s (one other date) to 3.3 s (three) on four free threads, against 0.4 to 0.9 s for the straight fit. On all development scenes, through the function itself:
+
+| scenes | first version: gain over the web app's fill, mean over places | **final version** | places ahead | scenes ahead | worst scene | best scene |
+|---|---|---|---|---|---|---|
+| 75 squares to learn from, 25% drawn cloud | +0.67 dB | +0.59 dB | 68 of 73 | 124 of 146 | -2.40 | +4.01 |
+| 75 squares to learn from, 30% simulated cloud with haze and shadow, one scene a place | +0.75 dB | +1.21 dB | 71 of 73 | 71 of 73 | -0.90 | +4.37 |
+| 25 training sites, 25% drawn cloud | +0.33 dB | +0.25 dB | 16 of 25 | 60 of 91 | -0.55 | +2.54 |
+| 25 training sites, 30% simulated cloud with haze and shadow, one scene a place | +0.26 dB | +1.28 dB | 23 of 25 | 23 of 25 | -0.05 | +3.82 |
+
+- On clean images the veil costs 0.08 dB a scene on average and more than 1 dB at 1 of 237 scenes, the worst one of the table (`more_23p6377_71p3711`, 2025-07-07: -2.40 dB against the present fill, -0.66 for the first version).
+- **Little ground again**, final version, the same places with 60, 75, 82 and 90% hidden: from 25,000 visible pixels on +0.41 dB at the squares (24 of 32 ahead, worst -1.27) and +0.18 dB at the training sites (14 of 18 ahead, worst -0.36); below that, where the fit stays straight in use, it would have been -0.34 dB at the squares (5 of 12 ahead, worst -2.49) and -0.11 dB at the training sites (5 of 14 ahead, worst -0.51).
+- **What it says of itself.** From its own misfit on the visible ground the final fit foretells a PSNR that is +0.88 dB too good at the training sites and +0.48 at the squares (median; the straight one +0.19 and -0.06); over all 237 scenes +0.73. So 0.7 dB is taken off (`OPTIMISM_CURVED_DB`), and then 88% of the scenes lie within 2.5 dB.
+- *Two mistakes of mine.* At 10:08 a scratch script loaded yesterday's trial script by name, which ran that script's old comparison again, on validation scenes. It printed the T.0 numbers already logged and had no curved fit in it, so nothing here was chosen on validation; the script is now loaded by its path. And the first run of the row "nothing far away" had a variable overwritten and came out up to 3 dB too low; it was repeated with the mistake mended.
+- **What I expect of AD.2 now**, written before it runs; the expectation above was made without the haze step: +0.4 to +0.9 dB on the fresh squares, 0 to +0.3 dB on validation with drawn clouds, and +0.3 to +1.0 dB under the real clouds of validation, most of it in a few hazy scenes.
+
+#### AD.2 The one check: the rule is met (13:03 to 13:29, written 2026-12-30 13:29)
+
+`python -I -u evaluation/more_eval.py curved`, `python -I -u evaluation/multidate_eval.py fill --name T5 --robust --curved --levels low_10 headline_25 medium_30 high_60`, `python -I -u evaluation/multidate_eval.py real --name T5 --robust --curved --clf` with the three runs each of c01 and c06, one run of each with the code frozen at 13:03; then `python -I evaluation/multidate_claims.py`. `logs/more/fills_curved.json`, `logs/multidate/{fill,real}_T5_val.json`, `logs/multidate/claims_val.{json,md}`. The straight fit was scored again beside it on the fresh squares and gave the numbers of AC.1 to the last digit. One family of three, Holm.
+
+| where | scenes | straight fit | curved fit | difference [95% over places] | places ahead | scenes ahead | worst scene | best scene | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| 25 fresh squares, drawn 25% cloud | 48 at 24 | 27.04 dB | 27.40 dB | +0.36 [+0.22, +0.53] | 21 of 24 | 43 of 48 | -0.27 | +2.04 | **real** |
+| 6 validation sites, drawn 25% cloud | 24 at 6 | 27.55 dB | 27.89 dB | +0.33 [+0.01, +0.72] | 4 of 6 | 17 of 24 | -0.93 | +2.54 | **suggestive** |
+| 6 validation sites, real clouds | 24 at 6 | 23.40 dB | 23.76 dB | +0.35 [+0.01, +0.70] | 4 of 6 | 16 of 24 | -1.03 | +1.31 | **suggestive** |
+
+- **The rule asked for +0.10 dB on the fresh squares, at least suggestive, and no loss of 0.10 dB on validation, drawn or real. All three hold, so the curved fit replaces the straight one in the web app.**
+- *My expectations:* +0.4 to +0.9 dB on the fresh squares (it is a little less), 0 to +0.3 on validation with drawn clouds (a little more), +0.3 to +1.0 under real clouds (at the lower end). The very first one, before the haze step and the veil (+0.8 to +1.4 on the squares), was far too high.
+- **It is a modest gain.** The straight fit is 6.60 dB ahead of the Gaussian fill on validation, the curved one 6.94 dB; under real clouds 4.81 and 5.16 dB; on the fresh squares 4.30 and 4.66 dB. On validation it comes from two sites, the reservoir (+1.13 dB) and Dubai (+0.65 dB); one site loses 0.15 dB.
+- Difference on validation by the share of cloud and by what the fill may use (scenes ahead):
+
+| | 10% | 25% | 30% | 60% |
+|---|---|---|---|---|
+| all other dates | +0.15 (20 of 24) | +0.33 (17 of 24) | +0.60 (19 of 24) | +0.30 (16 of 24) |
+| earlier dates only | +0.11 (14 of 18) | +0.39 (14 of 18) | +0.64 (14 of 18) | +0.35 (13 of 18) |
+| the nearest date only | +0.32 (20 of 24) | +0.47 (20 of 24) | +0.56 (21 of 24) | +0.42 (19 of 24) |
+| all, without radar | -0.03 (19 of 24) | +0.12 (16 of 24) | +0.38 (17 of 24) | +0.13 (15 of 24) |
+
+- With all dates and a 10% cloud one scene loses 3.7 dB, the reservoir on 2022-02-01: from 47.3 to 43.7 dB, that is a typical error of 0.003 in reflectance instead of 0.002.
+- Land cover under the real clouds, read from the filled image: 0.660 to 0.670 mIoU with c06, 0.539 to 0.557 with the study's c01 (described, not tested).
+- Its own estimate on the fresh squares lies within 2.5 dB of the measured value on 88% of 48 scenes (straight fit 90%), 0.1 dB too low in the median.
+- The 25 fresh squares are used up for this fill: another version of it would need new ones.
+
+#### AD.3 Everything the pages say about this fill, scored again (this plan written 2026-12-30 13:40, while the scoring runs; of its numbers only those of AD.2 and of the squares were known)
+
+Sections T and Z measured the straight fit. The web app now fills with the curved one, so all of it is measured again on the same scenes, clouds and families: the empty frame as missing data, other dates that are cloudy too, land cover after the fill, change under a cloud, the updated map, the fill's own estimate, images of the same days (`logs/multidate/*_T5*_val.json`), and the 100 squares with the land cover of 75 of them. Nothing is decided by these numbers; they replace the old ones on the pages whichever way they come out. The straight fit's verdicts stay in `logs/multidate/claims_straight_val.{json,md}`.
+
+One part has a rule. The doubt map of section Z turns the classifier's probability into the chance that Dynamic World agrees, with two numbers for each way of handling the gap, and those of the multi-date fill and of the updated map belong to the straight fit. They are fitted again on the 25 training sites with the same command, and a way is shown on the validation sites only if it holds there by the rule of Z.2: in every tenth with at least 2% of the hidden pixels within 10 points of what is said. The old numbers are kept in `logs/sure/{training,val}_straight.json`. *What I expect:* the numbers hardly move, the multi-date fill and the updated map hold again under drawn clouds, the updated map under real ones, and the multi-date fill fails there again, because its miss came from hazy edges and from labels of another day and not from the fill.
+
+**Result (scored 13:30 to 15:00, written 2026-12-30 15:00).** The commands are in `docs/reproduce.md`; the fill's code has not changed since 11:56 and the scoring since 13:00. No run failed. All verdicts by the rule of `evaluation/stats.py`, families as in section T: `docs/claims.md`, section Z, has every row beside its old value. Below, a → b is the straight fit's number and the curved one's.
+
+| drawn cloud | over the Gaussian fill, straight | curved [95% over sites] | the same with the empty frame as missing data | SSIM | curved over straight where the ground changed / elsewhere |
+|---|---|---|---|---|---|
+| 10% | +7.63 dB | +7.77 dB [+5.29, +10.34] | +7.64 → +7.81 dB | 0.831 → 0.837 | +0.81 / +0.09 dB |
+| 25% | +6.60 dB | +6.94 dB [+4.63, +9.25] | +6.32 → +6.70 dB | 0.826 → 0.834 | +0.78 / +0.15 dB |
+| 30% | +6.86 dB | +7.46 dB [+5.26, +9.70] | +6.61 → +7.17 dB | 0.829 → 0.836 | +1.36 / +0.33 dB |
+| 60% | +7.67 dB | +7.97 dB [+6.06, +9.83] | +6.81 → +7.04 dB | 0.823 → 0.830 | +0.75 / +0.20 dB |
+
+24 validation scenes at 6 sites. "Changed" is ground whose class in Dynamic World is another one than on the nearest other date (described, not tested).
+
+- **Every lead over another fill stays and grows a little.** Over the Gaussian fill +6.60 → +6.94, over the study's network +5.92 → +6.25, with earlier dates only +5.95 → +6.33, under real clouds +4.81 → +5.16 and +4.11 → +4.46 dB, all real. When the other dates are cloudy too the curve adds little: +5.55 → +5.78 dB with 25% of each hidden, +3.27 → +3.31 with 60%.
+- **At the places drawn by lot** (194 scenes at 97): +3.97 → +4.50 dB over the Gaussian fill, +3.45 → +3.98 over the study's network, both real. The 75 squares its settings were chosen on are among them; on the 25 others AD.2 has the clean comparison.
+- **The step is larger where the ground changed**, at all four levels of cloud (last column) and at 25% at all 6 sites; elsewhere at 3 of 6. That does not make it a fill for changed ground: such ground is 3% of the gap, and of the squared error the curves take away 8%, 33%, 26% and 14% lie on it (10, 25, 30, 60% cloud). My first draft said the step lay mostly there; the count does not bear that out. New buildings are missed all the same: 24% of the new built-up ground was found before and 24% now, 62% on the true image; of what is marked, 15% and 16% are right.
+- **A closer image is not a better map.** Land cover after the fill (c06): 0.716 → 0.718 mIoU at 25% cloud, 0.755 → 0.760 at 60%, 0.660 → 0.671 under real clouds; with earlier dates only 0.709 → 0.705. The updated map stays at 0.826 and 0.853. At 73 of the 75 squares: +0.004 [-0.002, +0.011] at 25% cloud, +0.003 [-0.004, +0.013] at 60%; over the open gap +0.167 [+0.116, +0.219] (+0.163 with the line).
+- **One verdict changes, and it is a weak one.** Under real clouds the map after the fill leads the one with the gap left open by +0.277 → +0.286 mIoU (c06) and +0.161 → +0.180 (c01). Both were suggestive (adjusted p 0.15 and 0.057) and are real by the rule now (0.018 and 0.002). The exact sign-flip test over the six sites does not agree: p = 0.16 and 0.09, unadjusted. With c06 only 4 of 6 sites gain, as before (Mandya -0.038, Telangana -0.016), and Dubai carries much of the mean: without it +0.125 [+0.000, +0.204].
+- **Its own estimate is no better.** At 25% cloud, straight: 1.04 dB off on average, 0.17 too high, 23 of 24 scenes within 2.5 dB; curved: 1.33 dB off on average, 0.55 too high, 22 of 24 scenes within 2.5 dB. At 60%, straight: 1.08 dB off on average, 0.48 too high, 23 of 24 scenes within 2.5 dB; curved: 1.19 dB off on average, 0.94 too high, 22 of 24 scenes within 2.5 dB. At 10% and 30% it is a little better than before. Under real clouds the measured value lies 3.5 dB below what is expected (3.3 with the line), against an image from another day.
+- **An image of the same days** is still worth the most: +3.04 → +3.32 dB [+2.69, +4.05] on the ground it shows at 25% cloud, +2.86 → +2.67 at 60%. On the whole gap +1.11 → +1.25 and +1.07 → +1.05. Pasted in as it is, it is 4.54 dB worse than the fill without it (4.39 with the line).
+- **By the days between** (gain from one more image on the ground it shows, 25% cloud): 2 to 10 days +3.07 → +3.33 dB [+2.74, +4.04] (25 pairs); 15 to 45 days +0.36 → +0.32 dB [+0.09, +0.44] (3 pairs); 75 to 185 days +0.24 → +0.39 dB [-0.26, +0.83] (10 pairs); 278 to 470 days +0.20 → +0.21 dB [+0.06, +0.32] (16 pairs); 505 to 1855 days +0.12 → +0.17 dB [-0.02, +0.35] (42 pairs). So the web app's limit of 10 days stays.
+- **Several images of the same days** (4 images at 2 places): all at once lead the clearest one alone by +0.84 → +0.60 dB at 25% and +1.04 → +0.79 at 60%. That is 3 of the 4 images; on the fourth it changes nothing (+0.00 and -0.07 dB). A better fill leaves less for more images to add. The web app keeps using them all.
+- **The doubt map: as expected.** The two numbers move from (-0.0415, 0.7165) to (-0.0269, 0.7024) for the multi-date fill and from (1.1673, 2.4063) to (1.1750, 2.4088) for the updated map; the other two do not depend on this fill and stay. The same ways hold as before: under drawn clouds the multi-date fill, the updated map and no fill, under real ones the updated map only. The multi-date fill fails there again: it says 75% where 54% agree (55% before). `python -I -u evaluation/sure_eval.py fit --loro "semantics/weights/soft/b0_{region}_s0.pt"` (14:14 to 14:26) and `score --clf "semantics/weights/exp/c06_p2_balanced_s{run}.pt"` (14:26 to 14:41), `logs/sure/{training,val}.json`.
+- **What it means.** The curved fit is worth having for the image. For the map, for finding change and for knowing its own error it changes nothing that a user would notice.
+
+#### AD.4 The same scene, the same fill: the sample no longer depends on the threads (found 2026-12-30 15:07, after AD.3; written 2026-12-30 15:43)
+
+- *How it came up.* I timed the web app's fill of the newest cloudy image of a pulled area, from two other dates and four images of the same days: 10 sets of dates, two of them with a curved fit. It took 9 to 15 s, because the app limited the threads of PyTorch only. numpy and scikit-learn, which this fill runs on, put a thread on each of the 22 logical processors, fast and slow ones. With eight threads it takes 4.5 s. (The largest validation scene, Dubai, stays at about 15 s: 0.56 million pixels and 9 sets of dates.) `limited_threads` in `backend/web/compare.py` now limits all of them.
+- *What it showed.* The fill was not the same with 4, 8 and 22 threads: 0.0025 apart in reflectance (rms), 0.04 at the worst pixel. The trees learn from 30,000 visible pixels drawn by weight. Their weights differ in the last digit from one number of threads to another, and numpy's weighted draw works in rounds along the running sum of all weights: one pick that falls to the neighbouring pixel changes every round after it. Now each pixel has a random number of its own (`draw` in `fusion/multidate.py`), and the fills agree to 1e-7. A new test fails with the old draw.
+- *What it does to the scores.* Another sample, nothing better or worse. The two main runs were scored again on the same scenes and clouds (`fill_T5_steady_val.json`, `real_T5_steady_val.json`; `--jobs 5 --threads 4`):
+
+| clouds | scenes | over the Gaussian fill, AD.3 | with the steady draw | a scene moves by, on average | at most | scenes that gain |
+|---|---|---|---|---|---|---|
+| drawn, 10% | 24 | +7.77 dB | +7.79 dB | 0.05 dB | +0.35 dB | 13 of 24 |
+| drawn, 25% | 24 | +6.94 dB | +6.93 dB | 0.03 dB | -0.16 dB | 12 of 24 |
+| drawn, 30% | 24 | +7.46 dB | +7.47 dB | 0.02 dB | -0.08 dB | 15 of 24 |
+| drawn, 60% | 24 | +7.97 dB | +7.96 dB | 0.02 dB | +0.15 dB | 6 of 24 |
+| real clouds | 24 | +5.16 dB | +5.17 dB | 0.02 dB | +0.25 dB | 9 of 24 |
+
+- Land cover under real clouds after the fill: 0.670 → 0.671 mIoU (c06), 0.557 → 0.557 (c01).
+- **No mean moves by more than 0.015 dB, so the numbers of AD.2 and AD.3 stand as they were measured.** They are not scored again. Whoever repeats them with today's code gets them to about 0.02 dB, on any number of threads.
+- *Checked on the way:* on one real cloudy scene of each val site the web app and the scoring code start from the same arrays and the same dates and give the same fill, once values above 0.5 are cut off as both do. The PSNR the app shows for these six lies between 0.23 dB below and 0.08 dB above the one just scored, because the app leaves the empty border of the other dates out (section N) and the logged run did not.
+
+### AE. What a drawn cloud really hides (found 2026-12-30 16:04 in the web app; written 2026-12-30 16:15)
+
+- *How it came up.* In the Explorer the slider said 10%, the caption under the picture 26%. `random_hide_mask` (`fusion/train_fusion.py`) lays whole rectangles until the share asked for is passed, and one of them can cover almost a quarter of a scene. With seed 0 every share from 10% to 25% gives the same cloud.
+- **So a level of the evaluation is the least its masks hide.** The stress table in `docs/stageD_results.md` (2a) shows it, 0.30 for the headline level, but no text said so. From the saved evaluations (`hidden_frac` in `logs/eval_*_val.json`, the same in all of them; `level_mask`, 24 validation scenes). They count pixels with data and the level counts the whole square, so one scene lies just under 60%:
+
+| level | hidden on average | from | to |
+|---|---|---|---|
+| 10% | 16.0% | 10.2% | 24.6% |
+| 25% (headline) | 30.0% | 25.2% | 34.2% |
+| 30% | 35.2% | 30.1% | 42.1% |
+| 60% | 61.8% | 59.8% | 67.9% |
+
+- The 200 scenes drawn by lot: 30.0% at the 25% level (25.0 to 41.3%). The 24 real cloudy scenes: 47.0% (28.1 to 52.4%). The clouds laid over the other dates (`stray_cloud`, sections T.8 and AD.3) are the same masks moved, so "25%" and "60% of every other date" are 30.0% and 61.8% as well.
+- **No score changes, and no comparison.** Every method was scored under the same masks. What was wrong is the wording: "25% cloud" is the name of a level, and the real clouds hide 1.6 times as much as that level does. Said now in `paper/methods.md`, `docs/claims.md`, `docs/MODEL_CARD.md`, the README, the Word report and on the Evaluation page. The levels keep their names.
+- *The web app* draws the share it is asked for (`drawn_cloud` in `dashboard/methods.py`): the same rectangles in the same order, the last one kept as small as that needs. Tried on 33 scenes with 12 to 40 seeds and 12 shares: at most 0.13 points off, a larger share always holds the smaller one, and the cloud never leaves the one the evaluation draws at that level.
+- *Real clouds in the web app.* The share in the list of cloudy dates came from the search, which counts pixels of 60 m, while a run counts the exported mask over the pixels it scores. The mask's own cloud band also marks bright specks that it leaves open, so its parts can add up to more than the whole, as they do at two scenes (near Hyderabad 25% cloud and 4% shadow, but 27% hidden). Now the list counts as a run does, cloud and shadow as parts of what is hidden, and all 28 scenes agree with their runs. The hidden share changed in 6 of them after rounding, by one point each, and at least one of the three shares in 23, the cloud by up to 9 points.

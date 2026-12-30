@@ -7,6 +7,7 @@ import fill from '../assets/home/fill.webp'
 import radar from '../assets/home/radar.webp'
 import { DotCIChart } from '../components/charts'
 import { FadeImg } from '../components/ImageTile'
+import { fetched } from '../components/PageGuard'
 import { BasemapCredit, Print, PrintScale, Thumbs, type Thumb } from '../components/Print'
 import { SiteSelect } from '../components/SiteHeader'
 import { ErrorNote, Spinner, SplitBadge } from '../components/ui'
@@ -21,7 +22,7 @@ import type { Navigate } from '../lib/router'
 import { useTheme } from '../lib/theme'
 import { Changed } from './home/Changed'
 
-const GlobeMap = lazy(() => import('../map/GlobeMap').then((m) => ({ default: m.GlobeMap })))
+const GlobeMap = lazy(fetched(() => import('../map/GlobeMap').then((m) => ({ default: m.GlobeMap }))))
 
 /* The first screen's example is real and was picked by rule, not by eye (tools/make_home_example.py): of the 24 real
    cloudy scenes with a clear image nearby, one of the two whose gain by the study's fill is in the middle. */
@@ -125,7 +126,7 @@ function Evidence({ navigate }: { navigate: Navigate }) {
   const md = results.data?.multidate
   const slots = SLOTS[theme]
   const rows = useMemo(
-    () => [...homeDateRows(md).map((r) => ({ ...r, color: slots[4] })), ...homeRows(rb).map((r) => ({ ...r, color: slots[0] }))],
+    () => [...homeDateRows(md).map((r) => ({ ...r, color: slots[4] })), ...homeRows(rb, md).map((r) => ({ ...r, color: slots[0] }))],
     [md, rb, slots],
   )
   const classifier = classifierFamily(meta.data?.checkpoints.classifier.default)
@@ -150,7 +151,7 @@ function Evidence({ navigate }: { navigate: Navigate }) {
               zeroLabel="same as the Gaussian fill"
               valueHead="Gain, dB"
               labelWidth={330}
-              ariaLabel="Gain of the multi-date fill and of the fusion fill over the Gaussian fill in decibels of PSNR, with 95% intervals, for drawn clouds and real clouds, and for the fusion fill in unseen regions and with radar switched off"
+              ariaLabel="Gain of the multi-date fill and of the fusion fill over the Gaussian fill in decibels of PSNR, with 95% intervals, for drawn clouds, real clouds and places drawn by lot, and for the fusion fill in unseen regions and with radar switched off"
             />
           ) : results.loading ? (
             <div className="skel" style={{ height: 376 }} />
@@ -158,8 +159,8 @@ function Evidence({ navigate }: { navigate: Navigate }) {
             <p className="note">{results.error ? 'The saved evaluations did not load.' : 'No saved evaluation of these checks in logs/ yet.'}</p>
           )}
           <p className="note">
-            Gain in PSNR on the hidden pixels of the validation sites. Fusion fill: first of three training runs, the range is over all
-            three.{' '}
+            Gain in PSNR on the hidden pixels of the validation sites{md?.elsewhere ? ' and of places drawn by lot' : ''}. Fusion fill: first of three
+            training runs, the range is over all three.{' '}
             <button type="button" className="link" onClick={() => navigate('results')}>
               Every run and every score
             </button>

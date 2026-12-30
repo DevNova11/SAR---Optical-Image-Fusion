@@ -103,6 +103,10 @@ this data**, not about SAR–optical fusion in general.
 ## 7. Other limitations
 - **Region and season:** 38 AOIs in India and the UAE, mostly dry-season dates. No monsoon-cloud scenes, which
   is exactly where SAR should help most.
+- **More training places did not settle the land cover.** With 75 places drawn by lot added, one classifier recipe agrees
+  better with Dynamic World in regions left out of training, 0.817 against 0.768 mIoU on clear images, but at 8 of 25
+  sites only, and almost all of the gain comes from one of them (post hoc, `docs/claims.md` section Y). It was not adopted,
+  and how much training data this task needs stays open.
 - **Dynamic World single-scene labels vs composite inputs:** labels come from one Dynamic World scene near
   the target date, while the inputs are ±45-day composites. Some label noise comes from this date mismatch.
 - **Change detection** is evaluated against Dynamic World's own change, so label noise is doubled (both
@@ -132,11 +136,13 @@ this data**, not about SAR–optical fusion in general.
   most of it from one desert site. A user of the web app therefore sees, by default, a fill model with no test score. A third seed, trained after
   the decision, shrinks v2's one apparent advantage (the current radar missing) to noise against the Stage A model
   (+0.11 dB); what holds on all three seeds is only that v2 stays above the Gaussian fill there.
-- **The fill from other dates (`docs/claims.md` section U)** also came after the test split was spent, and has no test
+- **The fill from other dates (`docs/claims.md` sections U and Z)** also came after the test split was spent, and has no test
   score. Its details were chosen on training AOIs, but the classifier and the use of several images of the same days
   were chosen on the scenes that are reported.
-  - The six val AOIs have four clear dates each, mostly of the same season and two years apart. In a monsoon series,
+  - The six val AOIs have four clear dates each, mostly of the same season and two years apart. With one other date from another part of the year, at 97 places drawn by lot, the gain over the Gaussian fill is +3.97 dB instead of +6.60 (post hoc, `docs/claims.md` Y3; +4.50 instead of +6.94 with the curved relation of section Z). In a monsoon series,
     where every date is cloudy, the fill may do worse.
+  - The step from a straight to a curved relation was chosen on the training AOIs and on 75 of those places. It is
+    established at the 24 others (+0.36 dB) and only suggestive on val, drawn and real clouds alike.
   - It shows the ground as the other dates know it, so it misses what changed under the cloud.
   - The gain from images of the same days rests on neighbours 2 to 10 days away, with 3 pairs between 11 and 74 days.
     That several of them are better than one rests on 4 images at 2 places.

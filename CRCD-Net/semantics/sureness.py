@@ -13,7 +13,8 @@ lies within ten points of what is true, in every tenth of likelihood that matter
 
 What to keep in mind: "right" means what Dynamic World says, where it says anything with at least 50%, and that is a model
 too. The likelihood is a statement about many pixels: of those at 70%, seven in ten agree. The mean over one scene is no
-forecast for that scene. Post hoc (December 2026), never scored on the study's test sites. Numbers: docs/experiments.md Z.
+forecast for that scene. Post hoc (December 2026), never scored on the study's test sites. Numbers: docs/experiments.md Z, and AD.3
+for the fill from other dates as it is now.
 """
 from __future__ import annotations
 
@@ -25,10 +26,10 @@ import numpy as np
 
 RECIPE = "c06_p2_balanced"  # the web app's classifier (backend/web/compare.py WEB_DEFAULT_CLASSIFIER)
 WEIGHTS = {  # way -> (a, b); logs/sure/training.json. The ways are the methods of dashboard/methods.py
-    "multidate": (-0.0415, 0.7165),
+    "multidate": (-0.0269, 0.7024),
     "baseline": (-0.7411, 0.4588),
     "cloud_aware": (-0.1856, 0.775),
-    "updated": (1.1673, 2.4063),
+    "updated": (1.175, 2.4088),
 }
 SAME = {"fusion": "baseline"}  # both fill the gap from the same day, and the network has seen the sites the numbers come from
 HOLDS = {  # clouds -> the ways that kept their word on the validation sites; logs/sure/val.json, evaluation/sure_eval.py kept

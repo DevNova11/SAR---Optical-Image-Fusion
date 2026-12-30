@@ -13,11 +13,11 @@ import { shortMethod, unscored } from '../../lib/takeaway'
  *  map without a fill. */
 export const METHOD_ORDER: MethodId[] = ['multidate', 'fusion', 'baseline', 'cloud_aware', 'updated']
 const METHOD_NOTE: Record<MethodId, string> = {
-  multidate: 'Other clear dates of this place, fitted to today.',
-  fusion: 'Our network, from today’s radar and visible ground.',
+  multidate: 'Other clear dates of this place, fitted to this image.',
+  fusion: 'Our network, from radar and visible ground.',
   baseline: 'Nearby visible pixels are spread into it. No radar.',
   cloud_aware: 'The gap stays. Land cover under it is read from radar.',
-  updated: 'Dynamic World’s maps of other dates, corrected by today’s radar. No image.',
+  updated: 'Dynamic World’s maps of other dates, corrected by radar. No image.',
 }
 
 const most = (xs: (number | null | undefined)[]) => {
@@ -56,12 +56,12 @@ export function methodNote(id: MethodId, result: CompareResult | null): string {
   const [refs, near] = [r?.refs ?? [], r?.near ?? []]
   if (r?.status === 'unavailable' && r.message) return `Not run: ${r.message}.`
   if (r?.status !== 'ok' || !(refs.length || near.length)) return METHOD_NOTE[id]
-  if (id === 'updated') return `Dynamic World’s maps of ${listDates(refs)}, corrected by today’s radar.`
+  if (id === 'updated') return `Dynamic World’s maps of ${listDates(refs)}, corrected by radar.`
   if (near.length) {
     const shows = `which ${near.length > 1 ? 'show' : 'shows'} ${fmtPct(result?.real?.near_shown)} of the gap`
-    return `From ${listDates(near)}, ${shows}${refs.length ? `, and from ${listDates(refs)}` : ''}. All fitted to today.`
+    return `From ${listDates(near)}, ${shows}${refs.length ? `, and from ${listDates(refs)}` : ''}. All fitted to this image.`
   }
-  return `From ${listDates(refs)}, fitted to today.${r.expected && !unscored(result) ? ` It expected ${fmtNum(r.expected.psnr, 1)} dB.` : ''}`
+  return `From ${listDates(refs)}, fitted to this image.${r.expected && !unscored(result) ? ` It expected ${fmtNum(r.expected.psnr, 1)} dB.` : ''}`
 }
 
 /** '1 Feb 2018, 2020 and 2022' when only the year differs, else the full dates. Oldest first. */
@@ -184,6 +184,8 @@ export function NearImages({ near, of }: { near: NearImage[]; of: string }) {
 
 /** What the chosen real cloud hides, and which clear image it is checked against, or which images help to fill it. */
 export function RealPairFacts({ pair }: { pair: RealPair }) {
+  const lags = (pair.radar ?? []).map((d) => daysBetween(pair.t, d)).sort((a, b) => Math.abs(a) - Math.abs(b))
+  const old = Math.abs(lags[0] ?? 0) > 6 // the radar passes over some places only every 12 to 24 days
   return (
     <p className="field-hint">
       <b>{fmtPct(pair.hide)} of the scene is hidden:</b> cloud {fmtPct(pair.cloud)}, shadow {fmtPct(pair.shadow)}, and a margin around
@@ -201,6 +203,7 @@ export function RealPairFacts({ pair }: { pair: RealPair }) {
               The multi‑date fill is also given <NearImages near={pair.near} of={pair.t} />.{' '}
             </>
           )}
+          {old && <>The nearest radar image was taken {fmtGap(lags[0])}. </>}
           No image is kept back to check the fills against, so they are not scored. The multi‑date fill says how close it expects to be.
         </>
       )}

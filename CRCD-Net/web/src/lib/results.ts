@@ -1,8 +1,8 @@
 // Selectors over the normalised /api/web/results payload. Pure (unit-tested in lib.test.ts, redesign.test.ts and
 // results.test.ts).
 import type { Benchmark, Contrast, FusionEval, Gain, MCell, Multidate, ProgramM, ResultsPayload, RobustGroup, RobustRow, Robustness, SavedClaim } from './api'
-import { fmtNum, isNum, uncapital } from './format'
-import { homeDateFinding, homeMapFinding, MULTIDATE } from './multidate'
+import { fmtNum, fmtPct, isNum, levelLabel, uncapital } from './format'
+import { homeDateFinding, homeLotRow, homeLotSentence, homeMapFinding, MULTIDATE, type HomeRow } from './multidate'
 
 export interface RunGain extends Gain {
   run: string
@@ -254,6 +254,12 @@ export function fillAnswer(runs: RunGain[], level: string, unit: string, digits:
   }.`
 }
 
+/** What a cloud level means: rectangles are drawn until it is passed, so the clouds hide more than it says. */
+export function levelNote(evals: FusionEval[], level: string): string | null {
+  const hidden = evals.map((e) => e.levels[level]?.hidden).find(isNum)
+  return isNum(hidden) ? `The cloud cover is a minimum: at ${levelLabel(level).replace(' cloud', '')} the drawn clouds hide ${fmtPct(hidden)} of a scene on average.` : null
+}
+
 /** What the empty border of the exported scenes does to the gain at this cloud level, where it matters: every training
  *  run loses at least 0.1 dB (the study's smallest difference that counts) once the border is marked as missing data. */
 export function borderNote(rb: Robustness | null | undefined, level: string): string | null {
@@ -427,16 +433,17 @@ const HOME_CHECK: Record<RobustGroup, string> = {
 }
 
 /** Home's chart: the four checks of the study's fill, first training seed with its interval, the range over seeds
- *  underneath. From the saved rows only; a check without a value is left out. */
-export function homeRows(rb: Robustness | null | undefined): { id: string; label: string; sub: string; value: number; ci: [number, number] | null }[] {
-  if (!rb) return []
+ *  underneath, and the places drawn by lot before the harder two. From the saved rows only; a check without a value is left out. */
+export function homeRows(rb: Robustness | null | undefined, md?: Multidate | null): HomeRow[] {
+  if (!rb) return homeLotRow(md)
   return ROBUST_ORDER.flatMap((g) => {
+    const lot = g === 'loro' ? homeLotRow(md) : []
     const rows = seedsOf(rb, g)
     const first = rows[0]
-    if (!first || !isNum(first.value)) return []
+    if (!first || !isNum(first.value)) return lot
     const ci: [number, number] | null = first.ci && isNum(first.ci[0]) && isNum(first.ci[1]) ? [first.ci[0], first.ci[1]] : null
     const n = isNum(first.n_scenes) ? `${first.n_scenes} scenes` : ''
-    return [{ id: g, label: HOME_CHECK[g], sub: [n, rows.length > 1 ? spanText(rows) : null].filter(Boolean).join(', '), value: first.value, ci }]
+    return [...lot, { id: g, label: HOME_CHECK[g], sub: [n, rows.length > 1 ? spanText(rows) : null].filter(Boolean).join(', '), value: first.value, ci }]
   })
 }
 
@@ -474,14 +481,14 @@ export function homeFindings(rb: Robustness | null | undefined, md?: Multidate |
     }
     if (loro.length) {
       const shown = isReal(loro)
+      const lot = homeLotSentence(md)
+      const region = `rained without a site’s region, the fusion fill gains ${spanText(loro)} there${
+        shown ? '.' : `. ${loro.some((r) => r.verdict === 'real') ? 'Not every run shows' : 'No run shows'} that this is more than chance.`
+      }`
       out.push({
         id: 'region',
-        title: shown ? 'The network carries over to new regions' : 'The network is not established in new regions',
-        text:
-          `Trained without a site’s region, the fusion fill gains ${spanText(loro)} there${shown ? '.' : '. No run shows that this is more than chance.'}`.replace(
-            'No run shows',
-            loro.some((r) => r.verdict === 'real') ? 'Not every run shows' : 'No run shows',
-          ) + (dates ? ' The multi‑date fill is fitted inside each scene, so no region is new to it.' : ''),
+        title: lot ? 'Both hold up at places nobody chose' : shown ? 'The network carries over to new regions' : 'The network is not established in new regions',
+        text: lot ? `${lot} T${region}` : `T${region}${dates ? ' The multi‑date fill is fitted inside each scene, so no region is new to it.' : ''}`,
       })
     }
   }

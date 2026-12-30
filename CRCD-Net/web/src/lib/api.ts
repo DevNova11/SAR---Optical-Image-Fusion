@@ -213,9 +213,11 @@ export interface RealPair {
   t_ref: string | null
   /** Those images, the clearest first; empty for a scene with a reference. */
   near?: NearImage[]
+  /** The days its radar image was taken. */
+  radar?: string[]
   /** t_ref - t in days (negative: the clear image is earlier). */
   gap_days: number | null
-  /** Share of the scene under cloud or shadow, and its two parts. */
+  /** Share of the scene that is hidden, and what of it is cloud and shadow; the rest is the margin around them. */
   hide: number | null
   cloud: number | null
   shadow: number | null
@@ -476,6 +478,8 @@ export interface Gain {
 }
 
 export interface FusionEvalLevel {
+  /** The share of a scene its drawn clouds hid on average. The level itself is the least each of them hides. */
+  hidden?: number | null
   overall: Record<string, FillMetrics>
   gain: Record<string, Gain>
   downstream: Record<string, number | null>
@@ -715,6 +719,24 @@ export interface NearScore {
   n_within: number | null
 }
 
+/** The fills at places drawn by lot, which belong to no split: gains over the Gaussian fill everywhere (`all`), by the main cover
+ *  of the place, by part of the world and by season. */
+export interface Elsewhere {
+  level: string
+  places: { name: string; multidate: DrawnGain; study: DrawnGain; v2: DrawnGain }[]
+  /** the multi-date fill's gain at the places kept aside while its settings were chosen on the others */
+  aside?: DrawnGain | null
+  /** scenes with an estimate by the multi-date fill itself, and how many of them lie within `margin` dB of the measured PSNR */
+  n: number
+  n_within: number
+  margin: number | null
+  verdicts: Record<string, Verdict>
+  /** scenes with another date, and how many have only or none of their own time of year among them */
+  seasons?: Record<'validation' | 'drawn', { scenes: number; same: number; none: number }> | null
+}
+
+export type DrawnGain = SiteGain & { scenes_ahead: number }
+
 export interface Multidate {
   fill: Record<string, { n: number | null; gaussian_psnr: number | null; gaussian_ssim: number | null; rows: MultidateRow[] }> | null
   /** the same scores with the empty borders of the exported scenes marked as missing data */
@@ -739,6 +761,7 @@ export interface Multidate {
   near_across?: Record<string, { from: number; to: number; gain: SiteGain; scenes_ahead: number | null }[]> | null
   /** level -> the lead of the fill from all images of the same days over the one from the clearest of them alone */
   several?: Record<string, { images: number; places: number; lead: number | null; images_ahead: number }> | null
+  elsewhere?: Elsewhere | null
   /** claim -> difference, interval over sites and the verdict of the study's rule */
   claims?: Record<string, { value: number | null; ci: [number | null, number | null]; verdict: Verdict; n: number; n_sites: number; sites_ahead: number }> | null
   note: string

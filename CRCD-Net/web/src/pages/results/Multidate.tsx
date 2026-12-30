@@ -9,6 +9,9 @@ import { capital, fmtDate, fmtNum, isNum, keepUnits, levelLabel, prettyAoi } fro
 import {
   classifierFamily,
   cloudyReading,
+  elsewhereClaim,
+  elsewhereReadings,
+  elsewhereRows,
   expectDots,
   expectReadings,
   mapRows,
@@ -57,7 +60,7 @@ export function MultidateSection({ md, level, classifier, controls }: { md: Scor
           {claim && <p className="claim">{keepUnits(claim)}</p>}
           <p>
             It takes the same place on its other clear dates and fits them to the ground still visible on the cloudy day. It was made after
-            the study’s one test run, so these are validation scores only.
+            the study’s one test run, so it has no test score. The validation sites come first{md.elsewhere ? ', then places drawn by lot' : ''}.
           </p>
         </div>
       </div>
@@ -90,9 +93,55 @@ export function MultidateSection({ md, level, classifier, controls }: { md: Scor
           </div>
         </dl>
       </div>
+      <Elsewhere md={md} color={magenta} study={SLOTS[theme][0]} />
       <SameDays md={md} color={magenta} rest={REFERENCE[theme]} />
       <OwnEstimate md={md} level={level} color={magenta} />
     </section>
+  )
+}
+
+/** The same fills at places drawn by lot, which no network has seen: what somebody who draws an area of their own can expect. */
+function Elsewhere({ md, color, study }: { md: Scores; color: string; study: string }) {
+  const claim = elsewhereClaim(md)
+  const rows = elsewhereRows(md)
+  if (!claim || !rows.length) return null
+  return (
+    <div className="eval-own">
+      <h3>At places nobody chose</h3>
+      <p className="note">
+        The sites of the study were picked by hand. These squares of 4.4 km in South Asia and Arabia were drawn by lot, and no network had
+        seen them when this was measured. {keepUnits(claim)}
+      </p>
+      <div className="eval-hard">
+        <DotCIChart
+          rows={rows.map((r) => ({
+            id: r.id,
+            label: r.label,
+            sub: r.sub,
+            value: r.gain.value,
+            ci: r.gain.ci && isNum(r.gain.ci[0]) && isNum(r.gain.ci[1]) ? [r.gain.ci[0], r.gain.ci[1]] : null,
+            color: r.id === STUDY ? study : color,
+            tip: [
+              ['Scenes that gain', `${r.gain.scenes_ahead} of ${r.gain.n}`],
+              ['Places that gain', `${r.gain.sites_ahead} of ${r.gain.n_sites}`],
+            ],
+          }))}
+          zeroLabel="same as the Gaussian fill"
+          unit="dB"
+          valueHead="Gain, dB"
+          labelWidth={250}
+          ariaLabel="Gain in PSNR over the Gaussian fill at 25% cloud on places drawn by lot, for the multi-date fill and the study's fill, and for the multi-date fill by the main land cover of the place, with 95% intervals over places"
+        />
+        <dl className="readings">
+          {elsewhereReadings(md).map((r) => (
+            <div key={r.title}>
+              <dt>{r.title}</dt>
+              <dd>{keepUnits(r.text)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
   )
 }
 

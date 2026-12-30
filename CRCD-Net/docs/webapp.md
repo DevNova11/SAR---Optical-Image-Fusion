@@ -40,11 +40,11 @@ says why, and Provenance says that its likelihoods were checked with other netwo
 | Page | What it is for |
 |---|---|
 | **Home** `#/` | What the project does, on two real examples. First a filled gap: a cloudy day over Madikeri under a divider, with the radar image, the network's fill, the fill from other dates or a clear day beside it. The example was picked by rule, not by eye: of the 24 real cloudy scenes, one of the two in the middle by gain (`tools/make_home_example.py`). Then one chart of what each of the two fills gains and under which conditions, with four findings beside it. Then a change: the first hotspot of the same site's list, cut out of every date, outlined from the first date that shows it, with what is wrong about it. Last a map to choose a site from. |
-| **Explorer** `#/explorer` | Hide part of a scene under a drawn cloud (5 to 60% of it; the cloud shows at once), or take a real cloudy date, and handle the gap in five ways: the multi-date fill (other dates of the place, fitted to today), the fusion fill (the network), the Gaussian fill, no fill (the classifier reads radar under the cloud), and the updated map, which has no image: Dynamic World's maps of other dates, corrected by today's radar and the filled image. The large print compares any two pictures with a divider; the tag on its left side is a list, so a fill can stand against the true image. After a run come the scores, all methods side by side, a map of where each land-cover map is likely wrong (*Doubt*, only for the ways whose estimate held up on the validation sites), the images the multi-date fill was made from, the scores per class and a ZIP. On a cloudy image that nothing is kept back for, the scores give way to the multi-date fill's own estimate of how close it comes. The fold "Model weights" changes the models. |
+| **Explorer** `#/explorer` | Hide part of a scene under a drawn cloud (5 to 60% of it; the cloud shows at once and grows with the slider), or take a real cloudy date, and handle the gap in five ways: the multi-date fill (other dates of the place, fitted to this image), the fusion fill (the network), the Gaussian fill, no fill (the classifier reads radar under the cloud), and the updated map, which has no image: Dynamic World's maps of other dates, corrected by today's radar and the filled image. The large print compares any two pictures with a divider; the tag on its left side is a list, so a fill can stand against the true image. After a run come the scores, all methods side by side, a map of where each land-cover map is likely wrong (*Doubt*, only for the ways whose estimate held up on the validation sites), the images the multi-date fill was made from, the scores per class and a ZIP. On a cloudy image that nothing is kept back for, the scores give way to the multi-date fill's own estimate of how close it comes. The fold "Model weights" changes the models. |
 | **Change** `#/change` | What changed at one site between two dates, from Dynamic World's maps (at once) or from our classifier (a few seconds). Two maps also differ where neither is sure, so a link leads to the likelihood of each change, on Provenance. The map lies on the later date's image, greyed. The share and area of each kind of change, "other" (none of the three tracked kinds) among them, a table of what became what, a ZIP with GeoTIFFs. Where the study expected a certain change, it says whether the classifier found it. Below, on request, the plain pixel difference. |
 | **Provenance** `#/provenance` | What changed over 2 to 8 dates, since when, and how likely that is (`provenance/change_story.py`). It reads as soon as a site or a date is picked, with two trained classifiers averaged: the three runs of the default one and one run of a second recipe. One setting says how sure it has to be: 15, 30 or 50% likely. Swaps between farmland and forest are a kind of their own, because in a region new to the classifiers they are right about one time in four. Where there are some, the page says how much ground that is, and a checkbox leaves them out. In an area outside the study it is ticked at first (`swaps=0` or `1` in the address says otherwise). Three maps (likelihood, kind of change, since when), a strip of dates, and a list of hotspots, each with a crop of every date, the class the classifier sees there, what Dynamic World says, and a link to Esri's archive of sharper images of the spot. Beside the answer stands how often it is right: at this site, and on the validation sites when they are read with as many dates. Two folds show the whole measurement, also by kind of change. The list saves as CSV, the outlines as GeoJSON, the numbers behind the maps as GeoTIFF. |
-| **Evaluation** `#/results` | The saved scores on the validation sites, in six parts: filling the gap; the fill from other clear dates, with what an image of the same days adds and how far its own estimate can be trusted; the land-cover map; the map that starts from maps of other dates; finding change, how often it is right against how much it finds, also in regions the classifier never saw; and harder checks of the study's fill (real clouds, a region never trained on, radar switched off). Each part opens with its answer in one sentence and a chart with 95% intervals; the full tables are folded at the end. Except in the parts on other dates and on change, the page is about the study's final fill, not about the later one the Explorer starts with. |
-| **Any area** `#/live` | Draw a box anywhere on Earth, or type its centre, choose dates and get Sentinel-1, Sentinel-2 and Dynamic World from Earth Engine by the study's recipe. The dates start on one day of the year, 1 February as in most of the study's images (1 July north of 35° N), and those in between stay on it, because crops and leaves of another season pass for change. The area then opens in the other pages, marked as outside the study. For an area already here there are two searches. One fetches the newest image with a cloud to fill, together with up to four images of the ten days to either side; all of them go into the multi-date fill, so nothing is scored. The other finds cloudy dates to test the fills on: a clear image near each is kept back, and the fills are scored against it. |
+| **Evaluation** `#/results` or `#/evaluation` | The saved scores on the validation sites, in six parts: filling the gap; the fill from other clear dates, with what it gains at 100 places drawn by lot, what an image of the same days adds and how far its own estimate can be trusted; the land-cover map; the map that starts from maps of other dates; finding change, how often it is right against how much it finds, also in regions the classifier never saw; and harder checks of the study's fill (real clouds, a region never trained on, radar switched off). Each part opens with its answer in one sentence and a chart with 95% intervals; the full tables are folded at the end. Except in the parts on other dates and on change, the page is about the study's final fill, not about the later one the Explorer starts with. |
+| **Any area** `#/live` | Says first what to expect of a place outside the study, from the 100 places drawn by lot. Draw a box anywhere on Earth, or type its centre, choose dates and get Sentinel-1, Sentinel-2 and Dynamic World from Earth Engine by the study's recipe. The dates start on one day of the year, 1 February as in most of the study's images (1 July north of 35° N), and those in between stay on it, because crops and leaves of another season pass for change. The area then opens in the other pages, marked as outside the study. For an area already here there are two searches. One fetches the newest image with a cloud to fill, together with up to four images of the ten days to either side; all of them go into the multi-date fill, so nothing is scored. Its radar image may be up to 24 days away, because Sentinel-1 passes over some places no more often; the Explorer says so when it is more than 6. The other finds cloudy dates to test the fills on: a clear image near each is kept back, and the fills are scored against it. |
 
 Two tools work on the maps of all three. *Blink* shows the two pictures of a divider whole and in turn, so that what differs
 jumps. Pointing at a place, or tapping it, says what the maps hold there: on Explorer Dynamic World's class and the one on the
@@ -64,10 +64,10 @@ All under `/api/web`. A request for a test site is refused with 403 on every rou
 | `GET /meta` | classes and colours, methods, layers, kinds of change, the number of sites with scenes here, the weights to choose from (label, group, which is the default and why), limits |
 | `GET /aois`, `GET /aois/<aoi>` | sites with their dates, the dates that have Dynamic World labels, and bounds. A date whose files cannot be opened is left out |
 | `GET /layer/<aoi>/<date>/<layer>.png` | `s2_rgb`, `s2_nir`, `s1_false` or `dw_labels`; transparent where there is no data |
-| `GET /cloudy/<aoi>/<date>.png?cloud=&seed=` | the scene under a drawn cloud, before anything is filled |
+| `GET /cloudy/<aoi>/<date>.png?cloud=&seed=` | the scene under a drawn cloud, before anything is filled. It hides the share it is asked for to a quarter of a percent: the evaluation's rectangles, the last one kept smaller. The evaluation lays whole ones until its level is passed, so its 25% hides 30% of a validation scene on average |
 | `POST /compare` | `{aoi, date, cloud, seed, methods, fusion_ckpt?, classifier_ckpt?}` gives a manifest with settings, scores and image addresses |
 | `GET /compare/<key>/<file>` | an image of that result, or `download.zip`: scores, images and GeoTIFFs of each fill, each map and the mask |
-| `GET /realclouds` | the real cloudy scenes of each site: dates, days between the cloudy and the clear image, shares under cloud and shadow, whether labels exist. `t_ref` is null where no image is kept back as a check; `near` lists the images of the same days that came along |
+| `GET /realclouds` | the real cloudy scenes of each site: dates, days between the cloudy and the clear image, the share that is hidden and what of it is cloud and shadow (counted on the exported mask, as a run counts), whether labels exist. `t_ref` is null where no image is kept back as a check; `near` lists the images of the same days that came along, `radar` the days its radar image was taken |
 | `GET /realclouds/<aoi>/<t>/<layer>.png` | `cloudy`, `clear`, `radar`, `mask` or `labels` of one real scene, or `near-<date>` for an image of the same days. All optical images share one stretch, so they can be compared by eye |
 | `POST /realcompare` | `{aoi, t, methods, …}`: the same methods on the real cloud and its shadow, scored against the clear image. Without one there are no scores, only the multi-date fill's own estimate. Its images and ZIP come from `/compare/<key>/` |
 | `GET /change?aoi=&d1=&d2=&source=dw\|classifier` | shares, areas, what became what, agreement with Dynamic World, image addresses |
@@ -79,7 +79,7 @@ All under `/api/web`. A request for a test site is refused with 403 on every rou
 | `GET /results` | the saved scores (below) |
 | `POST /live` | `{bbox, start, end, n_dates}` starts an Earth Engine pull (202; 409 while another job runs) |
 | `POST /live/realclouds` | `{aoi, start, end, max_pairs?}` searches a pulled area for real clouds |
-| `POST /live/newest` | `{aoi}` fetches the newest image of a pulled area with 5 to 80% of the box under cloud or shadow, from the last 90 days, with the images of its days |
+| `POST /live/newest` | `{aoi}` fetches the newest image of a pulled area with 5 to 80% of the box under cloud or shadow, from the last 90 days, with the images of its days and a radar image of at most 24 days before or after |
 | `GET /live/jobs`, `GET /live/jobs/<id>` | the jobs with their progress, failures and results |
 
 `GET /results` reads `logs/` and passes on what the files say:
@@ -96,7 +96,9 @@ All under `/api/web`. A request for a test site is refused with 403 on every rou
   scored on the validation sites only: `fill`, `real`, `landcover` and `change`; `map` (the updated map against its parts);
   `cloudy` (when the other dates are cloudy too); `expect` (the fill's own estimate against the measured value); `near`,
   `near_across` and `several` (images of the same days); and `claims`, the verdicts of the study's rule on all of these
-  (`evaluation/multidate_claims.py`, `docs/claims.md` section U).
+  (`evaluation/multidate_claims.py`, `docs/claims.md` section Z). `elsewhere` is not from the validation sites: it holds the
+  gains at the 100 places drawn by lot (`logs/more/claims_fills_curved.json`), in all and by the main cover of the place, and
+  under `aside` at the 25 of them that no setting of the fill was chosen on.
 - `missing` and `errors`: files that do not exist yet or could not be read. One bad file never hides the others.
 
 JSON of 2 kB or more is gzipped. Built files have a hash in their name and may be cached for a year; `index.html` is
@@ -116,13 +118,14 @@ checked on every load, so a new build shows at once.
 - **Default classifier.** `WEB_DEFAULT_CLASSIFIER` in the same file names it: the class-balanced one, which agrees best with
   Dynamic World after the multi-date fill and leads on every kind of change between two clear dates. That was picked on
   validation, and the page says so. It is not the study's classifier, which the Explorer also offers.
-- **Multi-date fill.** It has no trained weights: `fusion/multidate.py` fits a regression inside each scene. The other
-  dates of a scored scene are at least 90 days away, and for a real cloud at least 60 days from the check image, because
-  each date is a composite that could contain that very image. Where nothing is scored, only dates within 45 days of the
-  cloudy image stay out. All images used are named under the method and in the ZIP.
+- **Multi-date fill.** It has no trained weights: `fusion/multidate.py` fits smooth curves and small decision trees inside
+  each scene, or a straight line where little ground is visible (`curved=True`, since 2026-12-30; the straight line alone
+  before that). The other dates of a scored scene are at least 90 days away, and for a real cloud at least 60 days from
+  the check image, because each date is a composite that could contain that very image. Where nothing is scored, only
+  dates within 45 days of the cloudy image stay out. All images used are named under the method and in the ZIP.
 - **Its own estimate.** The expected PSNR comes from how well the fill matches the visible ground. On validation scenes
-  under a drawn 25% cloud it was 1.0 dB off on average, and within the margin of 2.5 dB on 23 of 24. Under real clouds it
-  cannot be checked. It is shown only where other dates cover at least 90% of the gap.
+  under a drawn 25% cloud it was 1.3 dB off on average, more often too high than too low, and within the margin of 2.5 dB
+  on 22 of 24. Under real clouds it cannot be checked, because the image to check against is from another day. It is shown only where other dates cover at least 90% of the gap.
 - **Updated map.** `semantics/updated_map.py`. It agrees with Dynamic World better than any map made from a fill, but it
   starts from the same product on other dates, and the page says that part of the lead is the product agreeing with itself.
 - **Likelihood of a change.** It says how often Dynamic World's class changed too on pixels like that one, not how likely a
@@ -134,7 +137,7 @@ checked on every load, so a new build shows at once.
 - **Doubt.** `semantics/sureness.py` turns the classifier's own probability into the chance that its class is wrong, fitted
   on the training sites. On the validation sites it had to be right to 10 points in every tenth. It was for the multi-date
   fill, the updated map and no fill under a drawn cloud, and for the updated map under real clouds. Everywhere else the
-  sheet says "no estimate" (`docs/experiments.md`, section Z).
+  sheet says "no estimate" (`docs/experiments.md`, sections Z and AD.3).
 - **Scores.** Land-cover scores are agreement with Dynamic World, never "accuracy". A real cloud is scored against another
   day's image, so those numbers compare methods and nothing else. Areas from outside the study only illustrate.
 - **The empty border.** Exported scenes have a few pixels of zeros along the edge. The app leaves them out
@@ -142,9 +145,10 @@ checked on every load, so a new build shows at once.
 
 ## Speed and storage
 
-One scene is computed at a time, with half of the computer's processor threads and at most 8 (`CRCD_WEB_THREADS` sets
-another number; the maps do not depend on it). `app.py` loads the default models in the background when the app is first
-opened, because that takes longer than a run does (`CRCD_WEB_WARM` in its configuration).
+One scene is computed at a time, with half of the computer's processor threads and at most 8, for PyTorch, numpy and
+scikit-learn alike (`CRCD_WEB_THREADS` sets another number; the maps and fills do not depend on it). `app.py` loads the
+default models and scikit-learn in the background when the app is first opened, because that takes longer than a run does
+(`CRCD_WEB_WARM` in its configuration).
 The classifier's probabilities of the last 16 clear scenes stay in memory, so another choice of dates on Change or
 Provenance costs little. Results are kept in `web_cache/` under a key made from the settings, the source files
 and the weights, so a retrained model is never served from an old result. Each kind of result carries a version number
@@ -166,6 +170,9 @@ Light is the default; the switch in the header changes to dark.
   `tokens.css`.
 - **Loading.** Each page is its own chunk, fetched when the browser is idle or when its link is hovered. The map library is
   loaded only by pages with a map. The Latin part of the typeface (Commissioner, served by the app) is preloaded.
+- **Errors.** An error inside a page stays there and is shown in its words; the menu and the other pages still work
+  (`web/src/components/PageGuard.tsx`). A tab that was open while the app was built again takes the new build by itself
+  when it needs code that is gone.
 - **Access.** Text has a contrast of at least 4.8:1 in both themes, labels inside the bars of a chart included. Every
   control works with the keyboard and has a name, a table that is larger than its window can be reached with Tab and
   scrolled with the arrows, every chart has its numbers beside it or in a table, and motion stops when the system asks for

@@ -85,7 +85,7 @@ describe('a real cloud nobody has seen under', () => {
   })
 
   it('gives the estimate beside the measured value where there is one', () => {
-    expect(methodNote('multidate', { settings: {}, methods: [said] } as unknown as CompareResult)).toMatch(/fitted to today\. It expected 27\.8 dB\.$/)
+    expect(methodNote('multidate', { settings: {}, methods: [said] } as unknown as CompareResult)).toMatch(/fitted to this image\. It expected 27\.8 dB\.$/)
   })
 
   it('says so too when an image of the same days was used', () => {
@@ -106,6 +106,15 @@ describe('a real cloud nobody has seen under', () => {
       'The multi‑date fill is also given 24 Dec 2026 (clear, 5 days later) and 14 Dec 2026 (42% under cloud, 5 days earlier). No image',
     )
     cleanup()
+    const radar = (days: string[]) => {
+      const said = render(<RealPairFacts pair={{ ...pair, radar: days }} />).container.textContent!.replace(/\s/g, ' ')
+      cleanup()
+      return /The nearest radar image was taken ([^.]*)\./.exec(said)?.[1]
+    }
+    expect(radar(['2026-11-29'])).toBe('20 days earlier')
+    expect(radar(['2026-11-27', '2026-12-28'])).toBe('9 days later')
+    expect(radar(['2026-12-14'])).toBeUndefined() // near enough: nothing to say
+    expect(radar([])).toBeUndefined()
     expect(render(<RealPairFacts pair={{ ...pair, t_ref: '2026-12-24', gap_days: 5 }} />).container.textContent).toMatch(/a clear image 5\sdays later/)
   })
 })

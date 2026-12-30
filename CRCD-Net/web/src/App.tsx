@@ -1,4 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { fetched, PageGuard } from './components/PageGuard'
 import { TooltipHost } from './components/Tooltip'
 import { TopBar } from './components/TopBar'
 import { Spinner } from './components/ui'
@@ -13,12 +14,12 @@ import { PAGE_LOADERS, preloadPage } from './pages/load'
 
 // Each page is its own chunk: the first screen does not wait for the code of the other five. The rest are fetched
 // once the browser is idle (below), or as soon as a menu link is hovered or focused (pages/load.ts).
-const Overview = lazy(() => PAGE_LOADERS.overview().then((m) => ({ default: m.Overview })))
-const LiveArea = lazy(() => PAGE_LOADERS.live().then((m) => ({ default: m.LiveArea })))
-const Explorer = lazy(() => PAGE_LOADERS.explorer().then((m) => ({ default: m.Explorer })))
-const Provenance = lazy(() => PAGE_LOADERS.provenance().then((m) => ({ default: m.Provenance })))
-const Change = lazy(() => PAGE_LOADERS.change().then((m) => ({ default: m.Change })))
-const Results = lazy(() => PAGE_LOADERS.results().then((m) => ({ default: m.Results })))
+const Overview = lazy(fetched(() => PAGE_LOADERS.overview().then((m) => ({ default: m.Overview }))))
+const LiveArea = lazy(fetched(() => PAGE_LOADERS.live().then((m) => ({ default: m.LiveArea }))))
+const Explorer = lazy(fetched(() => PAGE_LOADERS.explorer().then((m) => ({ default: m.Explorer }))))
+const Provenance = lazy(fetched(() => PAGE_LOADERS.provenance().then((m) => ({ default: m.Provenance }))))
+const Change = lazy(fetched(() => PAGE_LOADERS.change().then((m) => ({ default: m.Change }))))
+const Results = lazy(fetched(() => PAGE_LOADERS.results().then((m) => ({ default: m.Results }))))
 
 const PAGE_TITLE: Record<Page, string> = {
   overview: 'Home',
@@ -118,7 +119,7 @@ export default function App() {
             }
           >
             <main key={page} ref={mainRef} tabIndex={-1}>
-              {view}
+              <PageGuard at={`${page} ${JSON.stringify(params)}`}>{view}</PageGuard>
             </main>
           </Suspense>
           <footer className="site-foot">

@@ -108,7 +108,7 @@ if run:
         except Exception as exc:
             st.error(f"Could not load {aoi} {date}: {exc}")
             st.stop()
-        hide = MT.make_cloud_mask(scene.valid.shape, cloud, seed)
+        hide = MT.drawn_cloud(scene.valid, cloud, seed)
         others = []
         if {"multidate", "updated"} & set(chosen):
             for d in MT.reference_dates(scenes[aoi], date):

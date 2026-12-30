@@ -63,6 +63,7 @@ describe('router', () => {
     expect(h).toBe('#/explorer?aoi=telangana_rural&date=2020-02-01')
     expect(parseHash(h)).toEqual({ page: 'explorer', params: { aoi: 'telangana_rural', date: '2020-02-01' } })
     expect(parseHash('#/nonsense')).toEqual({ page: 'overview', params: {} })
+    expect(parseHash('#/evaluation')).toEqual({ page: 'results', params: {} }) // its name in the menu
     expect(buildHash('overview')).toBe('#/')
   })
 })

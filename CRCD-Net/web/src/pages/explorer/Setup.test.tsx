@@ -36,9 +36,9 @@ describe('the images of the same days', () => {
   const said = (r: CompareResult) => methodNote('multidate', r).replace(/\s/g, ' ')
 
   it('are named before the older dates, with what they show of the gap', () => {
-    expect(said(run(['2024-06-16'], ['2022-02-01', '2020-02-01'], 0.98))).toBe('From 16 Jun 2024, which shows 98% of the gap, and from 1 Feb 2020 and 2022. All fitted to today.')
-    expect(said(run(['2024-06-21', '2024-06-16'], ['2022-02-01'], 0.8))).toBe('From 16 Jun 2024 and 21 Jun 2024, which show 80% of the gap, and from 1 Feb 2022. All fitted to today.')
-    expect(said(run(['2024-06-16'], [], 0.98))).toBe('From 16 Jun 2024, which shows 98% of the gap. All fitted to today.')
+    expect(said(run(['2024-06-16'], ['2022-02-01', '2020-02-01'], 0.98))).toBe('From 16 Jun 2024, which shows 98% of the gap, and from 1 Feb 2020 and 2022. All fitted to this image.')
+    expect(said(run(['2024-06-21', '2024-06-16'], ['2022-02-01'], 0.8))).toBe('From 16 Jun 2024 and 21 Jun 2024, which show 80% of the gap, and from 1 Feb 2022. All fitted to this image.')
+    expect(said(run(['2024-06-16'], [], 0.98))).toBe('From 16 Jun 2024, which shows 98% of the gap. All fitted to this image.')
   })
 })
 

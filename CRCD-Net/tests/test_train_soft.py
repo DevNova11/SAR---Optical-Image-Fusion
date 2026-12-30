@@ -220,11 +220,29 @@ def test_only_training_sites_are_ever_read():
         T.sites_for("atlantis")
 
 
+def test_the_drawn_sites_keep_away_from_the_region_left_out_and_the_fresh_ones_stay_fresh():
+    from data_tools import more_sites as MS
+    from evaluation.change_story_eval import regions
+
+    if not os.path.exists(MS.LIST):
+        pytest.skip("not drawn yet")
+    sites, at = MS.read_list(), json.load(open(os.path.join(ROOT, "evaluation", "folds", "aoi_meta.json"), encoding="utf-8"))["aois"]
+    learn = {n for n, s in sites.items() if s["role"] == "learn"}
+    assert set(T.more_for()) == learn and len(learn) == 75
+    of = regions()
+    for r in sorted(set(of.values())):
+        got = T.more_for(r)
+        assert set(got) <= learn and len(got) >= 70
+        assert all(MS.km((sites[n]["lat"], sites[n]["lon"]), (at[s]["lat"], at[s]["lon"])) >= 150 for n in got for s in at if of[s] == r)
+    with pytest.raises(SystemExit):
+        T.more_for("atlantis")
+
+
 @pytest.fixture
 def trained(tmp_path, monkeypatch):
     monkeypatch.setattr(T, "WEIGHTS", str(tmp_path / "w"))
     monkeypatch.setattr(T, "LOGS", str(tmp_path / "l"))
-    monkeypatch.setattr(T, "load_scenes", lambda aois: {(a, "2024-01-01"): _scene(i) for i, a in enumerate(aois[:2])})
+    monkeypatch.setattr(T, "load_scenes", lambda aois, *a, **k: {(a, "2024-01-01"): _scene(i) for i, a in enumerate(aois[:2])})
     before = torch.get_num_threads()
     T.main(["--name", "tiny_s0", "--region", "gulf", "--iters", "80", "--batch", "4", "--patch", "24", "--base", "4", "--lr", "0.02", "--threads", "2"])
     torch.set_num_threads(before)
@@ -254,7 +272,7 @@ def test_training_on_pairs_writes_the_same_kind_of_file_and_says_so(tmp_path, mo
     monkeypatch.setattr(T, "WEIGHTS", str(tmp_path / "w"))
     monkeypatch.setattr(T, "LOGS", str(tmp_path / "l"))
     a = _scene(0)
-    monkeypatch.setattr(T, "load_scenes", lambda aois: {(aois[0], "2020-01-01"): a, (aois[0], "2022-01-01"): _felled(a), (aois[1], "2020-01-01"): _scene(1)})
+    monkeypatch.setattr(T, "load_scenes", lambda aois, *_, **k: {(aois[0], "2020-01-01"): a, (aois[0], "2022-01-01"): _felled(a), (aois[1], "2020-01-01"): _scene(1)})
     before = torch.get_num_threads()
     small = ["--region", "gulf", "--iters", "60", "--patch", "24", "--base", "4", "--lr", "0.02", "--threads", "2", "--targets", "hard", "--ema", "0", "--jitter", "0"]
     T.main(["--name", "two_s0", "--batch", "4", "--pairs", "1", *small])
@@ -265,6 +283,55 @@ def test_training_on_pairs_writes_the_same_kind_of_file_and_says_so(tmp_path, mo
     c = load_classifier(str(tmp_path / "w" / "two_s0.pt"))
     assert c["cfg"]["pairs"] == log["config"]["pairs"] == 1.0 and len(log["loss_pairs"]) == len(log["loss"]) == 1 and 0 < log["loss_pairs"][0] < log["loss"][0]
     assert os.listdir(tmp_path / "w") == ["two_s0.pt"]
+
+
+def test_learning_from_the_drawn_sites_as_well_is_written_down(tmp_path, monkeypatch):
+    from data_tools import more_sites as MS
+
+    monkeypatch.setattr(T, "WEIGHTS", str(tmp_path / "w"))
+    monkeypatch.setattr(T, "LOGS", str(tmp_path / "l"))
+    asked = []
+
+    def scenes(aois, data_dir=T.DATA, shares=True):
+        asked.append((data_dir, shares, list(aois)))
+        return {(aois[0], "2024-01-01"): _scene(len(asked))}
+
+    monkeypatch.setattr(T, "load_scenes", scenes)
+    monkeypatch.setattr(T, "more_for", lambda region: ["more_x", "more_y"])
+    exact = []
+    monkeypatch.setattr(T, "norm_stats", lambda store, _f=T.norm_stats: exact.append(len(store)) or _f(store))
+    before = torch.get_num_threads()
+    small = ["--region", "gulf", "--iters", "4", "--batch", "2", "--patch", "24", "--base", "4", "--threads", "2", "--targets", "hard", "--ema", "0", "--jitter", "0"]
+    T.main(["--name", "more_s0", "--more", *small])
+    T.main(["--name", "plain_s0", *small])
+    torch.set_num_threads(before)
+    assert asked == [(T.DATA, False, T.sites_for("gulf")), (MS.OUT, False, ["more_x", "more_y"]), (T.DATA, False, T.sites_for("gulf"))]
+    more, plain = (json.load(open(tmp_path / "l" / f"{n}_s0.json", encoding="utf-8"))["config"] for n in ("more", "plain"))
+    assert exact == [2]  # with --more only: the runs before it keep the numbers they were trained with
+    assert more["more"] and more["sites"] == T.sites_for("gulf") + ["more_x", "more_y"] and not plain["more"] and plain["sites"] == T.sites_for("gulf")
+
+
+def test_the_statistics_hold_on_far_more_pixels_than_single_precision_can_count():
+    from fusion.train_fusion import compute_norm_stats
+
+    s1, s2, seen, hard, soft = _scene()
+    store = {("a", str(i)): (s1 + i, s2, seen, hard, soft) for i in range(3)}
+    got, old = T.norm_stats(store), compute_norm_stats({k: v[:3] for k, v in store.items()})
+    assert set(got) == set(old) and all(np.allclose(got[k], old[k], rtol=1e-4) for k in old)  # the same on a few pixels
+    big = np.full((3000, 3000, 2), -18.7, np.float32), np.full((3000, 3000, 4), 0.24, np.float32), np.ones((3000, 3000), bool), None, None
+    many = T.norm_stats({("b", str(i)): big for i in range(5)})  # 45 million pixels
+    assert np.allclose(many["s1_mean"], -18.7, atol=1e-5) and np.allclose(many["s2_mean"], .24, atol=1e-6) and max(many["s1_std"]) < 1e-2
+
+
+def test_hard_targets_do_without_the_shares(monkeypatch):
+    s1, s2, seen, hard, soft = _scene()
+    monkeypatch.setattr(T, "load_store", lambda folder, aois: {("a", "2024-01-01"): (s1, s2, seen)})
+    monkeypatch.setattr(T, "answers", lambda *a: (hard, soft))
+    full, slim = T.load_scenes(["a"])["a", "2024-01-01"], T.load_scenes(["a"], shares=False)["a", "2024-01-01"]
+    assert full[4] is soft and slim[4].shape == soft.shape and not slim[4].any() and slim[4].strides == (0, 0, 0)
+    norm = {"s1_mean": [0, 0], "s1_std": [1, 1], "s2_mean": [0] * 4, "s2_std": [1] * 4}
+    a, b = (T.cut(v, 2, 3, 24, norm, np.random.default_rng(5), .5, 0) for v in (full, slim))
+    assert np.array_equal(a[0], b[0]) and np.array_equal(a[2], b[2])  # the same patch to learn from
 
 
 # ================================================================ against what

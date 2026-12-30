@@ -134,12 +134,65 @@ def _read_manifest(path: str) -> Dict:
         return {}
 
 
+def _ground(s1: np.ndarray, s2: np.ndarray, ref: Optional[np.ndarray], known: np.ndarray) -> tuple:
+    """(what the methods may see, what is scored) of one pair; `known`: where the cloud mask says anything."""
+    from utils.frame import empty_frame
+
+    seen = MT.valid_mask(s1, s2) & known
+    if ref is None:
+        return seen, seen.copy()
+    scored = seen & (ref != NODATA).all(-1) & np.isfinite(ref).all(-1)
+    return seen, scored & ~empty_frame(ref, ref, scored)
+
+
+SHARES = ("hide", "cloud", "shadow")
+
+
+def _count_shares(cfg: WebConfig, aoi: str, t: str, checked: bool) -> Dict[str, float]:
+    """How much of a scene is hidden, and how much of that is cloud and shadow (the rest is the margin), over the pixels a run
+    counts: the page shows them next to a run's own number. The search has them from pixels of 60 m, and takes bright specks
+    for cloud that the mask leaves open. Kept on disk until a file changes."""
+    p = _paths(cfg, aoi, t)
+    use = ("s1", "s2", "mask", *(("ref",) if checked else ()))
+    src = [round(os.path.getmtime(p[k]), 3) for k in use]
+    path = os.path.join(C.ensure_dir(cfg.cache_dir, "real_layers", aoi, t), "shares.json")
+    info = C.read_json(path)
+    if not info or info.get("src") != src or info.get("v") != 2:
+        s1, s2 = (_read(p[k])[0].astype(np.float32) for k in ("s1", "s2"))
+        m = _mask_bands(p["mask"])
+        ground = _ground(s1, s2, _read(p["ref"])[0].astype(np.float32) if checked else None, m["hide"] != MASK_NODATA)[1]
+        hidden = (m["hide"] == 1) & ground
+        cloud = (m["cloud"] == 1) & hidden
+        parts = {"hide": hidden, "cloud": cloud, "shadow": (m["shadow"] == 1) & hidden & ~cloud}
+        info = {"v": 2, "src": src, **{k: float(parts[k].sum() / max(int(ground.sum()), 1)) for k in SHARES}}
+        C.write_json(path, info)
+    return {k: info[k] for k in SHARES}
+
+
+def shares(cfg: WebConfig, aoi: str, t: str, checked: bool, told: Dict) -> Dict[str, Optional[float]]:
+    """`_count_shares`, or what the search said (`told`) of files that cannot be read: a run will say what is wrong with them."""
+    try:
+        return _count_shares(cfg, aoi, t, checked)
+    except Exception:
+        return {k: told.get(k) for k in SHARES}
+
+
+def near_hide(cfg: WebConfig, aoi: str, t: str, told: Optional[float]) -> Optional[float]:
+    """The share of an image of the same days that its own mask hides; what the search said where that cannot be read."""
+    try:
+        m = _mask_bands(_near_paths(cfg, aoi, t)["mask"])["hide"]
+        return float((m[m != MASK_NODATA] == 1).mean()) if (m != MASK_NODATA).any() else told
+    except Exception:
+        return told
+
+
 def list_pairs(cfg: WebConfig, catalog: Catalog) -> Dict[str, List[Dict]]:
-    """aoi -> [{t, t_ref, gap_days, hide, cloud, shadow, labels, near}] for the train/val sites in the catalogue, and the
+    """aoi -> [{t, t_ref, gap_days, hide, cloud, shadow, labels, near, radar}] for the train/val sites in the catalogue, and the
     live areas (from their own manifest), whose cloudy, clear, radar and mask files exist (``labels``: a usable
-    Dynamic World export; ``t_ref`` None: a live area's newest scene, with the images of the same days as ``near``: [{t,
-    hide}], the clearest first). Test sites are dropped even if a file named after one appeared (fail closed, like the
-    catalogue); a study site in the live manifest, or a live area in the study's, is ignored."""
+    Dynamic World export; ``radar``: the days its radar image was taken; ``t_ref`` None: a live area's newest scene, with
+    the images of the same days as ``near``: [{t, hide}], the clearest first). Test sites are dropped even if a file named
+    after one appeared (fail closed, like the catalogue); a study site in the live manifest, or a live area in the study's,
+    is ignored."""
     study_p, live_p = os.path.join(cfg.real, "manifest.json"), os.path.join(cfg.live_real, "manifest.json")
     key = (_manifest_stamp(study_p), _manifest_stamp(live_p), cfg.real, cfg.live_real, cfg.splits_path, _stamp(cfg))
     if key[0] is None and key[1] is None:
@@ -161,11 +214,11 @@ def list_pairs(cfg: WebConfig, catalog: Catalog) -> Dict[str, List[Dict]]:
                 continue
             if not checked and not CAT.is_live(aoi):  # every scene of the study has its clear date
                 continue
-            cl = p.get("cloudy") or {}
             rows.append({"t": t, "t_ref": p.get("t_ref") or None, "gap_days": p.get("gap_days") if checked else None,
-                         "hide": cl.get("hide"), "cloud": cl.get("cloud"), "shadow": cl.get("shadow"),
-                         "labels": checked and _has_labels(files["dw"]),
-                         "near": [{"t": n["date"], "hide": n["hide"]} for n in (() if checked else p.get("near") or ())
+                         **shares(cfg, aoi, t, checked, p.get("cloudy") or {}),
+                         "labels": checked and _has_labels(files["dw"]), "radar": p.get("s1_dates") or [],
+                         "near": [{"t": n["date"], "hide": near_hide(cfg, aoi, n["date"], n["hide"])}
+                                  for n in (() if checked else p.get("near") or ())
                                   if all(os.path.isfile(f) for f in _near_paths(cfg, aoi, n["date"]).values())]})
         if rows:
             out[aoi] = rows
@@ -210,7 +263,6 @@ def load_pair(cfg: WebConfig, aoi: str, t: str, checked: bool = True) -> Dict:
     frame around the exports is not ground here (dashboard/methods.py valid_mask). Of a scene that is not `checked` the
     clear image stays shut even if an older search left one (it goes into the fill now): `target` and `labels` are None."""
     from semantics.dw_labels import load_dw_labels
-    from utils.frame import empty_frame
     from validate_export import validate_geotiff_pair
 
     p = _paths(cfg, aoi, t)
@@ -224,14 +276,9 @@ def load_pair(cfg: WebConfig, aoi: str, t: str, checked: bool = True) -> Dict:
         ref = ref.astype(np.float32)
     m = _mask_bands(p["mask"])
     hide, cloud, shadow = m["hide"] == 1, m["cloud"] == 1, m["shadow"] == 1
-    mask_valid = m["hide"] != MASK_NODATA
     if hide.shape != s2.shape[:2]:
         raise BadRequest("the cloud mask is on a different grid from the scene")
-    valid_in = MT.valid_mask(s1, s2) & mask_valid  # what the methods may see
-    valid = valid_in.copy()
-    if ref is not None:
-        valid &= (ref != NODATA).all(-1) & np.isfinite(ref).all(-1)
-        valid &= ~empty_frame(ref, ref, valid)  # what is scored
+    valid_in, valid = _ground(s1, s2, ref, m["hide"] != MASK_NODATA)
     lab = load_dw_labels(aoi, t, os.path.dirname(p["dw"]), valid=valid) if ref is not None and os.path.isfile(p["dw"]) else None
     if lab is not None and not (lab[0] != 255).any():  # some exports have no Dynamic World image at t_ref
         lab = None

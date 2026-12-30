@@ -27,6 +27,7 @@ desktop.ini
 data/*.tif
 data/real_clouds/
 data/live/
+data/more/
 
 # Weights: 18 GB, trained again by program/. The three shipped ones are tracked.
 *.pt

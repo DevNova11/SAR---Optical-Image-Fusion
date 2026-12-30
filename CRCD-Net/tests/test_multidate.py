@@ -66,6 +66,91 @@ def test_no_validation_date_shares_photos_with_another():
             assert MD.other_dates(ds, d, min_gap=MD.SHARED_DAYS) == MD.other_dates(ds, d), aoi
 
 
+# ---------------------------------------------------------------- the curved fit
+def seasons_apart(h=180, w=190, seed=0):
+    """Two dates of one place in different seasons: what was dark is bright now and what was bright is dark, except in the
+    middle, so no straight line leads from one date to the other. -> (today, [the other date])"""
+    from scipy.ndimage import gaussian_filter
+
+    rng = np.random.default_rng(seed)
+    z = gaussian_filter(rng.standard_normal((h, w)), 3.0)
+    z = np.clip(z / z.std(), -2.5, 2.5)
+    s1 = lambda: rng.normal(-14, 0.5, (h, w, 2)).astype(np.float32)  # noqa: E731
+    then = np.stack([0.15 + 0.04 * z * k for k in (1, 0.9, 1.1, 1.2)], -1) + rng.normal(0, 0.002, (h, w, 4))
+    now = np.stack([0.10 + 0.05 * np.abs(z) * k for k in (1, 0.8, 1.2, 1.5)], -1) + rng.normal(0, 0.002, (h, w, 4))
+    ok = np.ones((h, w), bool)
+    return (s1(), now.astype(np.float32), ok), [(s1(), then.astype(np.float32), ok)]
+
+
+def test_the_curved_fit_follows_a_change_of_season_that_a_straight_one_cannot():
+    today, others = seasons_apart()
+    hide = box(today[2].shape, 40, 80, 45, 95)
+    assert (~hide).sum() >= MD.MIN_CURVED
+    straight, _ = MD.multidate_fill(today, others, hide, robust=True)
+    info: dict = {}
+    fill, done = MD.multidate_fill(today, others, hide, robust=True, curved=True, info=info)
+    assert done[hide].all() and np.isfinite(fill).all() and fill.min() >= 0
+    assert rmse(fill, today[1], hide) < 0.6 * rmse(straight, today[1], hide)
+    assert info["curved"] and MD.expected_psnr(**info) > 25
+    assert MD.expected_psnr(**info) == pytest.approx(MD.expected_psnr(info["misfit"]) - (MD.OPTIMISM_CURVED_DB - MD.OPTIMISM_DB))
+    again, _ = MD.multidate_fill(today, others, hide, robust=True, curved=True)
+    np.testing.assert_array_equal(fill, again)  # the sample of pixels and the curves are drawn with a fixed seed
+    poisoned = np.where(hide[..., None], 9.0, today[1]).astype(np.float32)
+    blind, _ = MD.multidate_fill((today[0], poisoned, today[2]), others, hide, robust=True, curved=True)
+    np.testing.assert_array_equal(fill, blind)  # it never reads what the cloud hides
+
+
+def test_the_curved_fit_is_the_same_on_any_number_of_threads():
+    from threadpoolctl import threadpool_limits
+
+    (s1, s2, valid), others = seasons_apart(260, 280)
+    hide, fills = box(valid.shape, 40, 80, 45, 95), []
+    seen = hazy(s2, hide, 0.12, 9, 0.5)  # under a veil the pixels count differently, and the threads show in the last digits
+    for n in (1, 4):
+        with threadpool_limits(n):
+            fills.append(MD.multidate_fill((s1, seen, valid), others, hide, robust=True, curved=True)[0])
+    np.testing.assert_allclose(fills[0], fills[1], atol=1e-5)
+
+
+def test_a_draw_follows_the_weights_but_not_their_last_digits():
+    rng = np.random.default_rng(3)
+    w = np.where(rng.random(20_000) < 0.3, 0, rng.random(20_000))
+    at = MD.draw(w, 5000, np.random.default_rng(0))
+    assert len(at) == 5000 and (np.diff(at) > 0).all() and (w[at] > 0).all()
+    np.testing.assert_array_equal(at, MD.draw(w * (1 + 1e-7 * rng.normal(size=len(w))), 5000, np.random.default_rng(0)))
+    odd = np.arange(40_000) % 2
+    assert 0.72 < odd[MD.draw(np.where(odd, 3.0, 1.0), 4000, rng)].mean() < 0.77  # three times the weight, three times as often
+    assert MD.draw(np.array([0, 2.0, 0, 1.0]), 10, rng).tolist() == [1, 3]
+
+
+def test_the_curved_fit_stays_straight_where_too_little_is_visible(monkeypatch):
+    today, others = seasons_apart(120, 130)
+    hide = box(today[2].shape, 40, 80, 45, 95)
+    assert (~hide).sum() < MD.MIN_CURVED
+    monkeypatch.setattr(MD, "_curved", lambda *a: pytest.fail("too few pixels to learn a curve from"))
+    info: dict = {}
+    a, _ = MD.multidate_fill(today, others, hide, curved=True, info=info)
+    assert info["misfit"] and not info["curved"]  # so it foretells its error like any other straight fit
+    b, _ = MD.multidate_fill(today, others, hide)
+    np.testing.assert_array_equal(a, b)
+    monkeypatch.setattr(MD, "MIN_CURVED", 1)
+    monkeypatch.setattr(MD, "CURVED_SHARE", 1.1)  # and where it would fill only a small part of the gap
+    c, _ = MD.multidate_fill(today, others, hide, curved=True)
+    np.testing.assert_array_equal(c, b)
+
+
+@pytest.mark.parametrize("strength, reach, colour", [(0.12, 9, 0.5), (0.30, 6, 0.0)], ids=["thin cloud", "edge of a shadow"])
+def test_the_curved_fit_takes_off_the_veil_around_a_gap(strength, reach, colour):
+    today, others = seasons_apart()
+    s1, s2, valid = today
+    hide = box(valid.shape, 40, 80, 45, 95)
+    seen = hazy(s2, hide, strength, reach, colour)
+    error = lambda image, **kw: rmse(MD.multidate_fill((s1, image, valid), others, hide, curved=True, **kw)[0], s2, hide)  # noqa: E731
+    wary = error(seen, robust=True)
+    assert wary < error(seen) / 3  # without the haze step the veil ends up in the gap ...
+    assert wary < 1.15 * error(s2, robust=True)  # ... and with it the fill is as good as on a day without a veil
+
+
 # ---------------------------------------------------------------- the regression
 def test_fill_uses_the_other_dates_and_beats_the_gaussian():
     site = make_site()
@@ -199,12 +284,12 @@ def test_radar_carries_a_change_the_other_dates_do_not_show():
 
 
 # ---------------------------------------------------------------- haze around a real cloud
-def hazy(s2, hide, strength=0.12, reach=9.0):
-    """Today's image as a camera sees it under a real cloud: a veil that is thickest at the cloud's edge."""
+def hazy(s2, hide, strength=0.12, reach=9.0, colour=0.5):
+    """Today's image as a camera sees it under a real cloud: a veil that is thickest at the cloud's edge, white or dark."""
     from scipy.ndimage import distance_transform_edt
 
     veil = (strength * np.exp(-distance_transform_edt(~hide) / reach))[..., None]
-    return (s2 * (1 - veil) + 0.5 * veil).astype(np.float32)
+    return (s2 * (1 - veil) + colour * veil).astype(np.float32)
 
 
 def test_robust_fit_keeps_the_haze_out_of_the_gap():
@@ -513,7 +598,7 @@ def test_claims_get_the_verdicts_of_the_studys_rule(monkeypatch, tmp_path):
     grid = lambda good: [[good, 100 - good], [100 - good, good]]  # noqa: E731
     five = lambda good: np.pad(np.array(grid(good)), (0, 3)).tolist()  # noqa: E731
     land = [{"aoi": a, "date": d, "level": "headline_25", "fill": f, "clf": f"c06_p2_balanced_s{s}", "cm": five(g)} for a, d in keys for s in (0, 1) for f, g in (("regression", 90), ("nofill", 60))]
-    for name, rows in (("fill_T2", fills), ("landcover_T2", land)):
+    for name, rows in (("fill_T5", fills), ("landcover_T5", land)):
         (tmp_path / f"{name}_val.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
     monkeypatch.setattr(E, "study_rows", lambda *a: {(*k, "headline_25"): (base[k] + 1, None, base[k]) for k in keys})
     monkeypatch.setattr(E, "saved_real", dict)
@@ -528,6 +613,28 @@ def test_claims_get_the_verdicts_of_the_studys_rule(monkeypatch, tmp_path):
     saved = json.loads((tmp_path / "claims_val.json").read_text(encoding="utf-8"))
     assert saved["split"] == "val" and saved["families"]["drawn clouds, 25%"][0]["verdict"] == "real"
     assert "**real**" in (tmp_path / "claims_val.md").read_text(encoding="utf-8")
+
+
+def test_the_curved_fit_is_held_against_the_straight_one_in_three_places(monkeypatch, tmp_path):
+    from evaluation import multidate_claims as MC
+    from evaluation import multidate_eval as E
+
+    logs, more = tmp_path / "multidate", tmp_path / "more"
+    logs.mkdir()
+    more.mkdir()
+    monkeypatch.setattr(E, "study_rows", dict)
+    monkeypatch.setattr(E, "saved_real", dict)
+    rng = np.random.default_rng(0)
+    row = lambda i, fill, v: {"aoi": f"s{i}", "date": "2020-02-01", "level": "headline_25", "fill": fill, "psnr": v}  # noqa: E731
+    write = lambda p, rows: p.write_text(json.dumps({"rows": rows}), encoding="utf-8")  # noqa: E731
+    base = [20 + rng.normal() for _ in range(20)]
+    write(logs / "fill_T2_val.json", [row(i, f, base[i] + v) for i in range(6) for f, v in (("gaussian", 0), ("regression", 6))])
+    write(logs / "fill_T5_val.json", [row(i, f, base[i] + v) for i in range(6) for f, v in (("gaussian", 0), ("regression", 6.3 + 0.01 * i))])
+    write(more / "fills_curved.json", [row(i, f, base[i] + v + 0.1 * rng.normal()) for i in range(20) for f, v in (("multidate", 4), ("curved", 5))])
+    got = {r["id"]: r for r in MC.claims(str(logs))["the curved fit against the straight one"]}
+    assert set(got) == {"curved_fresh", "curved_val"} and all(r["family_size"] == 2 for r in got.values())  # real clouds not scored yet
+    assert got["curved_fresh"]["verdict"] == "real" and got["curved_fresh"]["aoi"]["n_aois"] == 20
+    assert got["curved_val"]["mean_diff"] == pytest.approx(0.325)
 
 
 def test_copied_map_closes_its_holes():

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FusionEval, ProgramM, RobustRow, Robustness } from './api'
+import type { DrawnGain, FusionEval, Multidate, ProgramM, RobustRow, Robustness } from './api'
 import { claimText, homeFindings, homeRows, laterFillStory, mCellText, regionSpread, robustnessClaim, robustnessReadings, spanText, verdictText, whyTurnedDown, withVerdictIntervals } from './results'
 
 const row = (group: RobustRow['group'], seed: number, value: number | null, verdict: string | null, extra: Partial<RobustRow> = {}): RobustRow => ({
@@ -111,6 +111,19 @@ describe('the harder checks read the saved numbers', () => {
     d.rows = d.rows.map((x) => (x.group === 'loro' ? { ...x, verdict: 'real' } : x))
     expect(homeFindings(d)[1].title).toBe('The network carries over to new regions')
     expect(homeFindings(null).map((x) => x.id)).toEqual(['radar', 'landcover'])
+  })
+
+  it('the places drawn by lot stand before the harder two, and share a finding with the region never trained on', () => {
+    const g = (value: number, ci: [number, number], n: number, n_sites: number): DrawnGain => ({ value, ci, n, n_sites, sites_ahead: n_sites, scenes_ahead: n })
+    const at = (study: DrawnGain) => ({ elsewhere: { level: 'headline_25', places: [{ name: 'all', study, v2: study, multidate: g(3.97, [3.4, 4.5], 194, 97) }], n: 194, n_within: 160, margin: 2.5, verdicts: {} } }) as unknown as Multidate
+    const lot = at(g(0.53, [0.41, 0.66], 200, 100))
+    expect(homeRows(rb(), lot).map((r) => r.id)).toEqual(['val', 'real', 'lot', 'loro', 'sar_missing'])
+    expect(homeRows(rb(), lot)[2]).toEqual({ id: 'lot', label: 'Fusion fill, places drawn by lot', sub: '200 scenes, mean of three runs', value: 0.53, ci: [0.41, 0.66] })
+    expect(homeRows(null, lot).map((r) => r.id)).toEqual(['lot'])
+    const f = homeFindings(rb(), lot).find((x) => x.id === 'region')!
+    expect(f.title).toBe('Both hold up at places nobody chose')
+    expect(f.text).toBe('At 100 places drawn by lot in South Asia and Arabia the fusion fill gains 0.53 dB. At the 97 of them with a second date the multi‑date fill gains 3.97 dB. Trained without a site’s region, the fusion fill gains +0.17 to +0.29 dB there. No run shows that this is more than chance.')
+    expect(homeFindings(rb(), at(g(0.1, [-0.1, 0.3], 200, 100))).find((x) => x.id === 'region')!.title).toBe('The network is not established in new regions')
   })
 
   it('a check with no data has no reading', () => {

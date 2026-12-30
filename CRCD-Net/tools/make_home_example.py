@@ -9,7 +9,7 @@ agrees best with the cloudy one on the pixels no cloud covered is used, because 
 reference. Nothing from the test split is read.
 
 The multi-date fill (fusion/multidate.py, made after the study) is shown on the scene that rule picks, not on one of its
-own; `rank_dates` says where the scene stands among the 24 by that fill's gain (logs/multidate/real_T2_val.json).
+own; `rank_dates` says where the scene stands among the 24 by that fill's gain (logs/multidate/real_T5_val.json).
 
 The change is picked by rule too: the first hotspot of the Provenance page's list, with the page's own settings, on the
 site of that scene. It is cropped out of every date with SIDE pixels a side, and every hotspot that lies wholly inside
@@ -33,7 +33,7 @@ OUT = os.path.join(ROOT, "web", "src", "assets", "home")
 RUN = "r2_d5_w64_early__l1_ssim__refine"
 CKPT = f"fusion/weights/stageA/{RUN}_s0.pt"
 SEEDS = (0, 1, 2)
-DATES_LOG = os.path.join("logs", "multidate", "real_T2_val.json")
+DATES_LOG = os.path.join("logs", "multidate", "real_T5_val.json")
 BAR = "balanced"  # the Provenance page's default setting
 SIDE = 72  # pixels of 10 m
 

@@ -31,9 +31,10 @@ written down before.
 | Is filling better than skipping the fill? (earlier fusion network) | not shown: −0.02 mIoU, noise | not shown: +0.05 mIoU, suggestive |
 | What does a missing radar image cost the fill? | 0.82 dB, real | 0.89 dB, real |
 
-Nine of the eleven predictions held (eight without the two test sites that overlap a validation site). Two checks came
-later, on training and validation sites only. Under real clouds the gain stays (+0.66 to +0.72 dB, real on 3 of 3
-seeds). In regions the model never saw it shrinks to +0.17 to +0.29 dB, which is not established.
+Nine of the eleven predictions held (eight without the two test sites that overlap a validation site). Three checks came
+later, none of them on the test sites. Under real clouds the gain stays (+0.66 to +0.72 dB, real on 3 of 3 seeds). At
+100 places in South Asia and Arabia, drawn by lot and never trained on, it is +0.53 dB (real). Trained without a whole
+region, the model gains +0.17 to +0.29 dB there, which is not established.
 
 "Real" is a fixed rule about the interval, the size and the agreement between sites. Every claim, with its verdict, is
 in [`docs/claims.md`](docs/claims.md).
@@ -41,16 +42,16 @@ in [`docs/claims.md`](docs/claims.md).
 ### Added after the test run: a fill from other dates
 
 The study's network sees the cloudy day only. The multi-date fill also sees the same place on other dates, and fits
-them to the ground still visible today (`fusion/multidate.py`; no trained weights). Scored on the 6 validation sites,
-never on the test sites:
+them to the ground still visible today (`fusion/multidate.py`; no trained weights). Scored on the 6 validation sites and
+at 97 places drawn by lot, never on the test sites:
 
-| Question | Drawn 25% cloud | Real clouds |
-|---|---|---|
-| Is it closer to the true image than the Gaussian fill? | yes: +6.6 dB, real | yes: +4.8 dB, real |
-| Is it closer than the study's network? | yes: +5.9 dB, real | yes: +4.1 dB, real |
-| Is the land-cover map better than with the gap left open? | yes: +0.24 mIoU, real | +0.28 mIoU, suggestive: 4 of 6 sites |
+| Question | Drawn 25% cloud | Real clouds | Places drawn by lot, one other date, drawn 25% cloud |
+|---|---|---|---|
+| Is it closer to the true image than the Gaussian fill? | yes: +6.9 dB, real | yes: +5.2 dB, real | yes: +4.5 dB, real |
+| Is it closer than the study's network? | yes: +6.3 dB, real | yes: +4.5 dB, real | yes: +4.0 dB, real |
+| Is the land-cover map better than with the gap left open? | yes: +0.25 mIoU, real | +0.29 mIoU, real by the rule, but at 4 of 6 sites only | +0.17 mIoU at 73 places, not in forest (described, not tested) |
 
-- A second image from the same ten days brings it another 3.0 dB closer where it shows the ground, even if it is partly
+- A second image from the same ten days brings it another 3.3 dB closer where it shows the ground, even if it is partly
   cloudy itself (real).
 - The best land-cover map under a cloud does not come from any fill. It starts from Dynamic World's maps of other dates
   and corrects them with today's radar and the filled image: 0.83 mIoU against 0.72. Part of that lead is the product
@@ -60,7 +61,8 @@ never on the test sites:
 
 > **What the numbers mean.** Land-cover and change scores measure **agreement with Google Dynamic World**, a
 > pretrained model used as weak labels, **not accuracy against ground truth**. Reconstruction is scored on clouds drawn
-> over clear scenes. With 6 and 7 sites the intervals are wide. See [`paper/limitations.md`](paper/limitations.md).
+> over clear scenes. A cloud level is the least they hide: at 25% it is 30% of a validation scene on average. With 6 and 7
+> sites the intervals are wide. See [`paper/limitations.md`](paper/limitations.md).
 
 ## Quick start
 
@@ -110,6 +112,7 @@ An older Streamlit dashboard is still there: `streamlit run dashboard/Home.py`.
 |---|---|
 | `gee_data_collection.py`, `pull_training_aois.py`, `land_cover.py` | Earth Engine export: Sentinel-2 (B2, B3, B4, B8; cloud-masked median, ±45 days), Sentinel-1 (VV, VH) and Dynamic World, on one 10 m grid |
 | `data_tools/real_cloud_export.py` | export of real cloudy scenes ([guide](docs/real_clouds.md)) |
+| `data_tools/more_sites.py`, `evaluation/more_sites.json` | 100 more places, drawn by lot after the study: 75 to learn from, 25 for a last check |
 | `validate_export.py`, `local_preprocessing.py`, `handoff.py`, `DATA_CONTRACT.md` | the check every export must pass, the loaders, and the shape of the arrays |
 | `data/` | the scenes, `<site>_<date>_{S1,S2,DW}.tif` |
 | `evaluation/splits.json`, `evaluation/fusion_selection.json` | the frozen split by site (25 train, 6 validation, 7 test), and the 4 training sites used to choose models |
@@ -133,6 +136,7 @@ An older Streamlit dashboard is still there: `streamlit run dashboard/Home.py`.
 | `evaluation/change_story_eval.py` | change over many dates: the fit, the scores and the verdicts |
 | `evaluation/looks_eval.py`, `recipe_eval.py`, `adapt_eval.py` | the classifier read more than once, its training recipes side by side, and fitted to the scene it reads |
 | `evaluation/sure_eval.py` | whether the land-cover map knows where it is wrong |
+| `evaluation/more_eval.py` | the fills at the 100 places drawn by lot |
 | `evaluation/stats.py` | intervals and verdicts from saved scores: `python -I evaluation/stats.py logs/eval_<run>_val.json` |
 | `run_all.py`, `program/`, `tools/job_queue.sh` | the job runners: one job at a time, and they resume |
 | `make_figures.py` | every report figure, with a CSV of its numbers, into `figures/` |

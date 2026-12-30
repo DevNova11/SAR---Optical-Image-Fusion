@@ -105,7 +105,7 @@ class Config:
     ref_window_days: int = 15            # clear reference within +/- this many days of t
     near_days: int = 10                  # the newest image: how far its neighbours may be from it (= fusion.multidate.NEAR_DAYS)
     near_max: int = 4                    # and how many of them are fetched
-    s1_window_days: int = 6              # S1 median window around t; widened to s1_max_window_days if empty
+    s1_window_days: int = 6              # S1 median window around t; doubled while it is empty, up to s1_max_window_days
     s1_max_window_days: int = 12
     min_sep_days: int = 20               # selected dates of one AOI are at least this far apart
     max_pairs: Dict[str, int] = field(default_factory=lambda: {"val": 4, "train": 2})
@@ -342,10 +342,18 @@ def s1_scenes_near(region, t: str, days: int) -> List[Dict]:
     return [{"date": d_, "pass": p} for d_, p in sorted(out)]
 
 
+def s1_windows(cfg: Config) -> List[int]:
+    """The windows tried one after another: 6 and 12 days, and 24 where cfg allows it."""
+    out = [cfg.s1_window_days]
+    while out[-1] < cfg.s1_max_window_days:
+        out.append(min(2 * out[-1], cfg.s1_max_window_days))
+    return out
+
+
 def s1_lookup_fn(region, cfg: Config) -> Callable[[str], Optional[Dict]]:
     """t -> {'s1_window_days', 's1_pass', 's1_dates'} (the pass build_s1_composite would pick), or None."""
     def lookup(t: str) -> Optional[Dict]:
-        for w in sorted({cfg.s1_window_days, cfg.s1_max_window_days}):
+        for w in s1_windows(cfg):
             scenes = s1_scenes_near(region, t, w)
             if scenes:
                 n_asc = sum(s["pass"] == "ASCENDING" for s in scenes)

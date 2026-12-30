@@ -33,7 +33,7 @@
 
 Test-split AOIs get 403 everywhere (see backend/web/catalog.py). Configuration: app.config["CRCD_WEB"] (a
 WebConfig; default from env vars), app.config["CRCD_WEB_BACKENDS"] (dashboard.methods.Backends; default the real
-models), app.config["CRCD_WEB_MASK_FN"] (cloud-mask generator; default the evaluation's own),
+models), app.config["CRCD_WEB_MASK_FN"] (valid pixels, share, seed -> a drawn cloud; default dashboard.methods.drawn_cloud),
 app.config["CRCD_WEB_REAL_LOADER"] (one real cloudy pair; default backend.web.realclouds.load_pair),
 app.config["CRCD_WEB_LIVE_PULL"] (one date's Earth Engine pull; default backend.web.live.pull_date),
 app.config["CRCD_WEB_LIVE_REAL"] and app.config["CRCD_WEB_LIVE_NEWEST"] (the two searches for cloudy images; default
@@ -124,8 +124,9 @@ def _backends():
 
 
 def _warm_models() -> None:
-    """Someone opened the app: load the default models in the background. Importing torch takes longer than a run does, and
-    this way the first run does not wait for it. Only with app.config["CRCD_WEB_WARM"] (app.py sets it), and once."""
+    """Someone opened the app: load the default models in the background, and scikit-learn for the multi-date fill. Importing
+    them takes longer than a run does, and this way the first run does not wait for it. Only with
+    app.config["CRCD_WEB_WARM"] (app.py sets it), and once."""
     st = _state()
     if st.warmed or not current_app.config.get("CRCD_WEB_WARM"):
         return
@@ -136,11 +137,13 @@ def _warm_models() -> None:
         from backend.web import compare as CMP
         from backend.web import provenance as PV
         from dashboard import methods as MT
+        from fusion.multidate import boosted_trees
 
         time.sleep(3)  # the page first
         for p in PV.networks(cfg, CMP.resolve_checkpoint("classifier", None, cfg)):
             MT._cached_load(be, "classifier", be.load_classifier, p, cfg.root)
         MT._cached_load(be, "fusion", be.load_fusion, CMP.resolve_checkpoint("fusion", None, cfg), cfg.root)
+        boosted_trees()
 
     threading.Thread(target=work, name="warm-models", daemon=True).start()
 
@@ -151,7 +154,7 @@ def _mask_fn():
         return fn
     from dashboard import methods as MT
 
-    return MT.make_cloud_mask
+    return MT.drawn_cloud
 
 
 @web_api.errorhandler(CAT.WebError)
@@ -695,6 +698,9 @@ def spa(path: str = ""):
             resp.cache_control.immutable = True
             return resp
         return _revalidate(send_from_directory(dist, path, mimetype=mt))
+    if path.startswith("assets/"):
+        # a tab from before the last build asks for a file that is gone: the page shell would be no answer to that
+        return jsonify({"error": "this file is not in the present build; reload the page"}), 404
     # the page shell names the current hashes, so the browser checks it on every visit and a new build shows at once
     return _revalidate(send_from_directory(dist, "index.html"))
 

@@ -206,6 +206,27 @@ def test_plan_newest_takes_the_newest_date_that_can_be_filled():
     assert [n["date"] for n in p["near"]] == ["2026-12-09", "2026-12-14"]
 
 
+def test_the_radar_image_is_looked_for_further_and_further_away(monkeypatch):
+    asked, taken = [], {"2026-12-08": "DESCENDING"}
+
+    def scenes(region, t, days):
+        import datetime as dt
+
+        asked.append(days)
+        return [{"date": d, "pass": p} for d, p in taken.items() if abs((dt.date.fromisoformat(d) - dt.date.fromisoformat(t)).days) <= days]
+
+    monkeypatch.setattr(RCE, "s1_scenes_near", scenes)
+    study, newest = RCE.Config(), RCE.Config(s1_max_window_days=24)
+    assert RCE.s1_windows(study) == [6, 12] and RCE.s1_windows(newest) == [6, 12, 24]
+    assert RCE.s1_windows(RCE.Config(s1_max_window_days=6)) == [6] and RCE.s1_windows(RCE.Config(s1_max_window_days=20)) == [6, 12, 20]
+    assert RCE.s1_lookup_fn("region", study)("2026-12-28") is None and asked == [6, 12]  # 20 days before: too far for the study's pairs
+    del asked[:]
+    got = RCE.s1_lookup_fn("region", newest)("2026-12-28")
+    assert got == {"s1_window_days": 24, "s1_pass": "DESCENDING", "s1_dates": ["2026-12-08"]} and asked == [6, 12, 24]
+    del asked[:]
+    assert RCE.s1_lookup_fn("region", newest)("2026-12-13")["s1_window_days"] == 6 and asked == [6]  # the nearest window that has one
+
+
 def test_neighbours_are_the_clearest_images_of_the_ten_days_around():
     from fusion.multidate import NEAR_DAYS
 

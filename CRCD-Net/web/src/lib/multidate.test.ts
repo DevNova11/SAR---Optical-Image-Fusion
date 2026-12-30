@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { MapScore, Multidate, MultidateRow, Verdict } from './api'
-import { classifierFamily, cloudyReading, expectDots, expectReadings, expectWorth, homeDateFinding, homeDateRows, homeMapFinding, mapRows, multidateBorder, multidateClaim, multidateMap, multidateReadings, otherClassifier, partRows, sameDaysClaim, sameDaysReadings, sameDaysRows, spanLabel, updatedClaim, updatedReadings, updatedRows } from './multidate'
+import type { DrawnGain, MapScore, Multidate, MultidateRow, Verdict } from './api'
+import { classifierFamily, cloudyReading, elsewhereClaim, elsewhereReadings, elsewhereRows, expectAnywhere, expectDots, expectReadings, expectWorth, homeDateFinding, homeDateRows, homeMapFinding, mapRows, multidateBorder, multidateClaim, multidateMap, multidateReadings, otherClassifier, partRows, sameDaysClaim, sameDaysReadings, sameDaysRows, spanLabel, updatedClaim, updatedReadings, updatedRows } from './multidate'
 import { homeFindings } from './results'
 
 const row = (id: string, value: number, ci: [number, number], more: Partial<MultidateRow> = {}): MultidateRow => ({
@@ -161,7 +161,7 @@ describe('other dates that are cloudy as well', () => {
     const gain = (value: number, ci: [number, number]) => ({ level: 'headline_25', gain: { value, ci, n: 24, n_sites: 6, sites_ahead: 6 } })
     const r = cloudyReading(md({ cloudy: { headline_25: gain(5.55, [3.88, 6.97]), high_60: gain(3.27, [2.04, 4.81]) } }))
     expect(r.title).toBe('If the other dates are cloudy too')
-    expect(r.text).toContain('the gain at 25% cloud is +5.55 dB [+3.88, +6.97], and with 60% of each +3.27 dB [+2.04, +4.81].')
+    expect(r.text).toContain('the gain at 25% cloud is +5.55 dB [+3.88, +6.97], and with at least 60% of each +3.27 dB [+2.04, +4.81].')
     expect(cloudyReading(md()).title).toBe('The easy part of the problem')
   })
 })
@@ -187,6 +187,9 @@ describe('the multi-date fill on Home', () => {
       { id: 'dates-real', label: 'Multi‑date fill, real clouds', sub: '24 scenes', value: 4.217, ci: [1.91, 7.24] },
     ])
     expect(homeDateRows(null)).toEqual([])
+    const lot = { value: 3.97, ci: [3.4, 4.5] as [number, number], n: 194, n_sites: 97, sites_ahead: 95, scenes_ahead: 191 }
+    expect(homeDateRows({ ...scored, elsewhere: { level: 'headline_25', places: [{ name: 'all', multidate: lot, study: lot, v2: lot }], n: 194, n_within: 160, margin: 2.5, verdicts: {} } })[2]).toEqual(
+      { id: 'dates-lot', label: 'Multi‑date fill, places drawn by lot', sub: '194 scenes, one other date', value: 3.97, ci: [3.4, 4.5] })
   })
 
   it('says what the other dates are worth and what they cannot do', () => {
@@ -252,6 +255,42 @@ describe('the PSNR the fill foretells itself', () => {
     )
     expect(expectWorth(md())).toBeNull()
     expect(expectWorth(null)).toBeNull()
+  })
+})
+
+describe('the places drawn by lot', () => {
+  const g = (value: number | null, ci: [number, number] | null, ahead = 150, n = 194): DrawnGain => ({ value, ci, n, n_sites: 97, sites_ahead: 80, scenes_ahead: ahead })
+  const place = (name: string, m: DrawnGain, s = g(0.21, [0.08, 0.35], 121, 200)) => ({ name, multidate: m, study: s, v2: s })
+  const seasons = { validation: { scenes: 24, same: 16, none: 4 }, drawn: { scenes: 200, same: 6, none: 190 } }
+  const e = { level: 'headline_25', places: [place('all', g(2.35, [1.9, 2.8])), place('Forest', g(1.1, [0.4, 1.8])), place('Agriculture', g(null, null)), place('Arabia', g(4, [3, 5]))], n: 194, n_within: 160, margin: 2.5, verdicts: {}, seasons }
+
+  it('lists everywhere, the study’s fill there, and each kind of place that was scored', () => {
+    expect(elsewhereRows(md({ elsewhere: e })).map((r) => [r.label, r.gain.value])).toEqual([['Multi‑date fill', 2.35], ['The study’s fill', 0.21], ['Forest', 1.1]])
+    expect(elsewhereRows(md())).toEqual([])
+  })
+
+  it('claims a gain only where its interval is clear of zero', () => {
+    expect(elsewhereClaim(md({ elsewhere: e }))).toBe('With one other clear date the multi‑date fill comes 2.35 dB closer to the true image there than the Gaussian fill, and closer on 150 of 194 scenes.')
+    expect(elsewhereClaim(md({ elsewhere: { ...e, places: [place('all', g(0.2, [-0.1, 0.5]))] } }))).toMatch(/but its interval reaches zero\.$/)
+    expect(elsewhereClaim(md())).toBeNull()
+    expect(expectAnywhere(md({ elsewhere: e }))).toBe('At 97 places drawn by lot in South Asia and Arabia, one other clear date was enough for the multi‑date fill to gain 2.35 dB on the Gaussian fill.')
+    expect(expectAnywhere(md({ elsewhere: { ...e, places: [place('all', g(0.2, [-0.1, 0.5]))] } }))).toBeNull()
+    expect(expectAnywhere(undefined)).toBeNull()
+  })
+
+  it('says why it is another gain, what our network does there, and whether the estimate holds', () => {
+    const [season, study, own] = elsewhereReadings(md({ elsewhere: e }))
+    expect([season.title, season.text]).toEqual(['Less than at the study’s sites', 'There the fill gains +6.70 dB from up to three other dates. On 16 of the 24 scenes all of them show the same time of year. Here it has one, from another part of the year.'])
+    expect([study.title, study.text]).toEqual(['The study’s fill gains here too', '+0.21 dB [+0.08, +0.35] over the Gaussian fill, closer on 121 of 200 scenes. It has only radar and the ground around the gap to go by.'])
+    expect([own.title, own.text]).toEqual(['Its own estimate holds', 'The PSNR it expects lay within 2.5 dB of the measured one on 160 of 194 scenes.'])
+    const aside = { ...g(2.1, [1.4, 2.9], 45, 48), n_sites: 24 }
+    expect(elsewhereReadings(md({ elsewhere: { ...e, aside } }))[1]).toEqual({
+      title: 'On the places kept aside',
+      text: 'The fill’s settings were chosen on 73 of these places. On the 24 kept aside for a last check it gains +2.10 dB [+1.40, +2.90], closer on 45 of 48 scenes.',
+    })
+    const weak = elsewhereReadings(md({ elsewhere: { ...e, n_within: 120, seasons: null, places: [place('all', g(2, [1, 3]), g(0.05, [-0.1, 0.2]))] } }))
+    expect(weak.map((r) => r.title)).toEqual(['The study’s fill gains little here', 'Its own estimate is less sure here'])
+    expect(elsewhereReadings(md())).toEqual([])
   })
 })
 

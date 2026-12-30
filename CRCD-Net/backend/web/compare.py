@@ -26,11 +26,12 @@ from backend.web.catalog import BadRequest, Catalog, SceneCache, Unavailable, sc
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
-VERSION = 4  # 2: GeoTIFF outputs (fills, land-cover maps, hidden mask) next to the PNGs (2026-12-21); 4: the empty frame
-#               of an export is not ground, for the methods, the scores and the pictures (dashboard/methods.py valid_mask, 2026-12-29).
+VERSION = 5  # 2: GeoTIFF outputs (fills, land-cover maps, hidden mask) next to the PNGs (2026-12-21); 4: the empty frame
+#               of an export is not ground, for the methods, the scores and the pictures (dashboard/methods.py valid_mask, 2026-12-29);
+#               5: a drawn cloud hides the share that was asked for (dashboard/methods.py drawn_cloud, 2026-12-30).
 #               The multi-date fill (2026-12-29) has its own version in the settings it is asked with, so older results stay valid
-MULTIDATE_VERSION = 4  # raise it when fusion/multidate.py changes what it fills or says (2: the haze step; 3: expected PSNR;
-#                       4: all images of the same days at once)
+MULTIDATE_VERSION = 6  # raise it when fusion/multidate.py changes what it fills or says (2: the haze step; 3: expected PSNR;
+#                       4: all images of the same days at once; 5: the curved fit; 6: its sample does not depend on the threads)
 UPDATED_VERSION = 1  # the same for semantics/updated_map.py
 CLOUD_MIN, CLOUD_MAX, CLOUD_DEFAULT = 0.05, 0.60, 0.25
 SEED_MAX = 10_000
@@ -44,18 +45,27 @@ INFERENCE_LOCK = threading.Lock()  # one on-demand inference at a time: the CPU 
 
 @contextlib.contextmanager
 def limited_threads(n: int):
-    """Cap torch threads for an on-demand run (restored afterwards). No-op without torch."""
+    """Cap the threads of an on-demand run (restored afterwards): PyTorch's, and those of numpy and scikit-learn, which the
+    multi-date fill runs on. With a thread on every core of a laptop, fast and slow ones, that fill takes twice as long as
+    with eight. A library that is not installed needs no cap."""
+    n = max(1, int(n))
+    try:
+        from threadpoolctl import threadpool_limits  # comes with scikit-learn
+    except ImportError:
+        threadpool_limits = contextlib.nullcontext
     try:
         import torch
     except Exception:  # torch missing: the fake backends in tests or a rule-only install
-        yield
+        with threadpool_limits(n):
+            yield
         return
-    old = torch.get_num_threads()
-    torch.set_num_threads(max(1, int(n)))
-    try:
-        yield
-    finally:
-        torch.set_num_threads(old)
+    with threadpool_limits(n):
+        old = torch.get_num_threads()
+        torch.set_num_threads(n)
+        try:
+            yield
+        finally:
+            torch.set_num_threads(old)
 
 
 # ================================================================ checkpoints
@@ -319,16 +329,16 @@ def method_row(r: Dict, images: Dict[str, str], row: Dict, scene: MT.Scene, hide
 
 
 def cloudy_png(cfg: WebConfig, catalog: Catalog, scenes: SceneCache, aoi: str, date: str, cloud, seed,
-               mask_fn: Callable = MT.make_cloud_mask) -> bytes:
+               mask_fn: Callable = MT.drawn_cloud) -> bytes:
     """The cloudy picture a run with these settings will start from, before it is run (no model, no lock)."""
     catalog.resolve(cfg, aoi, date)  # guard first: test AOIs are refused here
     cloud, seed = parse_cloud(cloud, seed)
     scene = scenes.load(cfg, aoi, date)
-    return R.cloudy_png(scene, np.asarray(mask_fn(scene.valid.shape, cloud, seed), bool))
+    return R.cloudy_png(scene, np.asarray(mask_fn(scene.valid, cloud, seed), bool))
 
 
 def run_compare(cfg: WebConfig, req: Dict, catalog: Catalog, scenes: SceneCache, backends: MT.Backends,
-                mask_fn: Callable = MT.make_cloud_mask, lock: threading.Lock = INFERENCE_LOCK) -> Dict:
+                mask_fn: Callable = MT.drawn_cloud, lock: threading.Lock = INFERENCE_LOCK) -> Dict:
     item = catalog.resolve(cfg, req["aoi"], req["date"])  # guard first: test AOIs are refused here
     settings = {"aoi": req["aoi"], "date": req["date"], "split": item["split"], "cloud": req["cloud"],
                 "seed": req["seed"], "methods": req["methods"], "fusion_ckpt": req["fusion_ckpt"],
@@ -346,7 +356,7 @@ def run_compare(cfg: WebConfig, req: Dict, catalog: Catalog, scenes: SceneCache,
         t0 = time.time()
         with limited_threads(cfg.threads):
             scene = scenes.load(cfg, req["aoi"], req["date"])
-            hide = np.asarray(mask_fn(scene.valid.shape, req["cloud"], req["seed"]), bool)
+            hide = np.asarray(mask_fn(scene.valid, req["cloud"], req["seed"]), bool)
             others = other_scenes(cfg, req["aoi"], settings.get("multidate", {}).get("refs", []), scenes, scene.valid.shape)
             results = MT.run_methods(scene.s1, scene.s2, scene.valid, hide, req["methods"], req["fusion_ckpt"],
                                      req["classifier_ckpt"], backends, root=cfg.root, others=others,

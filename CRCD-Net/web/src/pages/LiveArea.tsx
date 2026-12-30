@@ -7,6 +7,7 @@ import { api, layerUrl, type BBox, type LiveJob, type LiveRealRequest } from '..
 import { useAsync, useData } from '../lib/data'
 import { fmtDate, fmtInt, fmtLat, fmtLon, fmtSides, prettyAoi } from '../lib/format'
 import { boxAround, boxOfName, boxProblem, datesProblem, defaultDates, liveNameOf, parsePoint, sideKm, spreadDates } from '../lib/live'
+import { expectAnywhere } from '../lib/multidate'
 import type { Navigate } from '../lib/router'
 import { seasonAdvice } from '../lib/season'
 import { goTo, touch } from '../lib/view'
@@ -22,7 +23,8 @@ const span = (dates: string[]) =>
   dates.length === 1 ? `1 date, ${fmtDate(dates[0])}` : `${dates.length} dates, ${fmtDate(dates[0])} to ${fmtDate(dates[dates.length - 1])}`
 
 export function LiveArea({ initialAoi = '', navigate }: { initialAoi?: string; navigate: Navigate }) {
-  const { meta, aois } = useData()
+  const { meta, aois, results } = useData()
+  const expect = expectAnywhere(results.data?.multidate)
   const lim = meta.data?.live
   const reloadAois = aois.reload
   const all = useMemo(() => aois.data?.aois ?? [], [aois.data])
@@ -136,8 +138,8 @@ export function LiveArea({ initialAoi = '', navigate }: { initialAoi?: string; n
           <p className="lede">Get radar, optical images and land‑cover labels for a small box anywhere on Earth, then fill the clouds over it.</p>
         </div>
         <Callout tone="warn">
-          <b>Outside the study.</b> The models were never trained on or evaluated for these areas. Scores here only illustrate; they are not
-          evidence.
+          <b>Outside the study.</b> The models were never trained on or evaluated for these areas, so scores here only illustrate.
+          {expect && <> {expect}</>}
         </Callout>
       </header>
 
