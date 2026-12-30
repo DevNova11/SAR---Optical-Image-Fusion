@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import clear from '../assets/home/clear.webp'
 import cloudy from '../assets/home/cloudy.webp'
+import dates from '../assets/home/dates.webp'
 import example from '../assets/home/example.json'
 import fill from '../assets/home/fill.webp'
 import radar from '../assets/home/radar.webp'
@@ -9,70 +10,78 @@ import { FadeImg } from '../components/ImageTile'
 import { BasemapCredit, Print, PrintScale, Thumbs, type Thumb } from '../components/Print'
 import { SiteSelect } from '../components/SiteHeader'
 import { ErrorNote, Spinner, SplitBadge } from '../components/ui'
+import { Uncover } from '../components/Uncover'
 import { layerUrl, type Aoi, type Bounds } from '../lib/api'
 import { SLOTS } from '../lib/colors'
 import { pickAoi, useData } from '../lib/data'
-import { fmtDate, fmtGap, fmtPct, prettyAoi } from '../lib/format'
+import { fmtDate, fmtGap, fmtPct, keepUnits, prettyAoi } from '../lib/format'
+import { classifierFamily, homeDateRows } from '../lib/multidate'
 import { homeFindings, homeRows } from '../lib/results'
 import type { Navigate } from '../lib/router'
 import { useTheme } from '../lib/theme'
+import { Changed } from './home/Changed'
 
 const GlobeMap = lazy(() => import('../map/GlobeMap').then((m) => ({ default: m.GlobeMap })))
 
 /* The first screen's example is real and was picked by rule, not by eye (tools/make_home_example.py): of the 24 real
-   cloudy scenes with a clear image nearby, one of the two whose gain is in the middle. */
+   cloudy scenes with a clear image nearby, one of the two whose gain by the study's fill is in the middle. */
 const BOUNDS = example.bounds as Bounds
 const day = fmtDate(example.t)
-type StepId = 'cloudy' | 'radar' | 'fill' | 'clear'
-const STEPS: (Thumb & { id: StepId; alt: string; strip: ReactNode; say: string })[] = [
-  {
-    id: 'cloudy',
-    label: 'Cloudy day',
-    src: cloudy,
-    alt: 'Satellite image of Madikeri, a hill town in forest, with white cloud and dark cloud shadow over large parts of it',
-    strip: `${day}, Sentinel‑2`,
-    say: `Cloud and its shadow hide ${fmtPct(example.hidden)} of this scene.`,
-  },
+const years = example.refs.map((d) => d.slice(0, 4))
+const yearList = `${years.slice(0, -1).join(', ')} and ${years[years.length - 1]}`
+const CLOUDY = {
+  label: 'Cloudy day',
+  src: cloudy,
+  alt: 'Satellite image of Madikeri, a hill town in forest, with white cloud and dark cloud shadow over large parts of it',
+}
+type StepId = 'radar' | 'fill' | 'dates' | 'clear'
+/** what the divider uncovers beside the cloudy day */
+const STEPS: (Thumb & { id: StepId; src: string; alt: string; say: string })[] = [
   {
     id: 'radar',
     label: 'Radar',
     src: radar,
     alt: 'Radar image of the same place in coarse violet and pink blocks: no cloud, the town brighter than the forest',
-    strip: 'Sentinel‑1 radar, near the same date',
-    say: 'Radar passes through cloud. It shows where the town, the forest and the open ground are, but coarsely.',
+    say: 'Sentinel‑1 radar of about the same day. It passes through cloud and shows where the town, the forest and the open ground are, but coarsely.',
   },
   {
     id: 'fill',
-    label: 'Model’s fill',
+    label: 'Fusion fill',
     src: fill,
-    alt: 'The cloudy image with its gaps filled by the model: the ground continues where the cloud was, softer than the rest',
-    strip: `${day}, gaps filled`,
-    say: `The gaps, rebuilt from the radar and the visible ground. The broad pattern returns, the fine detail does not. A typical result: number ${example.rank} of ${example.pairs} real scenes by gain.`,
+    alt: 'The cloudy image with its gaps filled by the network: soft patches of green and brown where the cloud was',
+    say: `Rebuilt by our network from the radar and the ground outside the white line. The broad pattern returns, the fine detail does not. A typical result: number ${example.rank} of ${example.pairs} real scenes by gain.`,
+  },
+  {
+    id: 'dates',
+    label: 'Multi-date fill', // a plain hyphen: on a small phone the name breaks at it
+    src: dates,
+    alt: 'The cloudy image with its gaps filled from other years: streets, houses and forest continue where the cloud was',
+    say: `Rebuilt from clear images of ${yearList}, fitted to the ground outside the white line. What changed since then can be missed. A typical result: number ${example.rank_dates} of ${example.pairs} real scenes by gain.`,
   },
   {
     id: 'clear',
     label: 'Clear day',
     src: clear,
     alt: 'The same place on a clear day: the town in the middle, forest around it, a road winding down to the south-east',
-    strip: `${fmtDate(example.t_ref)}, Sentinel‑2`,
-    say: `The same place ${fmtGap(example.gap_days)}, without cloud. The fill is scored against this.`,
+    say: `The same place on ${fmtDate(example.t_ref)}, ${fmtGap(example.gap_days)}, without cloud. Both fills are scored against this image.`,
   },
 ]
 
 const LONGEST = STEPS.reduce((a, s) => (s.say.length > a.length ? s.say : a), '')
 
 function Hero({ navigate, nSites }: { navigate: Navigate; nSites: number | null }) {
-  const [id, setId] = useState<StepId>('cloudy')
+  const [id, setId] = useState<StepId>('dates')
   const step = STEPS.find((s) => s.id === id)!
+  const box = useRef<HTMLDivElement>(null)
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-copy">
-        <h1 id="hero-title">Radar fills the gaps that clouds leave in satellite images</h1>
+        <h1 id="hero-title">Fill the gaps that clouds leave in satellite images</h1>
         <p>
-          Clouds block a satellite’s camera but not its radar. CRCD‑Net, a student research project, rebuilds the hidden ground from a
-          radar image and whatever is still visible around the cloud.
+          CRCD‑Net, a student research project, rebuilds the ground under a cloud from two sources: radar, which passes through cloud, and
+          clear images of the same place on other dates.
         </p>
-        <p>Take one of {nSites ?? 31} real sites, cover part of it with a cloud, and compare the fill with the true image.</p>
+        <p>Take one of {nSites ?? 31} real sites, cover part of it with a cloud, and compare the fills with the true image.</p>
         <div className="hero-actions">
           <button type="button" className="btn primary large" onClick={() => navigate('explorer')}>
             Fill a cloud on a real site
@@ -86,17 +95,18 @@ function Hero({ navigate, nSites }: { navigate: Navigate; nSites: number | null 
         <div className="viewer">
           <Print
             className="hero-print"
+            frame={box}
             strip={
               <>
                 <b>Madikeri</b>
-                {step.strip}
+                {day}, {fmtPct(example.hidden)} hidden
               </>
             }
             scale={<PrintScale bounds={BOUNDS} />}
           >
-            <FadeImg src={step.src!} alt={step.alt} />
+            <Uncover left={CLOUDY} right={step} box={box} />
           </Print>
-          <Thumbs items={STEPS} value={id} onChange={(x) => setId(x as StepId)} label="The four steps of the example" />
+          <Thumbs items={STEPS} value={id} onChange={(x) => setId(x as StepId)} label="Beside the cloudy day" />
         </div>
         <div className="hero-say">
           <p aria-live="polite">{step.say}</p>
@@ -107,21 +117,27 @@ function Hero({ navigate, nSites }: { navigate: Navigate; nSites: number | null 
   )
 }
 
-/** The evidence: one chart of four checks, read beside it. */
+/** The evidence: one chart of both fills under the same checks, read beside it. */
 function Evidence({ navigate }: { navigate: Navigate }) {
-  const { results } = useData()
+  const { results, meta } = useData()
   const theme = useTheme()
   const rb = results.data?.robustness
-  const rows = useMemo(() => homeRows(rb), [rb])
-  const findings = useMemo(() => homeFindings(rb), [rb])
+  const md = results.data?.multidate
+  const slots = SLOTS[theme]
+  const rows = useMemo(
+    () => [...homeDateRows(md).map((r) => ({ ...r, color: slots[4] })), ...homeRows(rb).map((r) => ({ ...r, color: slots[0] }))],
+    [md, rb, slots],
+  )
+  const classifier = classifierFamily(meta.data?.checkpoints.classifier.default)
+  const findings = useMemo(() => homeFindings(rb, md, classifier), [rb, md, classifier])
   return (
     <section className="page home-evidence" aria-labelledby="evidence">
       <div className="section-head">
         <div>
-          <h2 id="evidence">How much the fill helps</h2>
+          <h2 id="evidence">How much each fill helps</h2>
           <p>
-            Each point is how much closer the model’s fill is to the true image than a plain Gaussian fill, which only spreads nearby
-            pixels into the gap. Where the 95% interval crosses zero, the gain is not established.
+            Each point is how much closer a fill is to the true image than a plain Gaussian fill, which only spreads nearby pixels into the
+            gap. Where the 95% interval crosses zero, the gain is not established.
           </p>
         </div>
       </div>
@@ -129,20 +145,21 @@ function Evidence({ navigate }: { navigate: Navigate }) {
         <div className="evidence-chart">
           {rows.length > 0 ? (
             <DotCIChart
-              rows={rows.map((r) => ({ ...r, color: SLOTS[theme][0] }))}
+              rows={rows}
               unit="dB"
               zeroLabel="same as the Gaussian fill"
               valueHead="Gain, dB"
               labelWidth={330}
-              ariaLabel="Gain of the model’s fill over the Gaussian fill in decibels of PSNR, with 95% intervals, for drawn clouds, real clouds, unseen regions and radar switched off"
+              ariaLabel="Gain of the multi-date fill and of the fusion fill over the Gaussian fill in decibels of PSNR, with 95% intervals, for drawn clouds and real clouds, and for the fusion fill in unseen regions and with radar switched off"
             />
           ) : results.loading ? (
-            <div className="skel" style={{ height: 268 }} />
+            <div className="skel" style={{ height: 376 }} />
           ) : (
             <p className="note">{results.error ? 'The saved evaluations did not load.' : 'No saved evaluation of these checks in logs/ yet.'}</p>
           )}
           <p className="note">
-            Gain in PSNR on the hidden pixels, first of three training runs; the range is over all three.{' '}
+            Gain in PSNR on the hidden pixels of the validation sites. Fusion fill: first of three training runs, the range is over all
+            three.{' '}
             <button type="button" className="link" onClick={() => navigate('results')}>
               Every run and every score
             </button>
@@ -152,7 +169,7 @@ function Evidence({ navigate }: { navigate: Navigate }) {
           {findings.map((f) => (
             <div key={f.id}>
               <dt>{f.title}</dt>
-              <dd>{f.text}</dd>
+              <dd>{keepUnits(f.text)}</dd>
             </div>
           ))}
         </dl>
@@ -291,6 +308,7 @@ export function Overview({ navigate, initialAoi }: { navigate: Navigate; initial
     <>
       <Hero navigate={navigate} nSites={c ? c.train + c.val : null} />
       <Evidence navigate={navigate} />
+      <Changed navigate={navigate} />
       <Sites navigate={navigate} initialAoi={initialAoi} />
     </>
   )

@@ -4,14 +4,14 @@ Start with the claims. Everything else supports them.
 
 | Read | for |
 |---|---|
-| [claims.md](claims.md) | every claim with its size, interval and verdict: real, suggestive or noise |
+| [claims.md](claims.md) | every claim with its size, interval and verdict: real, suggestive or noise. Sections A to P are the study; from Q on they came after its one test run |
 | [MODEL_CARD.md](MODEL_CARD.md) | what the models are, what they may be used for, how to load them |
 | [DATA_CARD.md](DATA_CARD.md) | the scenes, the labels, the split and the known issues |
 | [webapp.md](webapp.md) | the web app: pages, API, safeguards and tests |
 | [reproduce.md](reproduce.md) | every step from the Earth Engine export to the final tables |
 | [environment.md](environment.md) | the machine and the package versions |
 
-[workflow.png](workflow.png) shows how the study works, [architecture.png](architecture.png) the fill network. Both are
+[workflow.png](workflow.png) shows how it works, the fill added after the study included, [architecture.png](architecture.png) the fill network. Both are
 drawn by `tools/make_diagrams.py`.
 
 ## Records

@@ -14,6 +14,13 @@
   "hidden": 0.4838,
   "psnr_model": 21.98,
   "psnr_blur": 21.21,
+  "psnr_dates": 24.73,
+  "refs": [
+    "2018-02-01",
+    "2020-02-01",
+    "2022-02-01"
+  ],
+  "rank_dates": 11,
   "ckpt": "fusion/weights/stageA/r2_d5_w64_early__l1_ssim__refine_s0.pt",
   "pairs": 24,
   "rank": 13,

@@ -25,7 +25,7 @@ export function SiteSelect({
 }
 
 /** The header of a study-site page (Explorer, Change, Provenance): the site's name, its split, place and size on the
- *  left, the site picker on the right, an optional note (Provenance's "not evaluated"), then the page's own controls. */
+ *  left, the site picker on the right, an optional note (a live area's), then the page's own controls. */
 export function SiteHeader({ aoi, site, note, children }: { aoi: Aoi; site: ReactNode; note?: ReactNode; children?: ReactNode }) {
   const km = bboxKm(aoi.bounds)
   return (

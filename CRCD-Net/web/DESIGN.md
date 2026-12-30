@@ -31,6 +31,7 @@ colors:
   series-7: "#6250d6"
   series-8: "#c2373a"
   series-reference: "#6f7168"
+  series-old-maps: "#2f302b"
   agrees: "#33bf59"
   disagrees: "#d93333"
   dark-card: "#1d1e1b"
@@ -58,6 +59,7 @@ colors:
   dark-series-7: "#9085e9"
   dark-series-8: "#e06060"
   dark-series-reference: "#b4b6ac"
+  dark-series-old-maps: "#f4f4ef"
 typography:
   display:
     fontFamily: "Commissioner Variable, Commissioner, Segoe UI, system-ui, sans-serif"
@@ -197,7 +199,7 @@ Before a satellite image was a layer on a screen it was a print: white border, t
 
 The card is neutral grey for a reason: colours are judged against what surrounds them. Strong colour therefore appears only in the evidence, which is the imagery, the class maps and one fixed colour for each method. Buttons, selection, titles and rules are ink. A dark variant of the same table is one click away; light is the default because the app is shown on a projector in a lit room.
 
-Nothing here performs. A picture changes by cross-fading in place, a page fades in where the old one stood, and nothing slides in on scroll, plays by itself or floats.
+Nothing here performs. A picture changes by cross-fading in place, a page fades in where the old one stood, and nothing slides in on scroll or floats. One thing moves by itself, once a visit: the divider of Home's print, because that shows what the print is for and that the line can be dragged.
 
 **Key Characteristics:**
 - Prints on neutral grey card: white border, neatline, ticks, place, date and a true scale in the margin
@@ -216,13 +218,15 @@ Neutral greys with a trace of green and one black; every other colour is data.
 
 ### Secondary
 - **Model blue** (`model`, `series-fusion`): the trained model's fill, in words and in charts, and nothing else. Keyboard focus shares the hue, because no other colour is free to be noticed.
-- **Method and series colours** (`series-*`): Gaussian fill is orange, no fill is green, mean fill is ochre-brown, and further runs take the next slots in order. A colour belongs to a method on every page and never moves with a filter or a rank. References (the true image, earlier networks) are grey.
+- **Method and series colours** (`series-*`): the fill from other dates is magenta, Gaussian fill is orange, no fill is green, mean fill is ochre-brown, and further runs take the next slots in order. The updated map is made of older maps, not of an image, so its dot is ink (`series-old-maps`). A colour belongs to a method on every page and never moves with a filter or a rank. References (the true image, earlier networks) are grey.
 
 ### Tertiary
-- **Ochre** (`warn-*`): two meanings only, "outside the study" (areas pulled on request) and "never evaluated" (rule-based screening).
+- **Ochre** (`warn-*`): one meaning only, "outside the study" (areas pulled on request), where no score exists.
+- **Amber ramp** (Provenance): how likely a change is, from brown (15%) to pale yellow (over 70%), on a grey image. More light means more likely, so the order holds on a washed-out projector and without colour vision. "Since when" runs from violet to pale yellow in the same way, the last date lightest.
+- **Ink ramp** (the Explorer's doubt maps): the chance that a class is wrong, from paper (under 10%) to ink (over 50%). It has no hue, so it is not taken for a class, a method or a change.
 - **Error red** (`bad`): a request that failed or a value that cannot be used.
 - **Agreement green and red** (`agrees`, `disagrees`): the agreement maps in the Explorer, always with their key.
-- Land-cover classes and change types take their colours from the API, so the app, the exported maps and the paper match.
+- Land-cover classes and change types take their colours from the API, so the app, the exported maps and the paper match. Kinds of change lie on the site's own image, greyed, so none of them is a grey. On Provenance a swap between farmland and forest is a kind of its own, a pale straw: lighter than every other kind, so it stands apart without colour vision too.
 
 ### Neutral
 - **Card** (`card`): the page. **Shade** (`shade`): hover and quiet fills. **Mount** (`mount`): behind the large print on Home, and a picture that has not arrived.
@@ -264,9 +268,10 @@ A single measured column (at most 1560px, side margins clamp(18px, 3.9vw, 56px))
 
 - **Working pages** (Explorer, Change, Provenance, Any area): a bench of two columns, the print on the left and a 412px column on the right with the site, the settings, the action and the answer (356px up to 1180px). Beside the large print a 108px column holds the small prints that switch it.
 - **Evaluation** reads top to bottom as a report: claim, chart, note, folded tables.
-- **Home** opens with a headline on card and one large print on a mount that runs to the window's edge.
+- **Home** opens with a headline on card and one large print on a mount that runs to the window's edge: the cloudy day under a divider, and beside it one of four pictures that the small prints choose.
 - **Below 980px** the bench becomes one column, the print first, the small prints in a row under it. **Below 760px** that row scrolls sideways, controls take the full width and the run button stays in reach at the foot of the screen.
-- Long tables scroll in their own window under a sticky heading row and give up their less important columns before they scroll sideways. The page itself never scrolls sideways, down to 320px.
+- Long tables scroll in their own window under a sticky heading row and give up their less important columns before they scroll sideways. The Tab key reaches such a window, which then drops its fades and shows the focus ring. The page itself never scrolls sideways, down to 320px.
+- **On paper** a page keeps what was found and drops the controls that found it: white ground, light colours in both themes, the scene alone in its frame at 104mm with its key beside it and the scale of the whole scene, a choice as the words that were chosen, tables whole, charts scaled down as one. What is folded away stays away (`src/styles/paper.css`).
 
 ## Elevation & Depth
 
@@ -305,10 +310,16 @@ Plain and heavy, like a rubber stamp.
 - **Focus:** the same blue outline as everything else. **Error:** a red edge and one sentence under the field.
 
 ### Prints
-The signature. A white border of 14 to 32px, a neatline, four ticks, and a margin strip with the place in bold, the date and sensor, and on the right a scale bar drawn to scale. On maps the scale follows the zoom. The basemap's credit runs up the right margin, as a picture credit does. A pair of pictures shares one print with a divider; each side is named by a paper tag.
+The signature. A white border of 14 to 32px, a neatline, four ticks, and a margin strip with the place in bold, the date and sensor, and on the right a scale bar drawn to scale. On maps the scale follows the zoom. The basemap's credit runs up the right margin, as a picture credit does. What the colours mean stands in the lower left corner of the picture, in short names; below 760px, where it would hide half of the scene, it stands under the picture. A pair of pictures shares one print with a divider; each side is named by a paper tag. In the Explorer the print answers at once: moving the cover or the shape of a drawn cloud redraws it on the picture before anything is computed.
 
 ### Small prints
-A radio group of thumbnails with a 3px white border. The one on show has an ink border and a bold name.
+A radio group of thumbnails with a 3px white border. The one on show has an ink border and a bold name. Side by side, the same prints make a sheet with one column for each way of handling the gap; the images that went into a fill are small prints too, each with its date.
+
+### Reading a print
+An interpreter's three tools lie on every map of a site.
+- **The other picture:** the paper tag on the left carries a chevron and opens a list, so any picture can stand against any other. Until someone chooses, like stands against like.
+- **Blink:** a paper button beside the zoom, ink while it is on. It shows the two pictures whole and in turn, 0.7s each (1.6s with reduced motion), and the tag of the one that is covered goes with it. What differs jumps, as in a blink comparator.
+- **The slip:** a piece of paper at the pointer, or where one tapped, with what the maps hold there: the source in ink 2, the class in ink beside its swatch, the coordinates in fine type. It waits 0.2s, so that crossing a map does not flash it, keeps inside the frame, and never lies on the place it is about. On a touch screen a ring marks that place.
 
 ### Tables
 No box: a rule under the heading row, hairlines between rows, numbers right-aligned in tabular figures, the best value of a column in bold.
@@ -320,7 +331,7 @@ Detail that supports a claim sits behind a named row with a chevron and a few qu
 Six words in one bar, the current one with a 3px ink bar under it. On a phone the row scrolls sideways and fades at the edge that has more.
 
 ### Charts
-Dots with intervals on hairline grids, values printed in a column at the right, a zero line that says what zero is. Colours are the method colours; text is always ink.
+Dots with intervals on hairline grids, values printed in a column at the right, a zero line that says what zero is. Two values of the same case are two dots joined by a line. Colours are the method colours; text is always ink.
 
 ## Do's and Don'ts
 
@@ -330,7 +341,8 @@ Dots with intervals on hairline grids, values printed in a column at the right, 
 - **Do** give a null or negative result the same size and tone as a positive one.
 - **Do** keep a method's colour the same on every page and in both themes.
 - **Do** keep text at 4.5:1 or better on its own ground, in both themes; the audience reads it off a projector.
-- **Do** use the ochre callout for "outside the study" and "never evaluated" only.
+- **Do** use the ochre callout for "outside the study" only.
+- **Do** put how often a result was right next to the result itself, at the same size.
 - **Do** cross-fade a picture in place (about 220ms) and honour reduced motion.
 
 ### Don't:
@@ -338,6 +350,6 @@ Dots with intervals on hairline grids, values printed in a column at the right, 
 - **Don't** use blue for a button, a link or decoration. Blue is the model's fill.
 - **Don't** round anything beyond 3px, and don't add gradients, glass or glow.
 - **Don't** introduce a figure without the sentence that says what it shows.
-- **Don't** animate on scroll, autoplay, or move anything that was not asked to move.
+- **Don't** animate on scroll, autoplay, or move anything that was not asked to move. The opening of Home's divider is the only exception.
 - **Don't** set text that must be read below 13.5px.
 - **Don't** show or name a test site.

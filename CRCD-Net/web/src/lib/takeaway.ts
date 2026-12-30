@@ -1,10 +1,13 @@
 // The one-sentence takeaway of a method comparison, and the ranking behind it. Pure, so it is unit-tested.
-import type { MethodId, MethodResult } from './api'
+import type { CompareResult, MethodId, MethodResult } from './api'
+import { fmtMost, fmtNum, fmtPct } from './format'
 
 export const METHOD_SHORT: Record<MethodId, string> = {
+  multidate: 'Multi‑date fill',
   baseline: 'Gaussian fill',
   fusion: 'Fusion fill',
   cloud_aware: 'No fill',
+  updated: 'Updated map',
 }
 
 export function shortMethod(m: MethodId | string): string {
@@ -37,6 +40,26 @@ export function takeawayClaim(ranked: RankedMethod[]): string | null {
   return `${a.name} agrees best with Dynamic World on the hidden pixels of this scene.`
 }
 
+/** A newest image: every image of its days went into the fill, so there is nothing to score the fills against. */
+export const unscored = (r: CompareResult | null | undefined): boolean => r?.mode === 'real' && !r.settings.t_ref
+
+/** The sentence over the large print of such a scene: what the multi-date fill expects of itself. */
+export function expectedClaim(methods: MethodResult[]): string {
+  const e = methods.find((m) => m.status === 'ok' && m.expected)?.expected
+  return e
+    ? `The multi‑date fill expects to score about ${fmtNum(e.psnr, 1)} dB here, give or take ${fmtNum(e.margin, 1)}.`
+    : 'These fills are not scored: no image is kept back to check them against.'
+}
+
+/** How much of the gap a land-cover map is sure of, and whether it was right to be. Null where that was not measured. */
+export function sureClaim(m: MethodResult): string | null {
+  const s = m.sure
+  if (!s) return null
+  const start = `${shortMethod(m.method)}: at least ${fmtPct(s.from)} sure of ${fmtPct(s.share)} of the gap`
+  if (s.agrees === null) return `${start}.`
+  return `${start}, and ${fmtMost(s.agrees)} of that agrees.${s.rest_agrees === null ? '' : ` Of the rest, ${fmtMost(s.rest_agrees)} does.`}`
+}
+
 /** Fills ranked by PSNR on the hidden pixels, highest first (methods without a fill are left out). */
 export function rankByPsnr(methods: MethodResult[]): { method: MethodId; name: string; miou: number | null; psnr: number }[] {
   return methods
@@ -54,5 +77,6 @@ export function fillClaim(ranked: { name: string; psnr: number }[], real: boolea
   const [a, b] = ranked
   const gap = Math.round(a.psnr * 100) - Math.round(b.psnr * 100)
   if (gap === 0) return `${a.name} and ${b.name} come equally close to ${target}.`
+  if (ranked.length > 2) return `${a.name} comes closest to ${target}, ${(gap / 100).toFixed(2)} dB ahead of ${b.name}.`
   return `${a.name} comes closer to ${target} than ${b.name}, by ${(gap / 100).toFixed(2)} dB.`
 }

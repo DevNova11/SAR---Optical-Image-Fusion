@@ -3,11 +3,13 @@ import { useCallback, useMemo, useState } from 'react'
 import { BeforeAfter, Facts, TransitionMatrix } from '../components/charts'
 import { Thumbs, type Thumb } from '../components/Print'
 import { SiteHeader, SiteSelect } from '../components/SiteHeader'
-import { ClassLegend, Empty, ErrorNote, LinkList, LiveNote, Segmented, Spinner, Takeaway } from '../components/ui'
+import { ClassLegend, Empty, ErrorNote, LinkList, LiveNote, Segmented, Spinner, TableWrap, Takeaway } from '../components/ui'
 import { api, layerUrl, type Aoi, type ChangeResult, type ChangeType } from '../lib/api'
 import { changeSource, pickChangeAoi, useAsync, useData } from '../lib/data'
 import { fmtDate, fmtInt, fmtKm2, fmtNum, fmtPct, fmtPp, isNum, prettyAoi } from '../lib/format'
 import type { Navigate } from '../lib/router'
+import { seasonNote } from '../lib/season'
+import { changeSpot } from '../lib/spot'
 import { storyOf, type SiteStory } from '../lib/stories'
 import { SwipeMap } from '../map/SwipeMap'
 
@@ -27,7 +29,6 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
   const d2 = params.d2 && params.d2 > (d1 ?? '') && dates.includes(params.d2) ? params.d2 : dates[dates.length - 1]
   const { labelled, source } = changeSource(aoi, [d1, d2], params.source)
   const ask = `${aoi?.aoi}|${d1}|${d2}|${source}`
-  const [asked, setAsked] = useState('')
   const [view, setView] = useState<View>('change')
 
   const set = useCallback(
@@ -35,8 +36,7 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
     [navigate, aoi?.aoi, d1, d2, source],
   )
 
-  // Comparing Dynamic World's maps is quick: do it straight away. The classifier runs on two scenes: wait for a click.
-  const go = !!aoi && !!d1 && !!d2 && (source === 'dw' || asked === ask)
+  const go = !!aoi && !!d1 && !!d2
   const change = useAsync(go ? (s) => api.change({ aoi: aoi!.aoi, d1: d1!, d2: d2!, source }, s) : null, [ask, go], `change|${ask}`)
 
   if (aois.error || !aoi || !d1 || !d2)
@@ -59,14 +59,14 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
   const story = storyOf(files, aoi.aoi, meta.data?.checkpoints.classifier.default)
   const shown: View = r || change.loading ? view : view === 'radar' ? 'radar' : 'rgb'
   const layer = (d: string, l: 's2_rgb' | 's1_false') => layerUrl(aoi.aoi, d, l)
-  const views: Record<View, { label: string; left: string | null; right: string | null; pixels?: boolean }> = {
-    change: { label: 'What changed', left: r?.images.change ?? null, right: null, pixels: true },
+  const views: Record<View, { label: string; left: string | null; right: string | null; pixels?: boolean; under?: string }> = {
+    change: { label: 'What changed', left: r?.images.change ?? null, right: null, pixels: true, under: layer(d2, 's2_rgb') },
     lc: { label: 'Land cover', left: r?.images.t1 ?? null, right: r?.images.t2 ?? null, pixels: true },
     rgb: { label: 'True colour', left: layer(d1, 's2_rgb'), right: layer(d2, 's2_rgb') },
     radar: { label: 'Radar', left: layer(d1, 's1_false'), right: layer(d2, 's1_false') },
   }
   const v = views[shown]
-  const thumbs: Thumb[] = (Object.keys(views) as View[]).map((id) => ({ id, label: views[id].label, src: views[id].left, pair: views[id].right, pixels: views[id].pixels }))
+  const thumbs: Thumb[] = (Object.keys(views) as View[]).map((id) => ({ id, label: views[id].label, src: views[id].left, pair: views[id].right, pixels: views[id].pixels, under: views[id].under }))
 
   return (
     <div className="page operate">
@@ -84,8 +84,10 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
             <SwipeMap
               bounds={aoi.bounds}
               scene={aoi.aoi}
-              left={{ url: v.left, label: v.right ? fmtDate(d1) : v.label, pixels: v.pixels }}
+              left={{ url: v.left, label: v.right ? fmtDate(d1) : `${v.label}, over the satellite image`, pixels: v.pixels }}
+              under={v.under ? { url: v.under, label: `Satellite image, ${fmtDate(d2)}` } : null}
               right={v.right ? { url: v.right, label: fmtDate(d2), pixels: v.pixels } : null}
+              spot={r ? changeSpot(r, classes) : undefined}
               label={`Map of ${place}`}
               strip={
                 <>
@@ -99,7 +101,7 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
                     {r.change_legend.map((c) => (
                       <li key={c.type}>
                         <i className="swatch" style={{ background: c.color }} aria-hidden />
-                        {c.type === 'other' ? 'Other change' : c.label}
+                        {c.label}
                       </li>
                     ))}
                   </ul>
@@ -155,17 +157,16 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
           {change.error ? (
             <ErrorNote error={change.error} onRetry={change.reload} />
           ) : r ? (
-            <Answer r={r} busy={change.loading} others={list.filter((a) => storyAois.includes(a.aoi) && a.aoi !== aoi.aoi)} open={(a) => navigate('change', { aoi: a, source }, true)} />
-          ) : go ? (
-            <div className="answer-wait">
-              <Spinner label={source === 'dw' ? 'Comparing the two maps' : 'Classifying both dates'} />
-            </div>
+            <Answer
+              r={r}
+              busy={change.loading}
+              others={list.filter((a) => storyAois.includes(a.aoi) && a.aoi !== aoi.aoi)}
+              open={(a) => navigate('change', { aoi: a, source }, true)}
+              weigh={() => navigate('provenance', { aoi: aoi.aoi, dates: `${d1},${d2}` })}
+            />
           ) : (
-            <div className="bench-run">
-              <button type="button" className="btn primary large" onClick={() => setAsked(ask)}>
-                Classify both dates
-              </button>
-              <p>Runs on this computer{labelled ? ', then checks the result against Dynamic World' : ''}.</p>
+            <div className="answer-wait">
+              <Spinner label={source === 'dw' ? 'Comparing the two maps' : 'Classifying both dates. This takes a few seconds.'} />
             </div>
           )}
         </section>
@@ -179,14 +180,16 @@ export function Change({ params, navigate }: { params: Record<string, string>; n
   )
 }
 
-/** The answer in one sentence, then how much of it is each tracked kind. */
-function Answer({ r, busy, others, open }: { r: ChangeResult; busy: boolean; others: Aoi[]; open: (aoi: string) => void }) {
+/** The answer in one sentence, then how much of it is of each kind. */
+export function Answer({ r, busy, others, open, weigh }: { r: ChangeResult; busy: boolean; others: Aoi[]; open: (aoi: string) => void; weigh: () => void }) {
   const dw = r.settings.source === 'dw'
   const ground = dw ? 'labelled ground' : 'scene'
   const area = (share: number) => (!isNum(r.area_km2) ? '—' : share === 0 ? '0 km²' : fmtKm2(share * r.area_km2))
   const part = (share: number) => (share === 0 ? '0%' : share < 0.0005 ? '<0.1%' : fmtPct(share, 1))
   const none = r.changed_fraction < 0.0005
   const top = r.top_changes[0]
+  const season = none ? null : seasonNote([r.settings.d1, r.settings.d2])
+  const twice = Object.values(r.by_type).reduce((a, b) => a + b, 0) - r.changed_fraction
   return (
     <div className={`answer${busy ? ' stale' : ''}`} aria-busy={busy}>
       <Takeaway
@@ -210,7 +213,7 @@ function Answer({ r, busy, others, open }: { r: ChangeResult; busy: boolean; oth
             </tr>
           </thead>
           <tbody>
-            {TYPES.map((t) => {
+            {([...TYPES, 'other'] as const).map((t) => {
               const c = r.change_legend.find((x) => x.type === t)
               return (
                 <tr key={t}>
@@ -233,12 +236,24 @@ function Answer({ r, busy, others, open }: { r: ChangeResult; busy: boolean; oth
           </tbody>
         </table>
       )}
+      {!none && twice >= 0.0005 && (
+        <p className="field-hint">Ground can be of two kinds at once, as where forest became urban. So the kinds add up to more than the total.</p>
+      )}
       <p className="field-hint">
         {dw
           ? 'Dynamic World’s labels come from a pretrained model and flicker from date to date. They are weak labels, not ground truth.'
-          : 'These are the classifier’s maps, not ground truth. Their agreement with Dynamic World’s change is below.'}
+          : `These are the classifier’s maps, not ground truth.${r.agreement ? ' Their agreement with Dynamic World’s change is below.' : ''}`}
         {isNum(r.area_km2) && ` Only the ${fmtKm2(r.area_km2)} ${dw ? 'labelled' : 'with data'} on both dates counts.`}
       </p>
+      {season && <p className="field-hint">{season}</p>}
+      {!none && (
+        <p className="field-hint">
+          Two maps also differ where neither is sure.{' '}
+          <button type="button" className="link" onClick={weigh}>
+            See how likely each change is
+          </button>
+        </p>
+      )}
       <div>
         <a className="btn small" href={`/api/web/change/${r.key}/download.zip`} download>
           <Download size={16} strokeWidth={2.2} aria-hidden />
@@ -272,7 +287,6 @@ function ClassChange({ r, colors, busy }: { r: ChangeResult; colors: string[]; b
             What each class of {from} had become by {to}
           </h3>
           <TransitionMatrix classes={r.classes} matrix={r.transitions} colors={colors} from={from} to={to} />
-          <p className="note">A forest that became urban counts above both as urban gain and as forest loss.</p>
         </div>
       </div>
     </section>
@@ -333,7 +347,7 @@ function Agreement({ r }: { r: ChangeResult }) {
           <p>Agreement, not accuracy: Dynamic World’s change includes its own flicker, so a perfect match is not the aim.</p>
         </div>
       </div>
-      <div className="table-wrap">
+      <TableWrap label="Agreement with Dynamic World, by kind of change">
         <table className="table">
           <thead>
             <tr>
@@ -363,7 +377,7 @@ function Agreement({ r }: { r: ChangeResult }) {
             })}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
     </section>
   )
 }
@@ -377,7 +391,7 @@ function PixelDifference({ aoi, d1, d2, change }: { aoi: Aoi; d1: string; d2: st
   const r = b.data
   const shown = view === 'classes' && !change ? 'flagged' : view
   return (
-    <section className="section ruled" aria-labelledby="pixel-title">
+    <section className={`section ruled${r ? '' : ' off-paper'}`} aria-labelledby="pixel-title">
       <div className="section-head">
         <div>
           <h2 id="pixel-title">Against a plain pixel difference</h2>

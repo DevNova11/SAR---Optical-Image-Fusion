@@ -26,6 +26,10 @@ What it writes (all under --out-dir, default data/real_clouds/; nothing in data/
     read them unchanged: fusion.train_fusion.load_store("data/real_clouds/pairs", aois) gives the cloudy S1+S2,
     semantics.dw_labels.load_dw_labels(aoi, t, "data/real_clouds/pairs") the labels.
 (c) manifest.json, plan.json       what was planned / exported, with scene ids, cover fractions and the time gap.
+The web app also exports the newest cloudy image of a user's own area (plan_newest), and with it the images of the ten days
+to either side that show enough ground: near/{aoi}_{date}_S2.tif and _CLOUD.tif, listed under "near" in the manifest. They
+help to fill it (docs/experiments.md T.17). Nothing is kept back as a check, so there is no S2REF and no DW file, and t_ref
+is None. The study's scenes always have both, and no neighbours.
 
 Conventions (DATA_CONTRACT.md): bands [VV, VH] dB and [B2, B3, B4, B8] reflectance, float32, NODATA = -9999.0,
 10 m. Every raster is resampled (nearest) onto the EXACT grid (CRS, transform, shape) of the AOI's existing
@@ -99,6 +103,8 @@ class Config:
     clear_max: float = 0.02              # hide fraction of a usable clear reference
     min_coverage: float = 0.95           # fraction of the AOI inside the S2 swath
     ref_window_days: int = 15            # clear reference within +/- this many days of t
+    near_days: int = 10                  # the newest image: how far its neighbours may be from it (= fusion.multidate.NEAR_DAYS)
+    near_max: int = 4                    # and how many of them are fetched
     s1_window_days: int = 6              # S1 median window around t; widened to s1_max_window_days if empty
     s1_max_window_days: int = 12
     min_sep_days: int = 20               # selected dates of one AOI are at least this far apart
@@ -122,6 +128,11 @@ def mask_path(out_dir: str, aoi: str, t: str) -> str:
 
 def pair_path(out_dir: str, aoi: str, t: str, kind: str) -> str:
     return os.path.join(out_dir, "pairs", f"{aoi}_{t}{SUFFIX[kind]}")
+
+
+def near_path(out_dir: str, aoi: str, t: str, kind: str) -> str:
+    """An image taken a few days from a cloudy one, and its own cloud mask: files of their own, because it is no pair."""
+    return os.path.join(out_dir, "near", f"{aoi}_{t}{SUFFIX[kind]}")
 
 
 def rel(p: str) -> str:
@@ -378,6 +389,15 @@ def cover_bins(cfg: Config) -> List[Tuple[float, float]]:
     return [(float(edges[i]), float(edges[i + 1]) + (1e-9 if i == 2 else 0.0)) for i in range(3)]
 
 
+def pair_with_clear(c: Dict, clear: Sequence[Dict], cfg: Config) -> Optional[Dict]:
+    """The cloudy date `c` with the clear date nearest to it, or None when none lies within +/-ref_window_days."""
+    refs = [r for r in clear if r["date"] != c["date"] and abs(_days(r["date"], c["date"])) <= cfg.ref_window_days]
+    if not refs:
+        return None
+    r = min(refs, key=lambda r: (abs(_days(r["date"], c["date"])), r["hide"], r["date"]))
+    return {"t": c["date"], "t_ref": r["date"], "gap_days": _days(r["date"], c["date"]), "cloudy": c, "ref": r}
+
+
 def plan_dates(cands: Sequence[Dict], cfg: Config, max_pairs: int, max_masks: int,
                s1_lookup: Optional[Callable[[str], Optional[Dict]]] = None) -> Dict:
     """Pick cloudy/clear pairs and mask dates for one AOI from its scanned candidates.
@@ -391,13 +411,7 @@ def plan_dates(cands: Sequence[Dict], cfg: Config, max_pairs: int, max_masks: in
     ok = [c for c in cands if c["coverage"] >= cfg.min_coverage]
     cloudy = [c for c in ok if cfg.cover_lo <= c["hide"] <= cfg.cover_hi]
     clear = [c for c in ok if c["hide"] <= cfg.clear_max]
-    options = []
-    for c in cloudy:
-        refs = [r for r in clear if r["date"] != c["date"] and abs(_days(r["date"], c["date"])) <= cfg.ref_window_days]
-        if refs:
-            r = min(refs, key=lambda r: (abs(_days(r["date"], c["date"])), r["hide"], r["date"]))
-            options.append({"t": c["date"], "t_ref": r["date"], "gap_days": _days(r["date"], c["date"]),
-                            "cloudy": c, "ref": r})
+    options = [o for o in (pair_with_clear(c, clear, cfg) for c in cloudy) if o]
     options.sort(key=lambda o: (abs(o["gap_days"]), abs(o["cloudy"]["hide"] - 0.5), o["t"]))
     pairs, no_s1 = [], []
     for o in options:
@@ -431,6 +445,35 @@ def plan_dates(cands: Sequence[Dict], cfg: Config, max_pairs: int, max_masks: in
     return {"pairs": sorted(pairs, key=lambda p: p["t"]), "masks": sorted(masks, key=lambda m: m["date"]),
             "n_candidates": len(cands), "n_cloudy": len(cloudy), "n_clear": len(clear),
             "n_pair_options": len(options), "pairs_without_s1": no_s1}
+
+
+def neighbours(c: Dict, cands: Sequence[Dict], cfg: Config) -> List[Dict]:
+    """The images taken within near_days of the cloudy date `c` that show enough ground to help fill it, at most near_max: the
+    clearest first (to a tenth of the area), then the nearest."""
+    apart = lambda x: abs(_days(x["date"], c["date"]))  # noqa: E731
+    got = [x for x in cands if 0 < apart(x) <= cfg.near_days and x["coverage"] >= cfg.min_coverage and x["hide"] <= cfg.cover_hi]
+    return sorted(got, key=lambda x: (round(x["hide"], 1), apart(x), x["date"]))[:cfg.near_max]
+
+
+def plan_newest(cands: Sequence[Dict], cfg: Config, s1_lookup: Callable[[str], Optional[Dict]]) -> Dict:
+    """The newest cloudy date that can be filled, with its neighbours. Everything known about those days goes into the fill, so
+    nothing is kept back to check it: t_ref is None. {"pairs": [one entry] or [], "passed_over": [(date, why)]}, the newer
+    dates that cannot be filled, newest first."""
+    passed: List[Tuple[str, str]] = []
+    for c in sorted(cands, key=lambda c: c["date"], reverse=True):
+        why, s1 = None, None
+        if c["coverage"] < cfg.min_coverage:
+            why = f"shows only {c['coverage']:.0%} of the area"
+        elif not cfg.cover_lo <= c["hide"] <= cfg.cover_hi:
+            why = f"{c['hide']:.0%} under cloud or shadow"
+        else:
+            s1 = s1_lookup(c["date"])
+            why = None if s1 else "no radar image near it"
+        if why is None:
+            return {"pairs": [{"t": c["date"], "t_ref": None, "gap_days": None, "cloudy": c, "ref": None,
+                               "near": neighbours(c, cands, cfg), **s1}], "passed_over": passed}
+        passed.append((c["date"], why))
+    return {"pairs": [], "passed_over": passed}
 
 
 def estimate(grid: Dict, n_masks: int, n_pairs: int, cfg: Config, n_scan_chunks: int = 0, n_s1_checks: int = 0) -> Dict:
@@ -590,6 +633,17 @@ def export_mask(aoi: str, grid: Dict, c: Dict, cfg: Config, out_dir: str, overwr
                             _mask_tags(aoi, c, cfg), overwrite)
 
 
+def export_near(aoi: str, grid: Dict, c: Dict, cfg: Config, out_dir: str, overwrite: bool = False) -> Dict[str, str]:
+    """A neighbour of a cloudy date: its optical image and its cloud mask. It comes without a radar image."""
+    s2 = _s2_image(c["index"]).select(S2_BANDS).divide(10000).toFloat()
+    mask = cloud_shadow_image(_s2_image(c["index"], with_prob=True), cfg)
+    return {"mask": download_to_grid(mask, grid, near_path(out_dir, aoi, c["date"], "mask"), np.uint8, MASK_NODATA, MASK_BANDS,
+                                     _mask_tags(aoi, c, cfg), overwrite),
+            "s2": download_to_grid(s2, grid, near_path(out_dir, aoi, c["date"], "s2"), np.float32, NODATA, S2_BANDS,
+                                   {"aoi": aoi, "t": c["date"], "s2_index": c["index"], "role": "S2 a few days from a cloudy image, not cloud-masked",
+                                    "real_clouds_version": VERSION}, overwrite)}
+
+
 def dw_image(region, ref_index: str, t_ref: str):
     """Dynamic World for the reference scene (same system:index as S2), else the nearest DW scene within 3 days."""
     ee = _ee()
@@ -604,22 +658,24 @@ def dw_image(region, ref_index: str, t_ref: str):
 
 
 def export_pair(aoi: str, grid: Dict, pr: Dict, cfg: Config, out_dir: str, overwrite: bool = False) -> Dict[str, str]:
+    """The files of one cloudy date: mask, S2, S1 and, unless there is none near it (plan_newest), the clear S2 and its labels."""
     import gee_data_collection as gdc
 
     region = region_of(grid)
     t, t_ref, c, r = pr["t"], pr["t_ref"], pr["cloudy"], pr["ref"]
-    common = {"aoi": aoi, "t": t, "t_ref": t_ref, "gap_days": pr["gap_days"], "s2_index": c["index"],
-              "ref_index": r["index"], "hide_frac": round(c["hide"], 4), "ref_hide_frac": round(r["hide"], 4),
-              "real_clouds_version": VERSION}
+    common = {"aoi": aoi, "t": t, "s2_index": c["index"], "hide_frac": round(c["hide"], 4), "real_clouds_version": VERSION}
+    if r:
+        common.update(t_ref=t_ref, gap_days=pr["gap_days"], ref_index=r["index"], ref_hide_frac=round(r["hide"], 4))
     files = {"mask": export_mask(aoi, grid, c, cfg, out_dir, overwrite)}
     s2 = _s2_image(c["index"]).select(S2_BANDS).divide(10000).toFloat()  # NOT cloud-masked: the real cloudy input
     files["s2"] = download_to_grid(s2, grid, pair_path(out_dir, aoi, t, "s2"), np.float32, NODATA, S2_BANDS,
                                    {**common, "role": "cloudy S2 at t, not cloud-masked"}, overwrite)
-    ref_cs = cloud_shadow_image(_s2_image(r["index"], with_prob=True), cfg)
-    ref = _s2_image(r["index"]).select(S2_BANDS).divide(10000).toFloat().updateMask(ref_cs.select("hide").eq(0))
-    files["ref"] = download_to_grid(ref, grid, pair_path(out_dir, aoi, t, "ref"), np.float32, NODATA, S2_BANDS,
-                                    {**common, "role": "clear S2 reference at t_ref (residual cloud/shadow = NODATA)"},
-                                    overwrite)
+    if r:
+        ref_cs = cloud_shadow_image(_s2_image(r["index"], with_prob=True), cfg)
+        ref = _s2_image(r["index"]).select(S2_BANDS).divide(10000).toFloat().updateMask(ref_cs.select("hide").eq(0))
+        files["ref"] = download_to_grid(ref, grid, pair_path(out_dir, aoi, t, "ref"), np.float32, NODATA, S2_BANDS,
+                                        {**common, "role": "clear S2 reference at t_ref (residual cloud/shadow = NODATA)"},
+                                        overwrite)
     w = int(pr.get("s1_window_days") or cfg.s1_window_days)
     d = dt.date.fromisoformat(t)
     s1 = gdc.build_s1_composite(region, (d - dt.timedelta(days=w)).isoformat(),
@@ -627,6 +683,8 @@ def export_pair(aoi: str, grid: Dict, pr: Dict, cfg: Config, out_dir: str, overw
     files["s1"] = download_to_grid(s1, grid, pair_path(out_dir, aoi, t, "s1"), np.float32, NODATA, S1_BANDS,
                                    {**common, "role": "S1 near t", "s1_window_days": w,
                                     "s1_pass": pr.get("s1_pass", ""), "s1_dates": pr.get("s1_dates", [])}, overwrite)
+    if not r:
+        return files
     dw_path = pair_path(out_dir, aoi, t, "dw")
     if overwrite or not os.path.exists(dw_path):
         dw, source = dw_image(region, r["index"], t_ref)
@@ -644,6 +702,20 @@ def load_manifest(out_dir: str) -> Dict:
         with open(p, encoding="utf-8") as f:
             return json.load(f)
     return {"version": VERSION, "aois": {}}
+
+
+def _export_neighbours(aoi: str, grid: Dict, pr: Dict, cfg: Config, out_dir: str, overwrite: bool, log: Callable) -> List[Dict]:
+    """Those of pr["near"] that arrived. The cloudy image can be filled without them, so one that fails is only named."""
+    got = []
+    for c in pr["near"]:
+        ts = time.time()
+        try:
+            export_near(aoi, grid, c, cfg, out_dir, overwrite)
+            got.append(c)
+            log(f"   OK   {c['date']}, {abs(_days(c['date'], pr['t']))} days from {pr['t']}, {c['hide']:.0%} under cloud ({time.time() - ts:.0f}s)")
+        except Exception as exc:
+            log(f"   FAIL {c['date']}, a neighbour of {pr['t']}: {str(exc)[:140]}")
+    return got
 
 
 def run_export(p: Dict, out_dir: str, overwrite: bool = False, masks_only: bool = False, pairs_only: bool = False,
@@ -683,10 +755,12 @@ def run_export(p: Dict, out_dir: str, overwrite: bool = False, masks_only: bool 
                 rec = dict(pr)
                 try:
                     files = export_pair(aoi, grid, pr, cfg, out_dir, overwrite)
+                    if "near" in rec:
+                        rec["near"] = _export_neighbours(aoi, grid, pr, cfg, out_dir, overwrite, log)
                     e["masks"][pr["t"]] = {**pr["cloudy"], "file": rel(files["mask"]), "status": "ok"}
                     e["pairs"][pr["t"]] = {**rec, "files": {k: rel(v) for k, v in files.items()}, "status": "ok"}
                     n_ok += 1
-                    log(f"   OK   pair {pr['t']} / ref {pr['t_ref']} ({time.time() - ts:.0f}s)")
+                    log(f"   OK   {pr['t']}, {'checked against ' + pr['t_ref'] if pr['t_ref'] else 'no clear image near it'} ({time.time() - ts:.0f}s)")
                 except Exception as exc:
                     e["pairs"][pr["t"]] = {**rec, "status": f"failed: {str(exc)[:200]}"}
                     n_fail += 1

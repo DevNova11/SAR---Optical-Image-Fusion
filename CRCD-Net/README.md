@@ -9,14 +9,15 @@ The research question is whether this fill helps the land-cover map more than tw
 - a strong spatial **Gaussian fill**, which uses no radar;
 - a **cloud-aware classifier** that skips filling and is simply told where the cloud is.
 
-![The Explorer. Left of the divider a cloudy scene of Madikeri, right of it the same scene with its gaps filled by the model](docs/ui_design.png)
+![The Explorer. Left of the divider a cloudy scene of Madikeri, right of it the same scene with its gaps filled from other dates and radar](docs/ui_design.png)
 
 ## How it works
 
-![A scene with a gap, filled in three ways, a land-cover map from each, and the check against the clear image and Dynamic World](docs/workflow.png)
+![A scene with a gap, handled in four ways, a land-cover map from each, and the check against the clear image and Dynamic World](docs/workflow.png)
 
-Radar and the cloudy image go in. Three ways of handling the gap are compared, with the same classifier after each. The
-fill network is a U-Net that corrects the Gaussian fill: [its diagram](docs/architecture.png).
+Radar and the cloudy image go in, and the same classifier maps the result of every way of handling the gap. The study
+compared three of them: its fill network, a U-Net that corrects the Gaussian fill ([its diagram](docs/architecture.png)),
+the Gaussian fill, and no fill. The fourth, a fill from other dates of the same place, was added after the test run.
 
 ## What came out
 
@@ -37,6 +38,26 @@ seeds). In regions the model never saw it shrinks to +0.17 to +0.29 dB, which is
 "Real" is a fixed rule about the interval, the size and the agreement between sites. Every claim, with its verdict, is
 in [`docs/claims.md`](docs/claims.md).
 
+### Added after the test run: a fill from other dates
+
+The study's network sees the cloudy day only. The multi-date fill also sees the same place on other dates, and fits
+them to the ground still visible today (`fusion/multidate.py`; no trained weights). Scored on the 6 validation sites,
+never on the test sites:
+
+| Question | Drawn 25% cloud | Real clouds |
+|---|---|---|
+| Is it closer to the true image than the Gaussian fill? | yes: +6.6 dB, real | yes: +4.8 dB, real |
+| Is it closer than the study's network? | yes: +5.9 dB, real | yes: +4.1 dB, real |
+| Is the land-cover map better than with the gap left open? | yes: +0.24 mIoU, real | +0.28 mIoU, suggestive: 4 of 6 sites |
+
+- A second image from the same ten days brings it another 3.0 dB closer where it shows the ground, even if it is partly
+  cloudy itself (real).
+- The best land-cover map under a cloud does not come from any fill. It starts from Dynamic World's maps of other dates
+  and corrects them with today's radar and the filled image: 0.83 mIoU against 0.72. Part of that lead is the product
+  agreeing with itself.
+- It needs other images of the place, and it shows the ground as they know it: most new buildings under a cloud are
+  missed.
+
 > **What the numbers mean.** Land-cover and change scores measure **agreement with Google Dynamic World**, a
 > pretrained model used as weak labels, **not accuracy against ground truth**. Reconstruction is scored on clouds drawn
 > over clear scenes. With 6 and 7 sites the intervals are wide. See [`paper/limitations.md`](paper/limitations.md).
@@ -55,25 +76,29 @@ python app.py                       # http://127.0.0.1:5000/app/
 
 `python -I -m pytest -q tests/` runs the tests. `requirements-lock.txt` has the exact versions of the study.
 
-Git holds the code, the scores and three demo sites. The other scenes and the weights are too large: pull and train
-them again with [`docs/reproduce.md`](docs/reproduce.md). Only Earth Engine needs an account, your own.
+Git holds the code, the scores, three demo sites and two early networks. With these every page of the app works, but its
+fills and maps are not the study's. The other scenes and weights are too large: pull and train them again with
+[`docs/reproduce.md`](docs/reproduce.md). Only Earth Engine needs an account, your own.
 
 ## Web app
 
 Six pages. The guide, the API and the safeguards are in [`docs/webapp.md`](docs/webapp.md).
 
-- **Home**: one real cloudy scene, as cloud, radar, fill and clear day; what the scores show; the sites.
-- **Explorer**: hide part of a site under a drawn cloud, or take a real cloudy scene, and compare the Gaussian fill,
-  the fusion fill and no fill. The result downloads as images, scores and GeoTIFFs.
+- **Home**: one real cloudy scene under a divider, beside its radar, both fills and a clear day; what the scores show;
+  the sites.
+- **Explorer**: hide part of a site under a drawn cloud, or take a real cloudy scene, and compare five ways of handling
+  the gap. The result downloads as images, scores and GeoTIFFs.
 - **Change**: the land-cover maps of two dates, and what changed, in km².
-- **Provenance**: rule-based screening over many dates. It was never evaluated, and the page says so.
+- **Provenance**: where a site changed over up to eight dates, since when, and how likely that is, with the measured record
+  beside it. The hotspots download as CSV, GeoJSON and GeoTIFF.
 - **Evaluation**: every saved score with its 95% interval, the unfavourable ones included.
-- **Any area**: pull a box anywhere on Earth from Earth Engine and fill its clouds. Outside the study: an illustration,
-  never evidence.
+- **Any area**: pull a box anywhere on Earth from Earth Engine and fill its clouds, those of the newest image included.
+  Outside the study: an illustration, never evidence.
 
-The app's default fill is a later model, "v2". It was chosen after the test run, on validation, and was never scored on
-test. Its one clear gain is with the radar image missing. The study's results are the earlier model's, which the app
-also offers. The 7 test sites are never shown or served.
+The app shows more than the study tested. Besides the multi-date fill and the updated map, its default network is a
+later one, "v2", chosen on validation after the test run and never scored on test. Its one clear gain is with the radar
+image missing. The study's results are the earlier network's, which the app also offers. The 7 test sites are never
+shown or served.
 
 An older Streamlit dashboard is still there: `streamlit run dashboard/Home.py`.
 
@@ -93,10 +118,10 @@ An older Streamlit dashboard is still there: `streamlit run dashboard/Home.py`.
 
 | Path | What it is |
 |---|---|
-| `fusion/` | gap filling: the networks, their trainers (`train_flex.py` made the study's model), the Gaussian fill, and the scoring in `eval_fusion.py` |
-| `semantics/` | the land-cover classifier, trained on Dynamic World with parts of the image hidden, and the rule-based fallback |
+| `fusion/` | gap filling: the networks, their trainers (`train_flex.py` made the study's model), the Gaussian fill, and the scoring in `eval_fusion.py`; `multidate.py` is the fill from other dates |
+| `semantics/` | the land-cover classifier, trained on Dynamic World with parts of the image hidden, and the rule-based fallback; `train_soft.py` trains other recipes, of which the web app's change reading uses one beside the default; `updated_map.py` corrects old maps; `sureness.py` says how likely a class is right |
 | `change_detection/`, `run_pipeline.py` | change between two dates |
-| `provenance/`, `run_provenance_pipeline.py` | the rule-based screening over many dates |
+| `provenance/` | change over many dates: `change_story.py`, the measured reading of the web app, and the hand-set rules of August, which `run_provenance_pipeline.py` and the Streamlit dashboard run |
 
 ### Evaluation
 
@@ -104,6 +129,10 @@ An older Streamlit dashboard is still there: `streamlit run dashboard/Home.py`.
 |---|---|
 | `evaluation/*_benchmark.py`, `stress_test.py`, `real_cloud_eval.py` | the benchmarks: land cover, classifiers, change, missing inputs, real clouds |
 | `evaluation/loro*.py`, `lolo.py`, `folds/` | held-out regions and landscape types |
+| `evaluation/multidate_eval.py`, `multidate_claims.py` | the fill from other dates and the updated map: scores, then verdicts |
+| `evaluation/change_story_eval.py` | change over many dates: the fit, the scores and the verdicts |
+| `evaluation/looks_eval.py`, `recipe_eval.py`, `adapt_eval.py` | the classifier read more than once, its training recipes side by side, and fitted to the scene it reads |
+| `evaluation/sure_eval.py` | whether the land-cover map knows where it is wrong |
 | `evaluation/stats.py` | intervals and verdicts from saved scores: `python -I evaluation/stats.py logs/eval_<run>_val.json` |
 | `run_all.py`, `program/`, `tools/job_queue.sh` | the job runners: one job at a time, and they resume |
 | `make_figures.py` | every report figure, with a CSV of its numbers, into `figures/` |

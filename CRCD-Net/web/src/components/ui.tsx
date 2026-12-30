@@ -1,7 +1,7 @@
 import { AlertTriangle, Check, ChevronRight, CircleAlert, Minus, Plus } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ApiError, type Aoi, type Split } from '../lib/api'
-import { prettyAoi } from '../lib/format'
+import { fmtPct, isNum, keepUnits, prettyAoi } from '../lib/format'
 import { goTo } from '../lib/view'
 
 export interface SegOption<T extends string> {
@@ -25,6 +25,29 @@ export function radioKeys<T extends string>(options: { value: T; disabled?: bool
     onChange(next.value)
     e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[options.findIndex((o) => o.value === next.value)]?.focus()
   }
+}
+
+/** A table in a window of its own. Where the table is larger than the window, the Tab key reaches the window, the arrows
+ *  scroll it, and a screen reader calls it by the table's caption, or by `label` where there is none. */
+export function TableWrap({ label, tall, children }: { label?: string; tall?: boolean; children: ReactNode }) {
+  const el = useRef<HTMLDivElement>(null)
+  const [name, setName] = useState<string | null>(null) // null: all of the table shows
+  useEffect(() => {
+    const box = el.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => {
+      const more = box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1
+      setName(more ? (label ?? box.querySelector('caption')?.textContent ?? 'Table') : null)
+    })
+    watch.observe(box)
+    if (box.firstElementChild) watch.observe(box.firstElementChild)
+    return () => watch.disconnect()
+  }, [label])
+  return (
+    <div ref={el} className={`table-wrap${tall ? ' tall' : ''}`} {...(name ? { tabIndex: 0, role: 'region', 'aria-label': name } : {})}>
+      {children}
+    </div>
+  )
 }
 
 /** One of a few. Keyboard: arrows move, like a radio group. */
@@ -213,24 +236,29 @@ export function SplitBadge({ split }: { split: Split }) {
 }
 
 /** Said wherever a live area's results appear: it is outside the study, so nothing about it is evidence. `scores`:
- *  what they are on this page, from drawn clouds or a real one (Explorer), or two dates' maps (Change, Provenance). */
-export function LiveNote({ scores }: { scores?: 'synthetic' | 'real' }) {
+ *  what they are on this page, from drawn clouds or a real one (Explorer), two dates' maps (Change) or all of its dates
+ *  (Provenance: 'change'). */
+export function LiveNote({ scores, right }: { scores?: 'synthetic' | 'real' | 'none' | 'change'; /** of the change shown in unseen regions, the share that was one */ right?: number | null }) {
   const what =
     scores === 'synthetic'
-      ? 'Its scores are agreement with Dynamic World on drawn clouds'
+      ? 'Its scores are agreement with Dynamic World on drawn clouds: an illustration only.'
       : scores === 'real'
-        ? 'Its scores compare each fill with a clear image taken some days apart, and with Dynamic World'
-        : 'Its figures are agreement with Dynamic World'
+        ? 'Its scores compare each fill with a clear image taken some days apart, and with Dynamic World: an illustration only.'
+        : scores === 'none'
+          ? 'What the fills show under this cloud cannot be checked.'
+          : scores === 'change'
+            ? isNum(right)
+              ? `In regions new to the network ${fmtPct(right, 0)} of the ground shown had changed.`
+              : 'How often this page is right was measured on other sites.'
+            : 'Its figures are agreement with Dynamic World: an illustration only.'
   return (
     <Callout tone="warn">
-      <b>Outside the study.</b> This area was pulled from Earth Engine on request, never trained on and never evaluated. {what}: an
-      illustration only.
+      <b>Outside the study.</b> This area was pulled from Earth Engine on request, never trained on and never evaluated. {what}
     </Callout>
   )
 }
 
-/** A boxed note. tone="warn" (ochre) is kept for two things only: results that were never evaluated (Provenance's
- *  rule-based screening) and data from outside the study (Any area, live areas). */
+/** A boxed note. tone="warn" (ochre) is kept for data from outside the study (Any area, live areas). */
 export function Callout({ children, tone }: { children: ReactNode; tone?: 'warn' }) {
   return (
     <div className={`callout${tone === 'warn' ? ' warn' : ''}`}>
@@ -337,7 +365,7 @@ export function WithIds({ text }: { text: string }) {
       {text.split(ID_WORD).map((part, i) =>
         i % 2 ? (
           <span key={i} className="id">
-            {part}
+            {idBreaks(part)}
           </span>
         ) : (
           part
@@ -345,6 +373,16 @@ export function WithIds({ text }: { text: string }) {
       )}
     </>
   )
+}
+
+/** A run's ID that may break after an underscore or a slash, so that a narrow column does not leave its last letter alone. */
+export function idBreaks(id: string): ReactNode {
+  return id.split(/(?<=[_/])/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
 }
 
 /** Links in a sentence, "A, B, C". Each keeps its comma, so a line never starts with one. */
@@ -400,16 +438,16 @@ export function Takeaway({
 }) {
   return (
     <section className="takeaway" aria-label={label} aria-live="polite">
-      <p className={`claim${quiet ? ' quiet' : ''}`}>{claim}</p>
+      <p className={`claim${quiet ? ' quiet' : ''}`}>{typeof claim === 'string' ? keepUnits(claim) : claim}</p>
       {children}
     </section>
   )
 }
 
 /** The class colours of a land-cover map, with what a blank pixel means. */
-export function ClassLegend({ classes, blank }: { classes: { name: string; color: string }[]; blank?: string }) {
+export function ClassLegend({ classes, blank, label = 'Land-cover classes' }: { classes: { name: string; color: string }[]; blank?: string; label?: string }) {
   return (
-    <ul className="legend" aria-label="Land-cover classes">
+    <ul className="legend" aria-label={label}>
       {classes.map((c) => (
         <li key={c.name}>
           <i className="swatch" style={{ background: c.color }} aria-hidden />

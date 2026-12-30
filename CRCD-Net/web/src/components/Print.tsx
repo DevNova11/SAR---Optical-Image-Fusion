@@ -6,12 +6,13 @@ import { radioKeys } from './ui'
 
 /** A satellite image as a print: white border, thin neatline, a fiducial tick at the middle of each side, and a margin
  *  strip with the place, date and sensor on the left and a true scale on the right. `credit` runs up the right margin,
- *  as a picture credit does. */
+ *  as a picture credit does. `legend` says what the colours mean, in a corner of the picture or, on a phone, under it. */
 export function Print({
   children,
   strip,
   scale,
   credit,
+  legend,
   className,
   frame,
 }: {
@@ -19,6 +20,7 @@ export function Print({
   strip: ReactNode
   scale?: ReactNode
   credit?: ReactNode
+  legend?: ReactNode
   className?: string
   /** the box the picture fills */
   frame?: Ref<HTMLDivElement>
@@ -31,6 +33,7 @@ export function Print({
         </div>
         {credit && <small className="print-credit">{credit}</small>}
       </div>
+      {legend && <div className="map-key">{legend}</div>}
       <figcaption className="print-strip">
         <span className="print-what">{strip}</span>
         {scale}

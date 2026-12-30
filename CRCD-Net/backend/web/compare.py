@@ -9,22 +9,29 @@ from __future__ import annotations
 
 import contextlib
 import datetime
+import glob
 import os
+import re
 import threading
 import time
-from typing import Callable, Dict, List, Optional
+from collections import OrderedDict
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from backend.web import cache as C
 from backend.web import geotiff as GT
 from backend.web import render as R
-from backend.web.catalog import BadRequest, Catalog, SceneCache, scene_dir
+from backend.web.catalog import BadRequest, Catalog, SceneCache, Unavailable, scene_dir, source_mtime
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
 VERSION = 4  # 2: GeoTIFF outputs (fills, land-cover maps, hidden mask) next to the PNGs (2026-12-21); 4: the empty frame
-#               of an export is not ground, for the methods, the scores and the pictures (dashboard/methods.py valid_mask, 2026-12-29)
+#               of an export is not ground, for the methods, the scores and the pictures (dashboard/methods.py valid_mask, 2026-12-29).
+#               The multi-date fill (2026-12-29) has its own version in the settings it is asked with, so older results stay valid
+MULTIDATE_VERSION = 4  # raise it when fusion/multidate.py changes what it fills or says (2: the haze step; 3: expected PSNR;
+#                       4: all images of the same days at once)
+UPDATED_VERSION = 1  # the same for semantics/updated_map.py
 CLOUD_MIN, CLOUD_MAX, CLOUD_DEFAULT = 0.05, 0.60, 0.25
 SEED_MAX = 10_000
 DISCLAIMER = ("Synthetic rectangular clouds on a cloud-free scene, so the hidden optical is known. Land-cover scores "
@@ -80,10 +87,18 @@ GROUP_EARLIER, GROUP_FIRST = "Earlier models", "First runs (weights picked on va
 # is not changed by it.
 WEB_DEFAULT_FUSION: Optional[str] = "fusion/weights/postP5/m3_long3k_sardrop_s0.pt"
 
+# The land-cover classifier a comparison starts with. Set 2026-12-29 from docs/experiments.md section T.4: of the four saved
+# families scored after the multi-date fill (validation, 25% cloud, mean of 3 seeds) the class-balanced c06 agrees best with
+# Dynamic World, 0.709 mIoU against 0.626 for the study's c01, +0.083 [0.009, 0.094] over sites. So it was picked on
+# validation; on the test sites the study scored it on clear images, +0.057 over c01, real. After a one-date fill it is worse
+# than c01. The Change page uses it as well (section T.13: ahead of c01 on every kind of change, not established over
+# sites). The Streamlit dashboard keeps the study's classifier.
+WEB_DEFAULT_CLASSIFIER: Optional[str] = "semantics/weights/exp/c06_p2_balanced_s0.pt"
+_WEB_DEFAULT_SOURCE = {"fusion": "program_m", "classifier": "section_t"}
+
 
 def describe_checkpoint(kind: str, path: str) -> Dict[str, str]:
     """``{"label", "group"}`` for a checkpoint path, in plain words; an unknown file keeps its name."""
-    import re
     name = os.path.splitext(os.path.basename(path))[0]
     m = re.match(r"^(.*)_s(\d+)$", name)
     stem, seed = (m.group(1), m.group(2)) if m else (name, None)
@@ -123,8 +138,9 @@ def checkpoint_options(kind: str, cfg: WebConfig) -> Dict:
     default = MT.default_checkpoint(kind, cfg.root)
     env_var = MT.ENV_FUSION if kind == "fusion" else MT.ENV_CLASSIFIER
     source = "env" if os.environ.get(env_var) else "discovered"
-    if kind == "fusion" and WEB_DEFAULT_FUSION and WEB_DEFAULT_FUSION in found and source != "env":
-        default, source = WEB_DEFAULT_FUSION, "program_m"
+    chosen = WEB_DEFAULT_FUSION if kind == "fusion" else WEB_DEFAULT_CLASSIFIER
+    if chosen and chosen in found and source != "env":
+        default, source = chosen, _WEB_DEFAULT_SOURCE[kind]
     options = list(found)
     if default and default not in options:
         options.insert(0, default)
@@ -133,7 +149,7 @@ def checkpoint_options(kind: str, cfg: WebConfig) -> Dict:
                                              **describe_checkpoint(kind, p)} for p in options],
             "env_var": env_var,
             # why this is the default: "discovered" (first match of the preference order), "program_m" (the kept v2,
-            # WEB_DEFAULT_FUSION) or "env" (CRCD_FUSION_CKPT / CRCD_CLASSIFIER_CKPT)
+            # WEB_DEFAULT_FUSION), "section_t" (WEB_DEFAULT_CLASSIFIER) or "env" (CRCD_FUSION_CKPT / CRCD_CLASSIFIER_CKPT)
             "default_source": source if default else None}
 
 
@@ -158,24 +174,77 @@ def _ckpt_sig(path: Optional[str], cfg: WebConfig):
         return [path, None, None]
 
 
+SEED = re.compile(r"_s\d+(?=\.pt$)")
+KEEP_CLASSIFIED = 16  # scenes, some 4 to 11 MB each
+
+
+def run_files(ckpt: Optional[str], cfg: WebConfig) -> List[str]:
+    """`ckpt` first, then the files beside it that are the same recipe trained from another seed (..._s0.pt, ..._s1.pt)."""
+    if not ckpt or not SEED.search(ckpt):
+        return [ckpt] if ckpt else []
+    folder, name = os.path.split(ckpt)
+    beside = sorted(os.path.basename(p) for p in glob.glob(MT.resolve(os.path.join(folder, SEED.sub("_s*", name)), cfg.root)))
+    return [ckpt, *(os.path.join(folder, n).replace("\\", "/") for n in beside if n != name and SEED.search(n) and SEED.sub("", n) == SEED.sub("", name))]
+
+
+def recipe_of(ckpt: str) -> str:
+    """What the runs of one recipe have in common: the file without its seed."""
+    return SEED.sub("", ckpt)
+
+
+def load_runs(ckpts: Sequence[Optional[str]], cfg: WebConfig, backends: MT.Backends) -> List[Tuple[str, object]]:
+    """[(file, network)] of the classifiers that can be used; without the first there is nothing to show."""
+    out = []
+    for p in ckpts or [None]:
+        clf, msg = MT._cached_load(backends, "classifier", backends.load_classifier, p, cfg.root)
+        if clf is None and not out:
+            raise Unavailable(f"the trained classifier is unavailable: {msg}")
+        if clf is not None:
+            out.append((p, clf))
+    return out
+
+
+def classified(cfg: WebConfig, aoi: str, date: str, scene: MT.Scene, runs: Sequence[Tuple[str, object]], backends: MT.Backends) -> np.ndarray:
+    """The five class probabilities per pixel of a cloud-free scene, (H, W, 5), averaged over `runs` (load_runs): the runs of
+    each recipe first, then the recipes, so that three runs of one count no more than the single run of another. The last
+    scenes stay in memory: Change and Provenance ask for the same ones whenever a visitor picks another date. Call it under
+    the inference lock."""
+    kept = backends.cache.setdefault("classified", OrderedDict())
+    key = (aoi, date, source_mtime(cfg, aoi, date, kinds=("S1", "S2")), *(tuple(_ckpt_sig(p, cfg)) for p, _ in runs))
+    if key not in kept:
+        by: Dict[str, List[np.ndarray]] = {}
+        for p, clf in runs:
+            by.setdefault(recipe_of(p), []).append(backends.classify(clf, scene.s1, scene.s2, scene.valid, None))
+        kept[key] = np.asarray(sum(sum(v) / len(v) for v in by.values()) / len(by), np.float32)
+        while len(kept) > KEEP_CLASSIFIED:
+            kept.popitem(last=False)
+    kept.move_to_end(key)
+    return kept[key]
+
+
 # ================================================================ request
-def parse_request(body: Dict, cfg: WebConfig) -> Dict:
-    if not isinstance(body, dict):
-        raise BadRequest("expected a JSON object")
+def parse_cloud(cloud, seed) -> tuple:
+    """A drawn cloud: (share of the scene, seed of its shape), both checked."""
     try:
-        cloud = round(float(body.get("cloud", CLOUD_DEFAULT)), 2)
+        cloud = round(float(cloud), 2)
     except (TypeError, ValueError):
         raise BadRequest("cloud must be a number") from None
     if not (CLOUD_MIN - 1e-9 <= cloud <= CLOUD_MAX + 1e-9):
         raise BadRequest(f"cloud must be between {CLOUD_MIN} and {CLOUD_MAX}")
-    seed = body.get("seed", 0)
     if isinstance(seed, bool) or not isinstance(seed, (int, float)) or int(seed) != seed or not 0 <= seed <= SEED_MAX:
         raise BadRequest(f"seed must be an integer in 0..{SEED_MAX}")
+    return cloud, int(seed)
+
+
+def parse_request(body: Dict, cfg: WebConfig) -> Dict:
+    if not isinstance(body, dict):
+        raise BadRequest("expected a JSON object")
+    cloud, seed = parse_cloud(body.get("cloud", CLOUD_DEFAULT), body.get("seed", 0))
     methods = body.get("methods") or list(MT.METHODS)
     if not isinstance(methods, list) or not methods or any(m not in MT.METHODS for m in methods):
         raise BadRequest(f"methods must be a non-empty subset of {list(MT.METHODS)}")
     return {
-        "aoi": body.get("aoi"), "date": body.get("date"), "cloud": cloud, "seed": int(seed),
+        "aoi": body.get("aoi"), "date": body.get("date"), "cloud": cloud, "seed": seed,
         "methods": [m for m in MT.METHODS if m in methods],  # canonical order
         "fusion_ckpt": resolve_checkpoint("fusion", body.get("fusion_ckpt"), cfg) if "fusion" in methods else None,
         "classifier_ckpt": resolve_checkpoint("classifier", body.get("classifier_ckpt"), cfg),
@@ -183,9 +252,79 @@ def parse_request(body: Dict, cfg: WebConfig) -> Dict:
 
 
 # ================================================================ run
+def other_scenes(cfg: WebConfig, aoi: str, refs: List[str], scenes: SceneCache, shape) -> List[tuple]:
+    """[(date, s1, s2, valid)] of the other dates, in the order of `refs`; a date on another grid is left out."""
+    out = []
+    for d in refs:
+        sc = scenes.load(cfg, aoi, d)
+        if sc.valid.shape == shape:
+            out.append((d, sc.s1, sc.s2, sc.valid))
+    return out
+
+
+def date_settings(item: Dict, methods: List[str], date: str, check: Optional[str] = None, scored: bool = True) -> Dict:
+    """What the cache key and the manifest say about the other dates: which the multi-date fill may see, and which old
+    maps the updated map starts from (nothing when neither was asked for, so that a result without them keeps its key)."""
+    from fusion.multidate import other_dates
+
+    if "multidate" not in methods and "updated" not in methods:
+        return {}
+    refs = MT.reference_dates(item["dates"], date, check, scored)
+    out = {"multidate": {"v": MULTIDATE_VERSION, "refs": refs}}  # the updated map reads that fill as well
+    if "updated" in methods:
+        maps = refs if scored else other_dates(item["dates"], date)  # no map is fitted to today's image: the nearest is the best
+        out["updated"] = {"v": UPDATED_VERSION, "refs": [d for d in maps if d in item["dw_dates"]]}
+    return out
+
+
+def old_maps(cfg: WebConfig, settings: Dict, aoi: str, date: str, scenes: SceneCache, shape) -> List[tuple]:
+    """Dynamic World's maps of the dates that `settings` names, for the updated map."""
+    names = settings.get("updated", {}).get("refs", [])
+    return MT.old_maps(aoi, date, other_scenes(cfg, aoi, names, scenes, shape), scene_dir(cfg, aoi))
+
+
 def _scores(row: Dict) -> Dict:
     keep = ("psnr_hidden", "rmse_hidden", "miou_hidden", "agree_hidden", "miou_whole", "iou_hidden", "fractions_hidden")
     return {k: row.get(k) for k in keep}
+
+
+def sure_settings(methods: Sequence[str], classifier: Optional[str], clouds: str) -> Dict:
+    """The numbers behind the doubt pictures, for the cache key: other numbers, other pictures."""
+    from semantics import sureness as SU
+
+    got = {m: SU.numbers_for(m, classifier, clouds) for m in methods}
+    return {"sure": got} if any(got.values()) else {}
+
+
+def add_sure(results: Dict[str, Dict], classifier: Optional[str], clouds: str) -> Dict[str, Dict]:
+    """Give every finished land-cover map its likelihood of being right, pixel by pixel, where such numbers were measured and
+    hold under these clouds, "drawn" or "real" (semantics/sureness.py)."""
+    from semantics import sureness as SU
+
+    for m, r in results.items():
+        r["sure"] = SU.likelihood(r.get("probs"), m, classifier, clouds) if r["status"] == "ok" else None
+    return results
+
+
+def method_row(r: Dict, images: Dict[str, str], row: Dict, scene: MT.Scene, hide: np.ndarray) -> Dict:
+    """One method in a manifest: what it did, its pictures, and its scores (`row` of dashboard/methods.py score)."""
+    from fusion.multidate import MARGIN_DB
+    from semantics import sureness as SU
+
+    keep = ("method", "label", "status", "message", "classifier", "ckpt", "refs", "near", "covered", "seconds")
+    said = r.get("expected")
+    return {**{k: r.get(k) for k in keep}, "expected": None if said is None else {"psnr": said, "margin": MARGIN_DB},
+            "sure": None if r.get("sure") is None else SU.summary(r["sure"], hide & scene.valid, r["class_map"], scene.labels),
+            "images": images, "scores": _scores(row)}
+
+
+def cloudy_png(cfg: WebConfig, catalog: Catalog, scenes: SceneCache, aoi: str, date: str, cloud, seed,
+               mask_fn: Callable = MT.make_cloud_mask) -> bytes:
+    """The cloudy picture a run with these settings will start from, before it is run (no model, no lock)."""
+    catalog.resolve(cfg, aoi, date)  # guard first: test AOIs are refused here
+    cloud, seed = parse_cloud(cloud, seed)
+    scene = scenes.load(cfg, aoi, date)
+    return R.cloudy_png(scene, np.asarray(mask_fn(scene.valid.shape, cloud, seed), bool))
 
 
 def run_compare(cfg: WebConfig, req: Dict, catalog: Catalog, scenes: SceneCache, backends: MT.Backends,
@@ -193,9 +332,9 @@ def run_compare(cfg: WebConfig, req: Dict, catalog: Catalog, scenes: SceneCache,
     item = catalog.resolve(cfg, req["aoi"], req["date"])  # guard first: test AOIs are refused here
     settings = {"aoi": req["aoi"], "date": req["date"], "split": item["split"], "cloud": req["cloud"],
                 "seed": req["seed"], "methods": req["methods"], "fusion_ckpt": req["fusion_ckpt"],
-                "classifier_ckpt": req["classifier_ckpt"]}
+                "classifier_ckpt": req["classifier_ckpt"], **date_settings(item, req["methods"], req["date"])}
     key = C.key_of({"v": VERSION, **settings, "fusion_sig": _ckpt_sig(req["fusion_ckpt"], cfg),
-                    "clf_sig": _ckpt_sig(req["classifier_ckpt"], cfg)})
+                    "clf_sig": _ckpt_sig(req["classifier_ckpt"], cfg), **sure_settings(req["methods"], req["classifier_ckpt"], "drawn")})
     final = os.path.join(C.ensure_dir(cfg.cache_dir, "compare"), key)
     man = C.read_json(os.path.join(final, "manifest.json"))
     if man:
@@ -208,8 +347,11 @@ def run_compare(cfg: WebConfig, req: Dict, catalog: Catalog, scenes: SceneCache,
         with limited_threads(cfg.threads):
             scene = scenes.load(cfg, req["aoi"], req["date"])
             hide = np.asarray(mask_fn(scene.valid.shape, req["cloud"], req["seed"]), bool)
+            others = other_scenes(cfg, req["aoi"], settings.get("multidate", {}).get("refs", []), scenes, scene.valid.shape)
             results = MT.run_methods(scene.s1, scene.s2, scene.valid, hide, req["methods"], req["fusion_ckpt"],
-                                     req["classifier_ckpt"], backends, root=cfg.root)
+                                     req["classifier_ckpt"], backends, root=cfg.root, others=others,
+                                     old=old_maps(cfg, settings, req["aoi"], req["date"], scenes, scene.valid.shape))
+            add_sure(results, req["classifier_ckpt"], "drawn")
         rows = {r["method"]: r for r in MT.score(results, scene.s2, scene.valid, hide, scene.labels)}
         hm = hide & scene.valid
         nvalid = max(int(scene.valid.sum()), 1)
@@ -226,9 +368,7 @@ def run_compare(cfg: WebConfig, req: Dict, catalog: Catalog, scenes: SceneCache,
                         fn = f"{m}_{kind}.png"
                         C.write_bytes(os.path.join(tmp, fn), data)
                         images[kind] = fn
-                methods_out.append({"method": m, "label": r["label"], "status": r["status"], "message": r["message"],
-                                    "classifier": r.get("classifier"), "ckpt": r.get("ckpt"),
-                                    "seconds": r.get("seconds"), "images": images, "scores": _scores(rows.get(m, {}))})
+                methods_out.append(method_row(r, images, rows.get(m, {}), scene, hide))
             label_fr = None
             if scene.labels is not None and hm.any():
                 from utils.visualization import class_fractions

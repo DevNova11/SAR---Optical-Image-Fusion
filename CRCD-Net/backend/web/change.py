@@ -20,13 +20,13 @@ import numpy as np
 from backend.web import cache as C
 from backend.web import geotiff as GT
 from backend.web import render as R
-from backend.web.catalog import BadRequest, Catalog, NotFound, SceneCache, Unavailable, scene_dir
-from backend.web.compare import INFERENCE_LOCK, _ckpt_sig, limited_threads, resolve_checkpoint
+from backend.web.catalog import BadRequest, Catalog, NotFound, SceneCache, scene_dir
+from backend.web.compare import INFERENCE_LOCK, _ckpt_sig, classified, limited_threads, load_runs, resolve_checkpoint
 from backend.web.config import WebConfig
 from dashboard import methods as MT
 
-VERSION = 4  # 2 (2026-12-21): GeoTIFFs and the pixel area for the ZIP download; 4 (2026-12-29): the empty
-#               frame of an export is not ground (dashboard/methods.py valid_mask)
+VERSION = 5  # 2 (2026-12-21): GeoTIFFs and the pixel area for the ZIP download; 4 (2026-12-29): the empty
+#               frame of an export is not ground (dashboard/methods.py valid_mask); 5 (2026-12-30): the share of other change
 SOURCES = ("dw", "classifier")
 DISCLAIMER = ("Change between two dates' land-cover maps. With the Dynamic World source the maps are weak labels from "
               "a pretrained model; with the classifier source the agreement figures compare against Dynamic World "
@@ -70,13 +70,9 @@ def run_change(cfg: WebConfig, aoi, d1, d2, source: str, classifier_ckpt, catalo
         mask = valid & SC.labelled_both(la, lb)
         used = "Dynamic World labels"
     else:
-        clf, msg = MT._cached_load(backends, "classifier", backends.load_classifier, ckpt, cfg.root)
-        if clf is None:
-            raise Unavailable(f"the trained classifier is unavailable: {msg}")
+        runs = load_runs([ckpt], cfg, backends)  # one run: three agree with Dynamic World hardly better (experiments.md W)
         with lock, limited_threads(cfg.threads):
-            pa = backends.classify(clf, sa.s1, sa.s2, sa.valid, None)
-            pb = backends.classify(clf, sb.s1, sb.s2, sb.valid, None)
-        ca, cb = np.asarray(pa).argmax(-1), np.asarray(pb).argmax(-1)
+            ca, cb = (classified(cfg, aoi, d, s, runs, backends).argmax(-1) for d, s in ((d1, sa), (d2, sb)))
         mask = valid
         used = f"trained classifier ({os.path.splitext(os.path.basename(ckpt or ''))[0]})"
 
@@ -85,6 +81,7 @@ def run_change(cfg: WebConfig, aoi, d1, d2, source: str, classifier_ckpt, catalo
         raise NotFound("no pixel is valid (and labelled) on both dates")
     tc = SC.transition_counts(ca, cb, mask)
     typed = SC.label_change(ca, cb)
+    other = (ca != cb) & ~np.logical_or.reduce(list(typed.values()))
     off = [(int(i), int(j), int(tc[i, j])) for i in range(len(CLASS_NAMES)) for j in range(len(CLASS_NAMES)) if i != j]
     off.sort(key=lambda t: -t[2])
     agreement: Optional[Dict] = None
@@ -113,7 +110,7 @@ def run_change(cfg: WebConfig, aoi, d1, d2, source: str, classifier_ckpt, catalo
             "transitions": (tc / n).tolist(),
             "pixel_area_m2": px, "area_km2": n * px / 1e6 if px else None,
             "changed_fraction": float(((ca != cb) & mask).sum() / n),
-            "by_type": {t: float((typed[t] & mask).sum() / n) for t in R.CHANGE_TYPES},
+            "by_type": {t: float((m & mask).sum() / n) for t, m in ((*typed.items(), ("other", other)))},
             "top_changes": [{"from": CLASS_NAMES[i], "to": CLASS_NAMES[j], "fraction": c / n} for i, j, c in off[:5] if c],
             "agreement": agreement,
             "images": {"t1": "t1.png", "t2": "t2.png", "change": "change.png"},

@@ -32,10 +32,25 @@ export function fmtSigned(x: number | null | undefined, digits = 2, unit = ''): 
   return `${sign}${s}${unit ? ` ${unit}` : ''}`
 }
 
+/** "radar + optical" -> "Radar + optical", for a name that starts a table row. */
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** The other way round, for a name inside a sentence: "Cloudy image" -> "cloudy image"; "16 Jun 2024" stays. */
+export const uncapital = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+
+/** A sentence whose numbers stay on one line with their unit, and the two ends of an interval with each other. */
+export const keepUnits = (s: string) => s.replace(/(\d) (?=(?:dB|mIoU|km|m|s)\b)/g, '$1\u00a0').replace(/(\[[+−]?[\d.]+,) (?=[+−]?[\d.]+\])/g, '$1\u00a0')
+
 /** 0.253 -> "25%"; digits for "25.3%". */
 export function fmtPct(x: number | null | undefined, digits = 0): string {
   if (!isNum(x)) return '—'
   return `${(x * 100).toFixed(digits)}%`
+}
+
+/** A share in whole percent that never rounds up to all or down to nothing: 0.997 -> "over 99%", 0.003 -> "under 1%". */
+export function fmtMost(x: number | null | undefined): string {
+  if (!isNum(x) || x <= 0 || x >= 1) return fmtPct(x)
+  return x >= 0.995 ? 'over 99%' : x < 0.005 ? 'under 1%' : fmtPct(x)
 }
 
 /** Signed percentage points: 0.031 -> "+3.1 pp". */
@@ -116,7 +131,8 @@ export function liveBox(name: string): { s: number; w: number; n: number; e: num
 }
 
 /** "telangana_rural" -> "Telangana Rural"; "custom_18p6600_81p2000" -> "Site 18.66° N 81.20° E" (more decimals only
- *  where two registered sites would otherwise share a label); "dubai_islands_v2" -> "Dubai Islands v2";
+ *  where two registered sites would otherwise share a label); "dubai_islands_v2" -> "Dubai Islands" (the export's
+ *  version is ours to know);
  *  "live_17p4150_78p4650_17p4350_78p4900" -> "Area 17.425° N 78.478° E" (a live area, by its centre). */
 export function prettyAoi(name: string): string {
   const known = LABELS.get(name)
@@ -127,8 +143,8 @@ export function prettyAoi(name: string): string {
   if (c) return siteLabel(c, 2)
   return name
     .split('_')
-    .filter(Boolean)
-    .map((w, i) => (/^v\d+$/.test(w) ? w : i > 0 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1)))
+    .filter((w) => w && !/^v\d+$/.test(w))
+    .map((w, i) => (i > 0 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1)))
     .join(' ')
 }
 
@@ -159,6 +175,17 @@ export function fmtGap(days: number | null | undefined): string {
   const n = Math.abs(Math.round(days))
   return `${n}\u00a0day${n === 1 ? '' : 's'} ${days < 0 ? 'earlier' : 'later'}`
 }
+
+/** The same for dates far apart, in months or years: -2191 -> "6 years earlier", 250 -> "8 months later". */
+export function fmtFar(days: number): string {
+  const months = Math.round(Math.abs(days) / 30.44)
+  if (months < 3) return fmtGap(days)
+  const many = months < 24 ? `${months}\u00a0months` : `${Math.round((Math.abs(days) / 365.25) * 2) / 2}\u00a0years`
+  return `${many} ${days < 0 ? 'earlier' : 'later'}`
+}
+
+/** Days from one date to another: ('2024-06-26', '2024-06-16') -> -10. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
 
 /** Approximate ground size of a WGS84 bbox in km (east-west x north-south). */
 export function bboxKm(b: [number, number, number, number] | null | undefined): [number, number] | null {

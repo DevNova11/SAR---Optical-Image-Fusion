@@ -41,7 +41,7 @@ def _tif(path, arr, dtype, nodata, names=None):
         dst.update_tags(t_ref=T_REF, gap_days="-5")
 
 
-def _write_pair(real, aoi, t, seed=0, labels=True):
+def _write_pair(real, aoi, t, seed=0, labels=True, clear=True):
     rng = np.random.default_rng(seed)
     pairs, masks = os.path.join(real, "pairs"), os.path.join(real, "masks")
     os.makedirs(pairs, exist_ok=True)
@@ -57,11 +57,12 @@ def _write_pair(real, aoi, t, seed=0, labels=True):
     s2[cloud] = 0.45  # bright cloud in the input
     _tif(os.path.join(pairs, f"{aoi}_{t}_S1.tif"), s1, "float32", -9999.0)
     _tif(os.path.join(pairs, f"{aoi}_{t}_S2.tif"), s2, "float32", -9999.0)
-    _tif(os.path.join(pairs, f"{aoi}_{t}_S2REF.tif"), ref, "float32", -9999.0)
-    dw = np.full((H, W, 9), 255 if not labels else 0, np.uint8)
-    if labels:
-        dw[..., 1] = 200  # trees everywhere -> Forest
-    _tif(os.path.join(pairs, f"{aoi}_{t}_DW.tif"), dw, "uint8", 255)
+    if clear:
+        _tif(os.path.join(pairs, f"{aoi}_{t}_S2REF.tif"), ref, "float32", -9999.0)
+        dw = np.full((H, W, 9), 255 if not labels else 0, np.uint8)
+        if labels:
+            dw[..., 1] = 200  # trees everywhere -> Forest
+        _tif(os.path.join(pairs, f"{aoi}_{t}_DW.tif"), dw, "uint8", 255)
     m = np.stack([np.zeros((H, W)), cloud, shadow, hide, np.zeros((H, W))], -1).astype(np.uint8)
     _tif(os.path.join(masks, f"{aoi}_{t}_CLOUD.tif"), m, "uint8", 255,
          names=["cloud_prob", "cloud", "shadow", "hide", "scl"])
@@ -116,6 +117,16 @@ def test_lists_only_study_sites_with_complete_files(env):
     assert p["t_ref"] == T_REF and p["gap_days"] == -5 and p["hide"] == pytest.approx(0.23)
     assert "different image" in d["disclaimer"] and "not ground truth" in d["disclaimer"]
     assert T.TEST not in json.dumps(d)
+
+
+def test_the_check_image_is_never_shown_to_the_multidate_fill(env):
+    """The clear dates are composites over 45 days either side: one near the check image could contain it."""
+    near = "2021-04-20"  # 46 days after the check image, 41 after the cloudy date
+    T._write_scene(env["cfg"].data_dir, T.VAL, near, seed=7)
+    m = env["client"].post("/api/web/realcompare", json={"aoi": T.VAL, "t": T_CLOUDY, "methods": ["multidate", "updated"]}).get_json()
+    assert near not in m["settings"]["multidate"]["refs"] and sorted(m["settings"]["multidate"]["refs"]) == T.DATES
+    assert m["methods"][0]["refs"] == m["settings"]["multidate"]["refs"]
+    assert m["methods"][1]["method"] == "updated" and sorted(m["methods"][1]["refs"]) == T.DATES  # nor is its map
 
 
 def test_realcompare_runs_the_methods_on_the_real_mask_and_caches(env):
@@ -327,6 +338,178 @@ def test_live_real_clouds_none_found_says_why(env):
     assert job["state"] == "failed" and job["error"] == LIVE.NO_REAL_PAIR and job["result"] is None
     assert calls == [(LIVE_AOI, "2021-01-01..2021-12-31", 1)]
     assert LIVE_AOI not in c.get("/api/web/realclouds").get_json()["pairs"]
+
+
+# ---------------------------------------------------------------- the newest cloudy image, without a clear one near it
+def _write_near(real, aoi, t, s2, cloudy):
+    os.makedirs(os.path.join(real, "near"), exist_ok=True)
+    m = np.zeros((H, W, 5), np.uint8)
+    m[..., 1] = m[..., 3] = cloudy
+    _tif(os.path.join(real, "near", f"{aoi}_{t}_S2.tif"), np.where(cloudy[..., None], 0.45, s2), "float32", -9999.0)
+    _tif(os.path.join(real, "near", f"{aoi}_{t}_CLOUD.tif"), m, "uint8", 255, names=["cloud_prob", "cloud", "shadow", "hide", "scl"])
+
+
+def _newest(calls, t=T_CLOUDY, fail=None, near=(), clear=False):
+    """Stands in for live.find_newest: a cloudy date without a check image. near: [(date, share under cloud)]."""
+    def finder(cfg, req, window, log):
+        calls.append((req["aoi"], window))
+        if fail:
+            raise RuntimeError(fail)
+        _write_pair(cfg.live_real, req["aoi"], t, seed=3, clear=clear)
+        with rasterio.open(os.path.join(cfg.live_real, "pairs", f"{req['aoi']}_{t}_S2.tif")) as src:
+            s2 = np.moveaxis(src.read(), 0, -1)
+        for i, (d, share) in enumerate(near):  # its own cloud covers the lower rows
+            _write_near(cfg.live_real, req["aoi"], d, 0.9 * s2 + 0.02, np.arange(H)[:, None] >= np.full((1, W), round(H * (1 - share))))
+        with open(os.path.join(cfg.live_real, "manifest.json"), "w") as f:
+            json.dump({"version": 1, "aois": {req["aoi"]: {"split": "live", "pairs": {
+                t: {"t": t, "t_ref": None, "gap_days": None, "status": "ok", "cloudy": {"hide": 0.23, "cloud": 0.19, "shadow": 0.04},
+                    "near": [{"date": d, "hide": share} for d, share in near]}}}}}, f)
+        req["result"] = {"pairs": [t], "near": [{"t": d, "hide": share} for d, share in near],
+                         "passed_over": [{"t": "2021-03-15", "why": "1% under cloud or shadow"}]}
+    return finder
+
+
+def test_the_newest_cloudy_image_is_filled_and_nothing_is_scored(env):
+    c, calls = env["client"], []
+    c.application.config.update(CRCD_WEB_LIVE_NEWEST=_newest(calls), CRCD_WEB_LIVE_SYNC=True)
+    os.makedirs(env["cfg"].live)
+    for i, d in enumerate(T.DATES):
+        T._write_scene(env["cfg"].live, LIVE_AOI, d, seed=7 + i)
+    r = c.post("/api/web/live/newest", json={"aoi": LIVE_AOI})
+    assert r.status_code == 202, r.get_json()
+    job = r.get_json()
+    assert job["kind"] == "newest" and job["state"] == "done" and job["result"]["pairs"] == [T_CLOUDY]
+    assert job["result"]["passed_over"][0]["why"].startswith("1%") and len(calls) == 1 and calls[0][0] == LIVE_AOI
+    (p,) = c.get("/api/web/realclouds").get_json()["pairs"][LIVE_AOI]
+    assert p["t"] == T_CLOUDY and p["t_ref"] is None and p["gap_days"] is None and p["labels"] is False and p["hide"] == pytest.approx(0.23)
+    layer = lambda name: c.get(f"/api/web/realclouds/{LIVE_AOI}/{T_CLOUDY}/{name}.png").status_code  # noqa: E731
+    assert [layer(x) for x in ("cloudy", "radar", "mask", "clear", "labels")] == [200, 200, 200, 404, 404]
+    m = c.post("/api/web/realcompare", json={"aoi": LIVE_AOI, "t": T_CLOUDY}).get_json()
+    assert m["real"]["t_ref"] is None and m["real"]["visible_floor_psnr"] is None and m["scene"]["has_labels"] is False
+    assert set(m["reference"]) == {"input_cloudy", "cloud_mask"} and "nothing here is scored" in m["disclaimer"]
+    rows = {x["method"]: x for x in m["methods"]}
+    assert all(x["status"] == "ok" for x in rows.values())
+    assert all(v is None for x in rows.values() for k, v in x["scores"].items() if k in ("psnr_hidden", "rmse_hidden", "miou_hidden", "agree_hidden", "miou_whole"))
+    assert rows["multidate"]["expected"]["psnr"] > 0 and rows["multidate"]["expected"]["margin"] == 2.5
+    assert all(rows[x]["expected"] is None for x in rows if x != "multidate")
+    z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/web/compare/{m['key']}/download.zip").data))
+    readme, table = z.read("README.txt").decode(), z.read("scores.csv").decode().splitlines()
+    assert "no image is kept back" in readme and "nothing is scored" in readme and "different date" not in readme
+    assert "a few days from it" not in readme and rows["multidate"]["near"] == [] and m["real"]["near"] == [] and m["real"]["near_shown"] is None
+    assert table[0].endswith("psnr_expected_by_the_fill_db") and f"{rows['multidate']['expected']['psnr']}" in z.read("scores.csv").decode()
+    assert {"geotiff/hidden_mask.tif", "geotiff/multidate_filled.tif"} <= set(z.namelist())
+
+
+def test_images_of_the_same_days_go_into_the_fill(env, monkeypatch):
+    from fusion import multidate as MD
+
+    monkeypatch.setattr(MD, "MIN_SHARED", 300)  # these scenes are small
+    c, calls = env["client"], []
+    near = [("2021-03-15", 0.0), ("2021-03-05", 0.5)]
+    c.application.config.update(CRCD_WEB_LIVE_NEWEST=_newest(calls, near=near, clear=True), CRCD_WEB_LIVE_SYNC=True)
+    os.makedirs(env["cfg"].live)
+    for i, d in enumerate(T.DATES):
+        T._write_scene(env["cfg"].live, LIVE_AOI, d, seed=7 + i)
+    assert c.post("/api/web/live/newest", json={"aoi": LIVE_AOI}).get_json()["result"]["near"][1] == {"t": "2021-03-05", "hide": 0.5}
+    (p,) = c.get("/api/web/realclouds").get_json()["pairs"][LIVE_AOI]
+    assert p["near"] == [{"t": "2021-03-15", "hide": 0.0}, {"t": "2021-03-05", "hide": 0.5}] and p["t_ref"] is None
+    url = f"/api/web/realclouds/{LIVE_AOI}/{T_CLOUDY}/"
+    assert [c.get(url + x + ".png").status_code for x in ("cloudy", "near-2021-03-15", "near-2021-03-05", "near-2021-03-20", "clear")] == [200, 200, 200, 404, 404]
+    run = lambda: c.post("/api/web/realcompare", json={"aoi": LIVE_AOI, "t": T_CLOUDY}).get_json()  # noqa: E731
+    m = run()
+    row = next(x for x in m["methods"] if x["method"] == "multidate")
+    assert row["status"] == "ok" and row["near"] == ["2021-03-15", "2021-03-05"] and row["covered"] == pytest.approx(1)
+    assert row["scores"]["psnr_hidden"] is None and "true_optical" not in m["reference"]  # an older search left a clear image: it stays shut
+    a, b = m["real"]["near"]
+    assert a["shows"] == pytest.approx(1) and 0.5 < b["shows"] < 0.9 and m["real"]["near_shown"] == pytest.approx(1)
+    z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/web/compare/{m['key']}/download.zip").data))
+    assert "the images of 2021-03-15, 2021-03-05 (a few days from it) and the radar images" in z.read("README.txt").decode()
+    with rasterio.open(io.BytesIO(z.read("geotiff/multidate_filled.tif"))) as src:
+        assert src.tags()["same_days"] == "2021-03-15,2021-03-05"
+        filled = np.moveaxis(src.read(), 0, -1)
+    with rasterio.open(os.path.join(env["cfg"].live_real, "near", f"{LIVE_AOI}_2021-03-15_S2.tif")) as src:
+        shown = np.moveaxis(src.read(), 0, -1)
+    gap = np.zeros((H, W), bool)
+    gap[8:30, 10:34] = True
+    assert np.abs(filled - (shown - 0.02) / 0.9)[gap].mean() < 0.01  # what the clear neighbour shows, in today's light
+    assert run()["key"] == m["key"]
+    os.utime(os.path.join(env["cfg"].live_real, "near", f"{LIVE_AOI}_2021-03-05_CLOUD.tif"), (1, 1))
+    assert run()["key"] != m["key"]  # another mask, another result
+    os.remove(os.path.join(env["cfg"].live_real, "near", f"{LIVE_AOI}_2021-03-05_CLOUD.tif"))
+    assert [n["t"] for n in c.get("/api/web/realclouds").get_json()["pairs"][LIVE_AOI][0]["near"]] == ["2021-03-15"]
+
+
+def test_newest_guards(env):
+    from backend.web import live as LIVE
+
+    c, calls = env["client"], []
+    c.application.config.update(CRCD_WEB_LIVE_NEWEST=_newest(calls, fail=LIVE.NO_NEWEST), CRCD_WEB_LIVE_SYNC=True)
+    _pull_live(env)
+    assert c.post("/api/web/live/newest", json={"aoi": T.VAL}).status_code == 400  # live areas only
+    assert c.post("/api/web/live/newest", json=None).status_code == 400
+    assert c.post("/api/web/live/newest", json={"aoi": LIVE.live_name([11.0, 45.0, 11.03, 45.02])}).status_code == 404 and calls == []
+    job = c.post("/api/web/live/newest", json={"aoi": LIVE_AOI}).get_json()
+    assert job["state"] == "failed" and job["error"] == LIVE.NO_NEWEST and job["result"] is None
+    # a scene of the study always has its check image: an entry without one is not shown
+    man = json.loads(open(os.path.join(env["cfg"].real, "manifest.json")).read())
+    man["aois"][T.VAL]["pairs"][T_CLOUDY]["t_ref"] = None
+    with open(os.path.join(env["cfg"].real, "manifest.json"), "w") as f:
+        json.dump(man, f)
+    assert T_CLOUDY not in [p["t"] for p in c.get("/api/web/realclouds").get_json()["pairs"][T.VAL]]
+
+
+def test_find_newest_scans_exports_and_names_what_it_left(env, monkeypatch):
+    """The search itself, against a made-up catalogue: no Earth Engine, no download."""
+    import datetime as dt
+
+    import gee_data_collection as gdc
+    from backend.web import live as LIVE
+    from backend.web.catalog import Catalog
+    from data_tools import real_cloud_export as RCE
+
+    _pull_live(env)
+    row = lambda d, hide: {"index": d, "date": d, "time_ms": 0, "cloud": hide, "shadow": 0.0, "hide": hide, "coverage": 1.0}  # noqa: E731
+    seen, rows = {}, [row("2026-12-24", 0.03), row("2026-12-19", 0.07), row("2026-12-14", 0.92)]
+    monkeypatch.setattr(gdc, "init", lambda *a, **k: None)
+    monkeypatch.setattr(RCE, "region_of", lambda grid: "region")
+    monkeypatch.setattr(RCE, "scan_candidates", lambda region, cfg, log=None: (seen.update(cfg=cfg), (rows, None))[1])
+    monkeypatch.setattr(RCE, "s1_lookup_fn", lambda region, cfg: lambda t: {"s1_window_days": 6, "s1_pass": "ASCENDING", "s1_dates": [t]})
+    exports = []
+
+    def export_pair(aoi, grid, pr, cfg, out_dir, overwrite=False):
+        exports.append((aoi, pr["t"], pr["t_ref"]))
+        return {"s2": os.path.join(out_dir, "x_S2.tif"), "mask": os.path.join(out_dir, "x_CLOUD.tif")}
+
+    monkeypatch.setattr(RCE, "export_pair", export_pair)
+    monkeypatch.setattr(RCE, "export_near", lambda aoi, grid, c, cfg, out_dir, overwrite=False: exports.append(c["date"]))
+    today = dt.date(2026, 12, 29)
+    req = LIVE.parse_newest_request({"aoi": LIVE_AOI}, env["cfg"], Catalog(), today)
+    assert req["dates"] == ["2026-09-30..2026-12-29"]
+    said = []
+    LIVE.find_newest(env["cfg"], req, req["dates"][0], said.append)
+    assert exports == [(LIVE_AOI, "2026-12-19", None), "2026-12-24"] and req["result"]["pairs"] == ["2026-12-19"]
+    assert req["result"]["near"] == [{"t": "2026-12-24", "hide": 0.03}]  # too clear to need a fill, and the best help for one
+    assert req["result"]["passed_over"] == [{"t": "2026-12-24", "why": "3% under cloud or shadow"}]
+    assert (seen["cfg"].start, seen["cfg"].end, seen["cfg"].cover_lo) == ("2026-09-30", "2026-12-30", 0.05)
+    LIVE.find_newest(env["cfg"], req, req["dates"][0], said.append)  # again: the date is here, nothing is fetched twice
+    assert len(exports) == 2 and req["result"]["pairs"] == ["2026-12-19"] and "already here" in said[-1]
+    assert req["result"]["near"] == [{"t": "2026-12-24", "hide": 0.03}]
+    rows.append(row("2026-12-26", 0.6))  # one more image of those days has arrived
+    LIVE.find_newest(env["cfg"], req, req["dates"][0], said.append)
+    assert exports[2:] == [(LIVE_AOI, "2026-12-26", None), "2026-12-24", "2026-12-19"]  # it is the newest with a cloud now
+
+
+def test_the_disclaimer_quotes_the_scored_estimate():
+    """The Explorer says how far off the estimate was on the validation scenes: the numbers are the logged ones."""
+    paths = [os.path.join(ROOT, "logs", "multidate", f) for f in ("expect_T3_val.json", "near_T4_val.json")]
+    if not all(os.path.isfile(p) for p in paths):
+        pytest.skip("not scored here")
+    s, near = (json.load(open(p))["summary"] for p in paths)
+    drawn, real = s["headline_25"]["past"], s["real"]["past"]  # a newest image has earlier dates only
+    said, helped = RC.NEWEST_DISCLAIMER, near["headline_25"]["fills"]["far_near"]
+    assert f"{drawn['miss']['mean']:.1f}" == f"{helped['told_off_by']:.1f}" and f"it was {drawn['miss']['mean']:.1f} dB off" in said
+    assert f"same days ({helped['lead']['n']} scenes)" in said and f"earlier dates only ({drawn['n']} scenes)" in said
+    assert f"the {real['n']} real" in said and f"was {real['bias']['mean']:.1f} dB lower" in said
 
 
 def test_bbox_of_inverts_live_name():

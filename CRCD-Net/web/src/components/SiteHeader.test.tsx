@@ -35,7 +35,7 @@ describe('SiteHeader', () => {
         <button type="button">Run</button>
       </SiteHeader>,
     )
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dubai Islands v2')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dubai Islands')
     const note = screen.getByText('the caveat')
     const run = screen.getByRole('button', { name: 'Run' })
     expect(note.compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

@@ -184,6 +184,7 @@ def test_test_split_aoi_refused_everywhere(env, name):
     d = DATES[0]
     for resp in (c.get(f"/api/web/aois/{name}"),
                  c.get(f"/api/web/layer/{name}/{d}/s2_rgb.png"),
+                 c.get(f"/api/web/cloudy/{name}/{d}.png"),
                  c.post("/api/web/compare", json={"aoi": name, "date": d, "cloud": 0.25, "methods": ["baseline"]}),
                  c.get(f"/api/web/change?aoi={name}&d1={DATES[0]}&d2={DATES[1]}")):
         assert resp.status_code == 403, resp.get_data(as_text=True)
@@ -350,6 +351,90 @@ def test_compare_runs_three_methods_and_caches(env):
     assert r3["key"] != m["key"]
 
 
+def test_doubt_is_drawn_only_where_it_holds(env, monkeypatch):
+    import zipfile
+
+    import rasterio
+    from PIL import Image
+
+    from semantics import sureness as SU
+
+    c = env["client"]
+    body = {"aoi": VAL, "date": DATES[0], "cloud": 0.25, "seed": 1, "methods": ["baseline", "fusion", "cloud_aware"]}
+    before = c.post("/api/web/compare", json=body).get_json()
+    assert all("doubt" not in m["images"] and m["sure"] is None for m in before["methods"])  # another classifier has no numbers
+    monkeypatch.setattr(SU, "RECIPE", "classifier_dw")
+    monkeypatch.setattr(SU, "WEIGHTS", {"baseline": (0.0, 1.0), "cloud_aware": (0.0, 1.0)})
+    monkeypatch.setattr(SU, "HOLDS", {"drawn": ("baseline", "fusion"), "real": ("cloud_aware",)})
+    m = c.post("/api/web/compare", json=body).get_json()
+    assert m["key"] != before["key"] and m["cached"] is False
+    base, fus, gap = m["methods"][1 if m["methods"][0]["method"] == "fusion" else 0], next(x for x in m["methods"] if x["method"] == "fusion"), next(x for x in m["methods"] if x["method"] == "cloud_aware")
+    assert "doubt" in base["images"] and "doubt" in fus["images"] and "doubt" not in gap["images"] and gap["sure"] is None
+    assert set(base["sure"]) == {"from", "share", "agrees", "rest_agrees"} and base["sure"]["from"] == SU.SURE and 0 <= base["sure"]["share"] <= 1
+    legend = [d["color"] for d in c.get("/api/web/meta").get_json()["doubt"]]
+    img = np.asarray(Image.open(io.BytesIO(c.get(base["images"]["doubt"]).data)))
+    seen = {"#%02x%02x%02x" % tuple(p) for p in img[img[..., 3] > 0][:, :3]}
+    assert seen <= set(legend) and abs((img[..., 3] > 0).sum() / (m["scene"]["valid_fraction"] * H * W) - m["scene"]["hidden_fraction"]) < 1e-6
+    z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/web/compare/{m['key']}/download.zip").data))
+    assert "geotiff/baseline_landcover_sure.tif" in z.namelist() and "geotiff/cloud_aware_landcover_sure.tif" not in z.namelist()
+    assert "_landcover_sure.tif" in z.read("README.txt").decode()
+    with rasterio.MemoryFile(z.read("geotiff/baseline_landcover_sure.tif")) as mf, mf.open() as f, rasterio.MemoryFile(z.read("geotiff/hidden_mask.tif")) as mh, mh.open() as h:
+        percent, hidden = f.read(1), h.read(1) == 1
+    assert (percent[hidden] <= 100).all() and (percent[~hidden] == 255).all()
+
+
+def test_the_drawn_cloud_is_shown_before_a_run_as_the_run_will_see_it(env):
+    c = env["client"]
+    url = f"/api/web/cloudy/{VAL}/{DATES[0]}.png"
+    r = c.get(f"{url}?cloud=0.25&seed=1")
+    assert r.status_code == 200 and r.mimetype == "image/png" and _png_size(r.data) == ((W, H), "RGBA")
+    assert env["calls"] == []  # nothing is filled for it
+    m = c.post("/api/web/compare", json={"aoi": VAL, "date": DATES[0], "cloud": 0.25, "seed": 1, "methods": ["baseline"]}).get_json()
+    assert c.get(m["reference"]["input_cloudy"]).data == r.data
+    assert c.get(f"{url}?cloud=0.25&seed=2").data != r.data != c.get(f"{url}?cloud=0.5&seed=1").data
+    assert c.get(url).status_code == 200  # the settings a page opens with
+    for bad in ("cloud=0.9", "cloud=x", "cloud=0.25&seed=-1", "cloud=0.25&seed=1.5", "cloud=0.25&seed=x"):
+        assert c.get(f"{url}?{bad}").status_code == 400, bad
+    assert c.get(f"/api/web/cloudy/{VAL}/1999-01-01.png").status_code == 404
+
+
+def test_multidate_fill_names_its_dates_and_follows_the_catalogue(env):
+    c = env["client"]
+    body = {"aoi": VAL, "date": DATES[0], "cloud": 0.25, "seed": 1, "methods": ["multidate"]}
+    m = c.post("/api/web/compare", json=body).get_json()
+    r = m["methods"][0]
+    assert m["settings"]["multidate"]["refs"] == [DATES[1]] == r["refs"] and 0 <= r["covered"] <= 1
+    assert set(r["images"]) == {"filled", "landcover", "agreement"} and r["ckpt"] is None
+    import zipfile
+
+    names = zipfile.ZipFile(io.BytesIO(c.get(f"/api/web/compare/{m['key']}/download.zip").data))
+    assert f"multi-date fill: from the clear dates {DATES[1]}" in names.read("README.txt").decode()
+    # a result without it says nothing about it, and a new clear date asks for a new fill
+    assert "multidate" not in c.post("/api/web/compare", json={**body, "methods": ["baseline"]}).get_json()["settings"]
+    _write_scene(str(env["cfg"].data_dir), VAL, "2018-01-01", seed=5)
+    m2 = c.post("/api/web/compare", json=body).get_json()
+    assert m2["key"] != m["key"] and m2["methods"][0]["refs"] == ["2018-01-01", DATES[1]]  # nearest first: 730 and 731 days
+
+
+def test_updated_map_names_its_old_maps(env):
+    c = env["client"]
+    body = {"aoi": VAL, "date": DATES[0], "cloud": 0.25, "seed": 1, "methods": ["updated"]}
+    m = c.post("/api/web/compare", json=body).get_json()
+    r = m["methods"][0]
+    assert r["status"] == "ok" and r["refs"] == [DATES[1]] == m["settings"]["updated"]["refs"]
+    assert set(r["images"]) == {"landcover", "agreement"} and r["scores"]["psnr_hidden"] is None and r["scores"]["miou_hidden"] is not None
+    import zipfile
+
+    z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/web/compare/{m['key']}/download.zip").data))
+    text = z.read("README.txt").decode()
+    assert f"updated map: from Dynamic World's maps of {DATES[1]}" in text and "multi-date fill:" not in text
+    # a date without a map cannot be a start, though its image still helps the fill
+    _write_scene(str(env["cfg"].data_dir), VAL, "2018-01-01", seed=5)
+    os.remove(os.path.join(str(env["cfg"].data_dir), f"{VAL}_2018-01-01_DW.tif"))
+    m2 = c.post("/api/web/compare", json=body).get_json()
+    assert m2["settings"]["updated"]["refs"] == [DATES[1]] and "2018-01-01" in m2["settings"]["multidate"]["refs"]
+
+
 def test_compare_validation(env):
     c = env["client"]
     ok = {"aoi": VAL, "date": DATES[0]}
@@ -388,6 +473,9 @@ def test_change_dw_source(env):
     m = r.get_json()
     assert (m["settings"]["d1"], m["settings"]["d2"]) == tuple(DATES)
     assert m["by_type"]["urban_gain"] > 0 and m["by_type"]["forest_loss"] > 0
+    keys = {c["type"]: tuple(int(c["color"][i:i + 2], 16) for i in (1, 3, 5)) for c in m["change_legend"]}
+    assert list(keys) == ["urban_gain", "forest_loss", "water_change", "other"] and set(m["by_type"]) == set(keys)
+    assert max(keys["other"]) - min(keys["other"]) > 100  # not a grey: it lies on a grey image
     assert m["top_changes"][0] == {"from": "Forest", "to": "Urban", "fraction": pytest.approx(m["by_type"]["urban_gain"])}
     assert len(m["transitions"]) == 5 and sum(map(sum, m["transitions"])) == pytest.approx(1.0)
     assert m["agreement"] is None
@@ -401,6 +489,7 @@ def test_change_classifier_source_scores_against_dw(env):
     assert r.status_code == 200, r.get_data(as_text=True)
     m = r.get_json()
     assert m["maps"].startswith("trained classifier") and set(m["agreement"]) == {"urban_gain", "forest_loss", "water_change"}
+    assert m["settings"]["classifier_ckpt"] == env["client"].get("/api/web/meta").get_json()["checkpoints"]["classifier"]["default"]
     assert ("classify", False) in env["calls"]
 
 
@@ -455,6 +544,7 @@ def test_change_zip_download(env):
     np.testing.assert_array_equal(tt[ok], 10 * t1[ok] + t2[ok])
     assert np.array_equal(ct[ok] == 0, t1[ok] == t2[ok])  # code 0 exactly where nothing changed
     assert (ct[ok] == 1).mean() == pytest.approx(m["by_type"]["urban_gain"])  # urban gain is painted first
+    assert (ct[ok] == 4).mean() == pytest.approx(m["by_type"]["other"])
     assert (t1[ok] != t2[ok]).mean() == pytest.approx(m["changed_fraction"])
     assert "not ground truth" in z.read("README.txt").decode()
     assert c.get("/api/web/change/0123456789abcdef0123/download.zip").status_code == 404
@@ -477,6 +567,7 @@ def test_meta(env):
     assert [x["id"] for x in m["methods"]] == list(MT.METHODS)
     assert [x["name"] for x in m["classes"]] == ["Forest", "Agriculture", "Urban", "Bare Land", "Water"]
     assert m["counts"]["test_withheld"] == 1 and m["checkpoints"]["fusion"]["default"].endswith("p2_fake_s0.pt")
+    assert set(m["checkpoints"]) == {"fusion", "classifier"}
     assert all(o["label"] and o["group"] for g in m["checkpoints"].values() for o in g["options"])
     assert TEST not in json.dumps(m)
 
@@ -602,122 +693,19 @@ def test_main_app_registers_web_blueprints():
     assert "/api/health" in rules  # the existing API is untouched
 
 
-# ================================================================ provenance (rule-based screening)
-def test_provenance_runs_the_real_engine_on_real_dates_and_caches(env):
-    c = env["client"]
-    p = c.get(f"/api/web/provenance?aoi={VAL}&peek=1")  # nothing cached yet: peek never starts the engine
-    assert p.status_code == 404 and "not run yet" in p.get_json()["error"]
-    assert not any(n == "manifest.json" for _, _, fs in os.walk(env["cfg"].cache_dir) for n in fs)
-    r = c.get(f"/api/web/provenance?aoi={VAL}")
-    assert r.status_code == 200, r.get_data(as_text=True)
-    b = r.get_json()
-    assert b["settings"] == {"aoi": VAL, "split": "val", "dates": DATES} and b["cached"] is False
-    assert b["shape"] == [H, W] and len(b["frames"]) == 2
-    assert b["engine"]["evaluated"] is False and b["disclaimer"].startswith("Rule-based screening")
-    assert b["metrics"]["interpolated_observation_dates"] == []
-    for f in b["frames"]:
-        assert set(f["images"]) == {"optical", "sar", "fused", "w_sar", "landcover"}
-        assert 0.0 <= f["w_sar_mean"] <= 1.0 and abs(sum(f["class_fractions"]) - 1.0) < 1e-6
-    assert set(b["maps"]) == {"transition", "persistence", "evidence", "confidence", "priority"}
-    assert set(b["legends"]) == {"transition", "persistence", "evidence", "confidence", "priority"}
-    assert all(e["color"].startswith("#") and e["label"] for lg in b["legends"].values() for e in lg)
-    assert set(b["map_shares"]) == set(b["maps"])
-    for name, rows in b["map_shares"].items():  # one row per legend entry, counted over the drawn pixels only
-        assert [r["id"] for r in rows] == [e["id"] for e in b["legends"][name]]
-        assert all(r["pixels"] >= 0 and 0.0 <= r["fraction"] <= 1.0 for r in rows)
-    for name in ("evidence", "confidence", "priority"):  # drawn over the changed pixels, so they sum to that share
-        assert abs(sum(r["fraction"] for r in b["map_shares"][name]) - b["changed_fraction"]) < 1e-9
-    assert abs(sum(r["fraction"] for r in b["map_shares"]["persistence"]) - b["moved_fraction"]) < 1e-9
-    assert b["changed_fraction"] <= b["moved_fraction"] <= 1.0
-    for url in [*b["maps"].values(), *b["frames"][0]["images"].values()]:
-        img = c.get(url)
-        assert img.status_code == 200 and img.mimetype == "image/png"
-        assert _png_size(img.data) == ((W, H), "RGBA")
-    assert b["hotspots_total"] == len(b["hotspots"]) or len(b["hotspots"]) == 400
-    for h in b["hotspots"]:
-        assert h["first_detected"] in DATES and h["first_detected_interpolated"] is False
-    again = c.get(f"/api/web/provenance?aoi={VAL}&dates={DATES[1]},{DATES[0]}").get_json()
-    assert again["cached"] is True and again["key"] == b["key"]
-    peeked = c.get(f"/api/web/provenance?aoi={VAL}&peek=1").get_json()
-    assert peeked["cached"] is True and peeked["key"] == b["key"] and peeked["maps"] == b["maps"]
-    assert TEST not in r.get_data(as_text=True)
-
-
-def test_provenance_lists_only_cached_runs_that_open_at_once(env):
-    """/provenance/runs: empty before a run; then the run; never a test AOI, a stale key or a broken folder."""
-    c = env["client"]
-    assert c.get("/api/web/provenance/runs").get_json() == {"runs": []}
-    assert not os.path.exists(os.path.join(env["cfg"].cache_dir, "provenance"))  # listing creates nothing
-    key = c.get(f"/api/web/provenance?aoi={VAL}").get_json()["key"]
-    root = os.path.join(env["cfg"].cache_dir, "provenance")
-
-    def fake(name, manifest):
-        os.makedirs(os.path.join(root, name))
-        with open(os.path.join(root, name, "manifest.json"), "w") as f:
-            f.write(manifest)
-
-    fake("0" * 20, json.dumps({"settings": {"aoi": TEST, "dates": DATES}, "created": "2099-01-01"}))
-    fake("1" * 20, json.dumps({"settings": {"aoi": VAL, "dates": DATES}, "created": "2099-01-01"}))  # stale key
-    fake("2" * 20, "{not json")
-    fake("3" * 20, json.dumps({"settings": {"aoi": VAL, "dates": [1]}}))
-    r = c.get("/api/web/provenance/runs")
-    runs = r.get_json()["runs"]
-    assert [(x["aoi"], x["split"], x["dates"]) for x in runs] == [(VAL, "val", DATES)]
-    assert TEST not in r.get_data(as_text=True)
-    peek = c.get(f"/api/web/provenance?aoi={runs[0]['aoi']}&dates={','.join(runs[0]['dates'])}&peek=1")
-    assert peek.status_code == 200 and peek.get_json()["key"] == key
-
-
-def test_provenance_guard_and_validation(env):
-    c = env["client"]
-    for name in (TEST, TEST.upper()):
-        for q in ("", "&peek=1"):
-            r = c.get(f"/api/web/provenance?aoi={name}{q}")
-            assert r.status_code == 403 and "test split" in r.get_json()["error"]
-    assert not os.path.exists(os.path.join(env["cfg"].cache_dir, "provenance"))
-    assert c.get("/api/web/provenance").status_code == 400
-    assert c.get(f"/api/web/provenance?aoi={VAL}&dates={DATES[0]}").status_code == 400  # one date
-    assert c.get(f"/api/web/provenance?aoi={VAL}&dates={DATES[0]},1999-01-01").status_code == 400
-    assert c.get(f"/api/web/provenance?aoi={VAL}&dates=2020-13-1x,{DATES[0]}").status_code == 400
-    assert c.get("/api/web/provenance/0123456789abcdef0123/x.png").status_code == 404
-    assert c.get("/api/web/provenance/nope/priority.png").status_code == 404
-
-
-def test_provenance_refuses_an_engine_run_with_interpolated_dates(env):
-    from types import SimpleNamespace
-
-    def fake(aoi, dates, data_dir):
-        return SimpleNamespace(metrics={"interpolated_observation_dates": [dates[0]]})
-
-    env["client"].application.config["CRCD_WEB_PROVENANCE_FN"] = fake
-    r = env["client"].get(f"/api/web/provenance?aoi={TRAIN}")
-    assert r.status_code == 503 and "interpolation" in r.get_json()["error"]
-    assert not any(n.endswith(".png") for _, _, fs in os.walk(env["cfg"].cache_dir) for n in fs if "provenance" in _)
-
-
-def test_transition_groups_and_date_parsing():
+# ================================================================ provenance (tests/test_change_story.py has the rest)
+def test_date_parsing():
     from backend.web import provenance as PRV
 
-    traj = np.zeros((3, 2, 3), np.int64)  # Forest everywhere at T1
-    traj[1:, 0, 0] = 2  # -> Urban: urban expansion
-    traj[1:, 0, 1] = 3  # -> Bare Land: vegetation loss
-    traj[1, 0, 2] = 4  # Water at T2 only, Forest again at T3: changed, then changed back
-    traj[2, 1, 0] = 4  # -> Water at T3 (Forest -> Water: inundation)
-    g = PRV.transition_groups(traj)
-    ids = [x[0] for x in PRV.TRANSITION_GROUPS]
-    assert ids[g[0, 0]] == "urban" and ids[g[0, 1]] == "veg_loss" and ids[g[0, 2]] == "seasonal"
-    assert ids[g[1, 0]] == "water" and g[1, 1] == -1 and g[1, 2] == -1
     assert PRV.parse_dates(None, ["a", "b", "c"]) == ["a", "b", "c"]
     assert PRV.parse_dates(None, [f"d{i}" for i in range(10)]) == [f"d{i}" for i in range(2, 10)]
     assert PRV.parse_dates("c, a,a", ["a", "b", "c"]) == ["a", "c"]
     for bad in ("a", "a,z"):
         with pytest.raises(Exception):
             PRV.parse_dates(bad, ["a", "b", "c"])
-    lg = PRV.legends()
-    assert [e["label"] for e in lg["priority"]] == ["Low", "Medium", "High", "Critical"]
-    lm = np.array([[0, 0, 1], [2, 0, 3]])  # level 0 everywhere a pixel did not change, as the engine leaves it
-    mask = np.array([[False, True, True], [True, False, True]])
-    sh = PRV.map_shares(lm, PRV.PRIORITY, mask, n_valid=6)
+    lm = np.array([[0, 0, 1], [2, 0, 3]])
+    mask = np.array([[False, True, True], [True, False, True]])  # a pixel that is not shown does not count
+    sh = PRV.map_shares(lm, PRV.LIKELIHOOD, mask, n_valid=6)
     assert [r["pixels"] for r in sh] == [1, 1, 1, 1] and abs(sum(r["fraction"] for r in sh) - 4 / 6) < 1e-12
 
 
@@ -744,6 +732,19 @@ def test_live_helpers():
     assert LIVE.live_name([-0.1, -1.5, 0.1, -1.4]) == "live_m1p5000_m0p1000_m1p4000_0p1000"
     assert LIVE.spread_dates(dt.date(2020, 1, 1), dt.date(2020, 12, 31), 4) == \
         ["2020-01-01", "2020-05-02", "2020-08-31", "2020-12-31"]
+    # whole years apart: the same day of other years (web/src/lib/live.test.ts pins the same dates)
+    spread = lambda a, b, n: LIVE.spread_dates(dt.date.fromisoformat(a), dt.date.fromisoformat(b), n)
+    assert spread("2020-02-01", "2026-02-01", 4) == ["2020-02-01", "2022-02-01", "2024-02-01", "2026-02-01"]
+    assert spread("2021-12-20", "2025-12-20", 4) == ["2021-12-20", "2022-12-20", "2024-12-20", "2025-12-20"]
+    assert spread("2020-02-01", "2024-02-20", 3) == ["2020-02-01", "2022-02-01", "2024-02-20"]
+    assert spread("2020-12-25", "2023-01-05", 3) == ["2020-12-25", "2021-12-25", "2023-01-05"]
+    assert spread("2020-02-29", "2023-02-28", 4) == ["2020-02-29", "2021-02-28", "2022-02-28", "2023-02-28"]
+    assert spread("2020-02-01", "2022-02-01", 4) == ["2020-02-01", "2020-10-02", "2021-06-02", "2022-02-01"]
+    assert spread("2020-02-01", "2024-08-01", 3) == ["2020-02-01", "2022-05-03", "2024-08-01"]
+    for years in range(1, 10):  # always n different dates, in order, no closer than the server asks for
+        for n in range(2, 7):
+            d = [dt.date.fromisoformat(x) for x in spread("2017-04-01", f"{2017 + years}-04-01", n)]
+            assert len(d) == n and all((b - a).days >= LIVE.MIN_GAP_DAYS for a, b in zip(d, d[1:]))
     w, h = LIVE.side_km(LIVE_BOX)
     assert 2.0 < w < 2.6 and 2.1 < h < 2.3
     lim = LIVE.limits(dt.date(2026, 12, 8))
@@ -907,31 +908,6 @@ def test_baseline_two_date_difference(env):
     assert c.get(f"/api/web/baseline?aoi={TRAIN}&d1={DATES[0]}").status_code == 400
 
 
-def test_ablation_builds_on_a_cached_screening(env):
-    c = env["client"]
-    r = c.get(f"/api/web/ablation?aoi={VAL}")
-    assert r.status_code == 404 and "screening" in r.get_json()["error"]  # never starts the slow engine itself
-    assert c.get(f"/api/web/provenance?aoi={VAL}").status_code == 200
-    r = c.get(f"/api/web/ablation?aoi={VAL}")
-    assert r.status_code == 200, r.get_data(as_text=True)
-    m = r.get_json()
-    assert m["cached"] is False and m["settings"]["dates"] == DATES and m["pair"] == [DATES[0], DATES[-1]]
-    assert [s["stage"] for s in m["stages"]] == [1, 2, 3, 4, 5, 6, 7]
-    for s in m["stages"]:
-        assert s["name"] and s["what"] and s["dates"] >= 2
-        f = s["changed_fraction"]
-        assert f is None or 0.0 <= f <= 1.0, s
-    two = [s for s in m["stages"] if s["stage"] <= 5]
-    assert all(s["valid_pixels"] == two[0]["valid_pixels"] > 0 for s in two)
-    assert "never evaluated" in m["disclaimer"] or "never checked" in m["disclaimer"]
-    base = c.get(f"/api/web/baseline?aoi={VAL}&d1={DATES[0]}&d2={DATES[-1]}").get_json()
-    assert base["cached"] is True and m["stages"][2]["changed_pixels"] == base["stats"]["changed_pixels"]
-    assert c.get(f"/api/web/ablation?aoi={VAL}").get_json()["cached"] is True
-    assert c.get(f"/api/web/ablation?aoi={TEST}").status_code == 403
-    assert c.get("/api/web/ablation").status_code == 400
-
-
-
 def test_large_json_is_gzipped_only_when_accepted(env):
     """/results is the biggest JSON answer; gzip only when the client asks for it, and the body decodes to the same
     document. Small answers and clients without gzip get plain JSON."""
@@ -952,18 +928,6 @@ def test_large_json_is_gzipped_only_when_accepted(env):
     assert small.status_code == 200
     if len(c.get("/api/web/aois").data) < 2048:
         assert "Content-Encoding" not in small.headers
-
-
-def test_provenance_hotspot_prose_is_not_served():
-    """The rule-based engine's per-hotspot prose reads like a validated finding; it is stripped, also from manifests
-    cached before the change."""
-    from backend.web.provenance import _without_prose
-
-    man = {"key": "k", "hotspots": [{"id": 1, "explanation": "Verified transition ... HIGH priority", "priority_score": 0.8}]}
-    out = _without_prose(man)
-    assert out["hotspots"] == [{"id": 1, "priority_score": 0.8}]
-    assert man["hotspots"][0]["explanation"]  # the input is not mutated
-    assert _without_prose({"key": "k"}) == {"key": "k"}
 
 
 def test_checkpoint_options_have_plain_labels():
@@ -1010,3 +974,34 @@ def test_web_default_fusion_switch_applies_only_to_an_offered_file(tmp_path, mon
     monkeypatch.setenv(MT.ENV_FUSION, "x/custom.pt")
     assert CMP.checkpoint_options("fusion", cfg)["default"] == "x/custom.pt"
     assert CMP.checkpoint_options("fusion", cfg)["default_source"] == "env"
+
+
+def test_threads_follow_the_computer_unless_a_number_is_set(tmp_path):
+    from backend.web.config import from_env, own_threads
+    assert [own_threads(n) for n in (1, 2, 4, 8, 12, 16, 22, 64)] == [2, 2, 2, 4, 6, 8, 8, 8]
+    assert from_env(str(tmp_path), {}).threads == own_threads()
+    assert from_env(str(tmp_path), {"CRCD_WEB_THREADS": "3"}).threads == 3
+    assert from_env(str(tmp_path), {"CRCD_WEB_THREADS": "many"}).threads == own_threads()
+
+
+def test_the_comparison_and_the_change_page_have_their_own_default_classifier(tmp_path, monkeypatch):
+    """The class-balanced classifier agrees best after the multi-date fill, so a comparison starts with it; the known
+    changes were checked with the study's classifier, so the Change page keeps that one."""
+    from backend.web import compare as CMP
+    from backend.web.config import WebConfig
+    from dashboard import methods as MT
+    study, balanced = "semantics/weights/exp/c01_p2_saropt_s0.pt", "semantics/weights/exp/c06_p2_balanced_s0.pt"
+    monkeypatch.delenv(MT.ENV_CLASSIFIER, raising=False)
+    cfg = WebConfig(root=str(tmp_path), data_dir=str(tmp_path / "data"), cache_dir=str(tmp_path / "c"),
+                    logs_dir=str(tmp_path / "logs"), splits_path=str(tmp_path / "s.json"))
+    (tmp_path / study).parent.mkdir(parents=True)
+    (tmp_path / study).write_bytes(b"")
+    assert CMP.WEB_DEFAULT_CLASSIFIER == balanced
+    got = CMP.checkpoint_options("classifier", cfg)
+    assert (got["default"], got["default_source"]) == (study, "discovered")  # not on this computer: the study's
+    (tmp_path / balanced).write_bytes(b"")
+    got = CMP.checkpoint_options("classifier", cfg)
+    assert (got["default"], got["default_source"]) == (balanced, "section_t")
+    assert CMP.resolve_checkpoint("classifier", None, cfg) == balanced
+    monkeypatch.setenv(MT.ENV_CLASSIFIER, "x/own.pt")
+    assert CMP.checkpoint_options("classifier", cfg)["default"] == "x/own.pt"

@@ -2,6 +2,7 @@
 // of it again; these only let the page say what is wrong before anything is sent.
 import type { BBox, LiveLimits } from './api'
 import { liveBox } from './format'
+import { usualDay } from './season'
 
 export const round4 = (x: number) => Math.round(x * 1e4) / 1e4
 
@@ -62,15 +63,27 @@ function roundHalfEven(x: number): number {
 }
 
 const DAY = 86_400_000
+const SAME_DAY = 30
 const toDay = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))
 const fromDay = (t: number) => new Date(t).toISOString().slice(0, 10)
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 
-/** n dates from start to end inclusive, evenly spaced (same as backend/web/live.py spread_dates). */
+/** The same day `years` later; 29 February becomes the 28th where there is none. */
+function yearsOn(iso: string, years: number): string {
+  const day = `${+iso.slice(0, 4) + years}${iso.slice(4)}`
+  return fromDay(toDay(day)) === day ? day : `${day.slice(0, 8)}28`
+}
+
+/** n dates from start to end inclusive (the same as backend/web/live.py spread_dates). Where the two lie whole years
+ *  apart, to within SAME_DAY days, and there are enough years for it, the dates between fall on the same day of other
+ *  years, so that no season passes for a change. Otherwise they are evenly spaced. */
 export function spreadDates(start: string, end: string, n: number): string[] {
   if (!ISO.test(start) || !ISO.test(end) || n < 2) return []
   const a = toDay(start)
   const span = Math.round((toDay(end) - a) / DAY)
+  const years = roundHalfEven(span / 365.25)
+  if (years >= n - 1 && Math.abs(toDay(end) - toDay(yearsOn(start, years))) <= SAME_DAY * DAY)
+    return Array.from({ length: n }, (_, i) => (i === n - 1 ? end : yearsOn(start, roundHalfEven((i * years) / (n - 1)))))
   return Array.from({ length: n }, (_, i) => fromDay(a + roundHalfEven((i * span) / (n - 1)) * DAY))
 }
 
@@ -91,12 +104,15 @@ export function liveNameOf(b: BBox): string {
   return `live_${[s, w, n, e].map(t).join('_')}`
 }
 
-/** Default dates: the same day five years and one year before the latest allowed date (the August defaults). */
-export function defaultDates(lim: LiveLimits): { start: string; end: string } {
+/** Default dates: two years apart up to the latest there is, on the day most of the study's images are from (1 February),
+ *  or on a summer day far in the north. */
+export function defaultDates(lim: LiveLimits, lat?: number): { start: string; end: string } {
+  const on = (y: number) => `${y}-${usualDay(lat)}`
   const y = +lim.latest.slice(0, 4)
-  const md = lim.latest.slice(4)
-  const clamp = (iso: string) => (iso < lim.earliest ? lim.earliest : iso)
-  return { start: clamp(`${y - 5}${md}`), end: clamp(`${y - 1}${md}`) }
+  const last = on(y) <= lim.latest ? y : y - 1
+  const first = last - 2 * (lim.n_dates.default - 1)
+  const from = +lim.earliest.slice(0, 4)
+  return { start: on(first) >= lim.earliest ? on(first) : on(on(from) >= lim.earliest ? from : from + 1), end: on(last) }
 }
 
 /** The real-cloud search window of a pulled area (backend/web/live.py parse_real_request): the last year up to the

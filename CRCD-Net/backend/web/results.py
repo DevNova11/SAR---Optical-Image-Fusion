@@ -11,6 +11,7 @@ Read (validation split only; ``*_test.json`` files and the ``results/`` folder a
     robustness                         how far the final fill's gain carries (backend/web/robustness.py): real
                                        clouds, unseen regions and landscape types, radar missing; train + val only
     program_m                          the post-hoc search for a better fill recipe (backend/web/program_m.py)
+    multidate                          the post-hoc multi-date fill (backend/web/multidate.py)
     study                              which models the study is about, its split sizes and its classifiers by name;
                                        from the code and the split file, so it holds without the weights or the scenes
 
@@ -249,7 +250,7 @@ def study(cfg: WebConfig) -> Dict:
 def collect(cfg: WebConfig, banned: set) -> Dict:
     out: Dict[str, Any] = {"fusion_eval": [], "landcover": [], "classifier_benchmark": [], "training_runs": [],
                            "stories": [], "stage_a": None, "errors": [], "missing": [], "superseded": [],
-                           "robustness": None, "program_m": None, "study": None, "levels": LEVELS, "disclaimer": DISCLAIMER}
+                           "robustness": None, "program_m": None, "multidate": None, "study": None, "levels": LEVELS, "disclaimer": DISCLAIMER}
     try:
         out["study"] = study(cfg)
     except Exception as exc:  # never takes the page down
@@ -300,6 +301,12 @@ def collect(cfg: WebConfig, banned: set) -> Dict:
         out["program_m"] = PM.collect(cfg)
     except Exception as exc:  # never takes the page down
         out["errors"].append({"file": "program_m", "error": f"{type(exc).__name__}: {exc}"[:300]})
+    from backend.web import multidate as MDR
+
+    try:
+        out["multidate"] = MDR.collect(cfg)
+    except Exception as exc:  # never takes the page down
+        out["errors"].append({"file": "multidate", "error": f"{type(exc).__name__}: {exc}"[:300]})
     return scrub(jsonable(out), banned)
 
 
@@ -313,12 +320,13 @@ class ResultsCache:
 
     @staticmethod
     def _signature(cfg: WebConfig):
+        from backend.web import multidate as MDR
         from backend.web import program_m as PM
         from backend.web import robustness as RB
 
         sig = []
         paths = [p for d in (cfg.logs_dir, os.path.join(cfg.logs_dir, "stageA"))
-                 for p in sorted(glob.glob(os.path.join(d, "*.json")))] + RB.sources(cfg) + PM.sources(cfg)
+                 for p in sorted(glob.glob(os.path.join(d, "*.json")))] + RB.sources(cfg) + PM.sources(cfg) + MDR.sources(cfg)
         for p in paths:
             try:
                 st = os.stat(p)

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { checkpointName, classifierName, fusionDefaultNote } from './checkpoints'
+import { checkpointName, classifierDefaultNote, classifierName, fusionDefaultNote } from './checkpoints'
 
 const winner = { path: 'w.pt', status: 'found', name: 'w', label: 'Final model, seed 0', group: "The study's model" }
 const v2 = { path: 'v.pt', status: 'found', name: 'v', label: 'Longer training with radar dropout, seed 0', group: 'Trained after the study' }
+
+it('says how the default classifier was picked, only where it is not the study’s', () => {
+  expect(classifierDefaultNote({ default_source: 'section_t' })).toMatch(/picked on the validation sites/)
+  expect(classifierDefaultNote({ default_source: 'discovered' })).toBeNull()
+  expect(classifierDefaultNote(undefined)).toBeNull()
+})
 
 describe("the Explorer's note on which fill model is the default", () => {
   it('names the study model, the kept v2, or a machine override, and never calls v2 kept unless the API says so', () => {

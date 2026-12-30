@@ -1,7 +1,8 @@
 // Selectors over the normalised /api/web/results payload. Pure (unit-tested in lib.test.ts, redesign.test.ts and
 // results.test.ts).
-import type { Benchmark, Contrast, FusionEval, Gain, MCell, ProgramM, ResultsPayload, RobustGroup, RobustRow, Robustness, SavedClaim } from './api'
-import { isNum } from './format'
+import type { Benchmark, Contrast, FusionEval, Gain, MCell, Multidate, ProgramM, ResultsPayload, RobustGroup, RobustRow, Robustness, SavedClaim } from './api'
+import { fmtNum, isNum, uncapital } from './format'
+import { homeDateFinding, homeMapFinding, MULTIDATE } from './multidate'
 
 export interface RunGain extends Gain {
   run: string
@@ -340,9 +341,9 @@ export function landcoverClaim(runs: MapRun[]): string | null {
   const pairs = runs.filter((r) => isNum(r.fill) && isNum(r.noFill))
   if (!pairs.length) return `${lead}.`
   const above = pairs.filter((r) => r.fill! > r.noFill!).length
-  if (above === 0) return `${lead}, ${good ? 'but' : 'and'} no better than leaving the gap.`
-  if (above === pairs.length) return `${lead}, and a better one than leaving the gap.`
-  return `${lead}. Against leaving the gap, the training runs disagree.`
+  if (above === 0) return `${lead}, ${good ? 'but' : 'and'} no better than leaving the gap open.`
+  if (above === pairs.length) return `${lead}, and a better one than leaving the gap open.`
+  return `${lead}. Against leaving the gap open, the training runs disagree.`
 }
 
 /** The robustness chart in one sentence, by the saved verdicts. */
@@ -419,10 +420,10 @@ export function claimText(c: SavedClaim | null | undefined, d = 2): string | nul
 const seedsOf = (rb: Robustness, g: RobustGroup) => rb.rows.filter((r) => r.group === g).sort((a, b) => a.seed - b.seed)
 
 const HOME_CHECK: Record<RobustGroup, string> = {
-  val: 'Drawn clouds, validation sites',
-  real: 'Real clouds, validation sites',
-  loro: 'A region it never trained on',
-  sar_missing: 'Radar switched off',
+  val: 'Fusion fill, drawn clouds',
+  real: 'Fusion fill, real clouds',
+  loro: 'Fusion fill, a region it never trained on',
+  sar_missing: 'Fusion fill, radar switched off',
 }
 
 /** Home's chart: the four checks of the study's fill, first training seed with its interval, the range over seeds
@@ -449,15 +450,19 @@ export const NO_FILL_CLAIM: Record<'val' | 'test', { diff: number; ci95: [number
   test: { diff: -0.05, ci95: [-0.108, 0.033] },
 }
 
-/** What to read off Home's chart, plus the two findings it does not hold. Every verdict follows the saved ones. */
-export function homeFindings(rb: Robustness | null | undefined): { id: string; title: string; text: string }[] {
+/** What to read off Home's chart, plus the findings it does not hold. Every verdict follows the saved ones. With the
+ *  multi-date fill scored, its gain over the fusion fill leads, and the chart says the rest about real clouds.
+ *  `classifier`: the family that makes the app's land-cover maps. */
+export function homeFindings(rb: Robustness | null | undefined, md?: Multidate | null, classifier = ''): { id: string; title: string; text: string }[] {
   const out: { id: string; title: string; text: string }[] = []
+  const dates = homeDateFinding(md)
+  if (dates) out.push(dates)
   if (rb) {
     const val = seedsOf(rb, 'val')
     const real = seedsOf(rb, 'real')
     const loro = seedsOf(rb, 'loro')
     const isReal = (rows: RobustRow[]) => rows.length > 0 && rows.every((r) => r.verdict === 'real')
-    if (val.length && real.length) {
+    if (val.length && real.length && !dates) {
       const both = isReal(val) && isReal(real)
       out.push({
         id: 'holds',
@@ -471,26 +476,34 @@ export function homeFindings(rb: Robustness | null | undefined): { id: string; t
       const shown = isReal(loro)
       out.push({
         id: 'region',
-        title: shown ? 'It carries over to new regions' : 'It is not established in new regions',
-        text: `Trained without a site’s region, the fill gains ${spanText(loro)} there${shown ? '.' : '. No run shows that this is more than chance.'}`.replace(
-          'No run shows',
-          loro.some((r) => r.verdict === 'real') ? 'Not every run shows' : 'No run shows',
-        ),
+        title: shown ? 'The network carries over to new regions' : 'The network is not established in new regions',
+        text:
+          `Trained without a site’s region, the fusion fill gains ${spanText(loro)} there${shown ? '.' : '. No run shows that this is more than chance.'}`.replace(
+            'No run shows',
+            loro.some((r) => r.verdict === 'real') ? 'Not every run shows' : 'No run shows',
+          ) + (dates ? ' The multi‑date fill is fitted inside each scene, so no region is new to it.' : ''),
       })
     }
   }
   const { val: rv, test: rt } = RADAR_CLAIM
+  const rows = md?.fill?.headline_25?.rows
+  const at = (id: string) => rows?.find((r) => r.id === id)?.gain.value
+  const [withSar, noSar] = [at(MULTIDATE), at('regression_nosar')]
+  const toDates = isNum(withSar) && isNum(noSar) ? ` To the multi‑date fill it adds ${fmtNum(withSar - noSar)} dB.` : ''
   out.push({
     id: 'radar',
     title: 'Radar adds about 0.3 dB',
-    text: `A plain U‑Net gains ${signed(rv.with)} dB with radar and ${signed(rv.without)} dB without it. On the withheld test sites it is ${signed(rt.with)} and ${signed(rt.without)}, so radar is not all that helps.`,
+    text: `A plain U‑Net gains ${signed(rv.with)} dB with radar and ${signed(rv.without)} dB without it. On the withheld test sites it is ${signed(rt.with)} and ${signed(rt.without)}.${toDates || ' So radar is not all that helps.'}`,
   })
   const { val: nv, test: nt } = NO_FILL_CLAIM
-  out.push({
-    id: 'landcover',
-    title: 'The land-cover map does not clearly improve',
-    text: `A classifier that skips the fill agrees with Dynamic World’s labels about as well. Against an earlier network’s fill it is ${signed(nv.diff, 3)} mIoU [${signed(nv.ci95[0], 3)}, ${signed(nv.ci95[1], 3)}] on validation and ${signed(nt.diff, 3)} [${signed(nt.ci95[0], 3)}, ${signed(nt.ci95[1], 3)}] on the test sites.`,
-  })
+  const map = homeMapFinding(md, classifier)
+  out.push(
+    map ?? {
+      id: 'landcover',
+      title: 'The land-cover map does not clearly improve',
+      text: `A classifier that skips the fill agrees with Dynamic World’s labels about as well. Against an earlier network’s fill it is ${signed(nv.diff, 3)} mIoU [${signed(nv.ci95[0], 3)}, ${signed(nv.ci95[1], 3)}] on validation and ${signed(nt.diff, 3)} [${signed(nt.ci95[0], 3)}, ${signed(nt.ci95[1], 3)}] on the test sites.`,
+    },
+  )
   return out
 }
 
@@ -535,7 +548,6 @@ export function mCellText(c: MCell | undefined, digits = 2): string {
 }
 
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six']
-const lower = (s: string) => s[0].toLowerCase() + s.slice(1)
 
 /** Why the Explorer's fill is not the study's: what was tried, what the rule chose, and how it did in regions it never
  *  trained on. From the saved files only. */
@@ -545,7 +557,7 @@ export function laterFillStory(pm: ProgramM | null | undefined): string | null {
   const tried = `After the study, ${COUNT[n] ?? n} other ${n === 1 ? 'way' : 'ways'} of training the same network ${n === 1 ? 'was' : 'were'} tried on the validation sites.`
   const w = pm.candidates.find((c) => c.winner)
   if (!w) return `${tried} None met the rule written down beforehand, so the study’s fill stays.`
-  const head = `${tried} The rule written down beforehand chose one: ${lower(w.recipe)}.`
+  const head = `${tried} The rule written down beforehand chose one: ${uncapital(w.recipe)}.`
   const l = pm.loro
   if (!l || l.status === 'pending' || !l.seeds.length || !isNum(l.mean))
     return `${head} Its check in regions it never trained on is still running, and until then the study’s fill stays the default.`

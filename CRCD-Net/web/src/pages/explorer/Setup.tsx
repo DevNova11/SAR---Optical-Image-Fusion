@@ -1,19 +1,23 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
-import { Disclosure, Stepper } from '../../components/ui'
-import type { Aoi, CkptOption, CompareResult, MethodId, RealPair } from '../../lib/api'
-import { fusionDefaultNote } from '../../lib/checkpoints'
+import { Disclosure, idBreaks } from '../../components/ui'
+import type { Aoi, CkptOption, CompareResult, MethodId, Multidate, NearImage, RealPair } from '../../lib/api'
+import { classifierDefaultNote, fusionDefaultNote } from '../../lib/checkpoints'
 import { useData } from '../../lib/data'
-import { fmtDate, fmtGap, fmtNum, fmtPct, prettyAoi } from '../../lib/format'
+import { daysBetween, fmtDate, fmtGap, fmtNum, fmtPct, prettyAoi } from '../../lib/format'
+import { expectWorth } from '../../lib/multidate'
 import type { Navigate } from '../../lib/router'
-import { shortMethod } from '../../lib/takeaway'
+import { shortMethod, unscored } from '../../lib/takeaway'
 
-/** The model first, then the plain fill it is measured against, then the way around filling. */
-export const METHOD_ORDER: MethodId[] = ['fusion', 'baseline', 'cloud_aware']
+/** The closest fill first, then the study's network and the plain fill both are measured against; last the two ways to a
+ *  map without a fill. */
+export const METHOD_ORDER: MethodId[] = ['multidate', 'fusion', 'baseline', 'cloud_aware', 'updated']
 const METHOD_NOTE: Record<MethodId, string> = {
-  fusion: 'Our trained network uses radar and the visible ground.',
+  multidate: 'Other clear dates of this place, fitted to today.',
+  fusion: 'Our network, from today’s radar and visible ground.',
   baseline: 'Nearby visible pixels are spread into it. No radar.',
   cloud_aware: 'The gap stays. Land cover under it is read from radar.',
+  updated: 'Dynamic World’s maps of other dates, corrected by today’s radar. No image.',
 }
 
 const most = (xs: (number | null | undefined)[]) => {
@@ -45,6 +49,29 @@ export function NoRealClouds({ aoi, sites, failed, navigate }: { aoi: Pick<Aoi, 
   )
 }
 
+/** What a method did in this run, where that is worth knowing: which dates it was built from, and the score it expected
+ *  where there is a measured one to set beside it. */
+export function methodNote(id: MethodId, result: CompareResult | null): string {
+  const r = result?.methods.find((m) => m.method === id)
+  const [refs, near] = [r?.refs ?? [], r?.near ?? []]
+  if (r?.status === 'unavailable' && r.message) return `Not run: ${r.message}.`
+  if (r?.status !== 'ok' || !(refs.length || near.length)) return METHOD_NOTE[id]
+  if (id === 'updated') return `Dynamic World’s maps of ${listDates(refs)}, corrected by today’s radar.`
+  if (near.length) {
+    const shows = `which ${near.length > 1 ? 'show' : 'shows'} ${fmtPct(result?.real?.near_shown)} of the gap`
+    return `From ${listDates(near)}, ${shows}${refs.length ? `, and from ${listDates(refs)}` : ''}. All fitted to today.`
+  }
+  return `From ${listDates(refs)}, fitted to today.${r.expected && !unscored(result) ? ` It expected ${fmtNum(r.expected.psnr, 1)} dB.` : ''}`
+}
+
+/** '1 Feb 2018, 2020 and 2022' when only the year differs, else the full dates. Oldest first. */
+export function listDates(dates: string[]): string {
+  const ds = [...dates].sort()
+  const sameDay = ds.every((d) => d.slice(5) === ds[0].slice(5))
+  const names = ds.map((d, i) => (sameDay && i ? d.slice(0, 4) : fmtDate(d)))
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
 /** The methods to run and, once they have run, their scores: one table to choose from and to read. */
 export function Methods({
   chosen,
@@ -57,7 +84,9 @@ export function Methods({
   colors: Record<string, string>
   result: CompareResult | null
 }) {
-  const of = (id: MethodId) => result?.methods.find((m) => m.method === id && m.status === 'ok')?.scores
+  const ran = (id: MethodId) => result?.methods.find((m) => m.method === id && m.status === 'ok')
+  const of = (id: MethodId) => ran(id)?.scores
+  const blind = unscored(result) // a cloud nobody has seen under: one estimate instead of two scores
   const bestP = most(METHOD_ORDER.map((id) => of(id)?.psnr_hidden))
   const bestM = most(METHOD_ORDER.map((id) => of(id)?.miou_hidden))
   const cell = (v: number | null | undefined, best: number | null, digits: number, none: string) =>
@@ -68,13 +97,23 @@ export function Methods({
         <thead>
           <tr>
             <th scope="col">Ways to handle the gap</th>
-            <th scope="col">{result && 'PSNR, dB'}</th>
-            <th scope="col">{result && 'mIoU'}</th>
+            {blind ? (
+              <th scope="col" colSpan={2}>
+                Expected PSNR, dB
+              </th>
+            ) : (
+              <>
+                <th scope="col">{result && 'PSNR, dB'}</th>
+                <th scope="col">{result && 'mIoU'}</th>
+              </>
+            )}
           </tr>
         </thead>
         {METHOD_ORDER.map((id) => {
           const s = of(id)
           const on = chosen.includes(id)
+          const said = ran(id)?.expected
+          const none = id === 'updated' ? 'no image' : id === 'cloud_aware' ? 'no fill' : '—'
           return (
             <tbody key={id} className={on ? undefined : 'off'}>
               <tr>
@@ -89,13 +128,19 @@ export function Methods({
                     </b>
                   </button>
                 </th>
-                <td>{result && s && cell(s.psnr_hidden, bestP, 2, 'no fill')}</td>
-                <td>{result && s && cell(s.miou_hidden, bestM, 3, '—')}</td>
+                {blind ? (
+                  <td colSpan={2}>{said ? <b>{`${fmtNum(said.psnr, 1)} ± ${fmtNum(said.margin, 1)}`}</b> : s && <span className="none">{none === '—' ? 'no estimate' : none}</span>}</td>
+                ) : (
+                  <>
+                    <td>{result && s && cell(s.psnr_hidden, bestP, 2, none)}</td>
+                    <td>{result && s && cell(s.miou_hidden, bestM, 3, '—')}</td>
+                  </>
+                )}
               </tr>
               {/* a row of its own, so that it runs on under the scores; a click on it is a click on the box above */}
               <tr className="method-note" onClick={() => onToggle(id)}>
                 <td colSpan={3} id={`method-${id}`}>
-                  {METHOD_NOTE[id]}
+                  {methodNote(id, result)}
                 </td>
               </tr>
             </tbody>
@@ -107,24 +152,58 @@ export function Methods({
   )
 }
 
-/** What the two scores in the table are, said once, after the first run. */
-export function ScoreNote({ real }: { real: boolean }) {
+/** What the numbers in the table are, said once, after the first run. The updated map is checked against the product it
+ *  was made from, which has to be said wherever its score stands beside the others. */
+export function ScoreNote({ result, md }: { result: CompareResult; md?: Multidate | null }) {
+  const updated = result.methods.some((m) => m.method === 'updated' && m.status === 'ok')
+  if (unscored(result))
+    return result.methods.some((m) => m.expected) ? (
+      <p className="field-hint">
+        <b>Expected PSNR</b> is how close the multi‑date fill thinks it comes, told from how well it matches the ground that is still visible.
+        Higher is better. {expectWorth(md, result.methods.some((m) => !!m.near?.length))}
+      </p>
+    ) : null
   return (
     <p className="field-hint">
-      <b>PSNR</b> is how close the fill comes to {real ? 'the clear image' : 'the true image'}. <b>mIoU</b>, from 0 to 1, is how well the
+      <b>PSNR</b> is how close the fill comes to {result.mode === 'real' ? 'the clear image' : 'the true image'}. <b>mIoU</b>, from 0 to 1, is how well the
       land‑cover map agrees with Dynamic World, which is not ground truth. Both count hidden pixels only, and higher is better.
+      {updated && ' The updated map starts from Dynamic World itself, so part of its mIoU is that product agreeing with its own maps of other dates.'}
     </p>
   )
 }
 
-/** What the chosen real cloud hides, and which clear image it is checked against. */
+/** The images taken a few days from a cloudy one, each with what is known of it: 'clear' or its share under cloud. */
+export function NearImages({ near, of }: { near: NearImage[]; of: string }) {
+  return near.map((n, i) => (
+    <Fragment key={n.t}>
+      {i > 0 && (i === near.length - 1 ? ' and ' : ', ')}
+      <b>{fmtDate(n.t)}</b> ({n.hide <= 0.02 ? 'clear' : `${fmtPct(n.hide)} under cloud`}, {fmtGap(daysBetween(of, n.t))})
+    </Fragment>
+  ))
+}
+
+/** What the chosen real cloud hides, and which clear image it is checked against, or which images help to fill it. */
 export function RealPairFacts({ pair }: { pair: RealPair }) {
   return (
     <p className="field-hint">
       <b>{fmtPct(pair.hide)} of the scene is hidden:</b> cloud {fmtPct(pair.cloud)}, shadow {fmtPct(pair.shadow)}, and a margin around
-      them. The fills are checked against {pair.t_ref ? <b>{fmtDate(pair.t_ref)}</b> : 'an unknown date'}, a clear image{' '}
-      {fmtGap(pair.gap_days)}. Whatever changed in between counts against every method, so compare them with each other.
-      {pair.labels === false && ' That date has no Dynamic World labels, so land cover is not scored.'}
+      them.{' '}
+      {pair.t_ref ? (
+        <>
+          The fills are checked against <b>{fmtDate(pair.t_ref)}</b>, a clear image {fmtGap(pair.gap_days)}. Whatever changed in between counts
+          against every method, so compare them with each other.
+          {pair.labels === false && ' That date has no Dynamic World labels, so land cover is not scored.'}
+        </>
+      ) : (
+        <>
+          {!!pair.near?.length && (
+            <>
+              The multi‑date fill is also given <NearImages near={pair.near} of={pair.t} />.{' '}
+            </>
+          )}
+          No image is kept back to check the fills against, so they are not scored. The multi‑date fill says how close it expects to be.
+        </>
+      )}
     </p>
   )
 }
@@ -145,26 +224,14 @@ export interface Choice {
   classifier: string
 }
 
-/** Which cloud shape and which trained weights: useful to repeat a result, not needed for a first run. */
-export function MoreSettings({
-  seed,
-  setSeed,
-  ckpt,
-  setCkpt,
-}: {
-  /** null: a real cloud has no shape to choose */
-  seed: number | null
-  setSeed: (v: number) => void
-  ckpt: Choice
-  setCkpt: (c: Choice) => void
-}) {
+/** Which trained weights: useful to repeat a result, not needed for a first run. */
+export function MoreSettings({ ckpt, setCkpt }: { ckpt: Choice; setCkpt: (c: Choice) => void }) {
   const { meta } = useData()
   const m = meta.data
   if (!m) return null
   return (
-    <Disclosure bare summary={seed === null ? 'Model weights' : 'Cloud shape and model weights'}>
+    <Disclosure bare summary="Model weights">
       <div className="stack gap-16">
-        {seed !== null && <Stepper label="Cloud shape" value={seed} min={0} max={m.seed_max} onChange={setSeed} />}
         {(['fusion', 'classifier'] as const).map((k) => {
           const g = m.checkpoints[k]
           const def = g.options.find((o) => o.path === g.default)
@@ -184,11 +251,13 @@ export function MoreSettings({
                   </optgroup>
                 ))}
               </select>
-              {path && <span className="id fine muted">{path}</span>}
+              {path && <span className="id fine muted">{idBreaks(path)}</span>}
             </label>
           )
         })}
-        <p className="field-hint">{fusionDefaultNote(m.checkpoints.fusion)}</p>
+        <p className="field-hint">
+          {fusionDefaultNote(m.checkpoints.fusion)} {classifierDefaultNote(m.checkpoints.classifier)}
+        </p>
       </div>
     </Disclosure>
   )

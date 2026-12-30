@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 /* One tooltip for the whole app. Its content lives outside React's tree of charts, so moving the pointer over a chart
@@ -7,6 +7,7 @@ interface Tip {
   content: ReactNode
 }
 let tip: Tip | null = null
+let mark: Element | null = null // what the tip belongs to
 let box: HTMLDivElement | null = null
 let at = { x: 0, y: 0 }
 const listeners = new Set<() => void>()
@@ -22,8 +23,9 @@ function move(x: number, y: number) {
   box.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
 }
 
-function show(e: { clientX: number; clientY: number }, content: ReactNode) {
+function show(e: { clientX: number; clientY: number; currentTarget?: unknown }, content: ReactNode) {
   tip = { content }
+  mark = e.currentTarget instanceof Element ? e.currentTarget : null
   emit()
   move(e.clientX, e.clientY)
 }
@@ -59,6 +61,17 @@ export function TooltipHost() {
     },
     () => tip,
   )
+  // a mark can leave the page under a resting pointer, without a word: on the way back to another page, or in a fold
+  // closed from the keyboard
+  const open = !!t
+  useEffect(() => {
+    if (!open) return
+    const watch = new MutationObserver(() => {
+      if (mark && !mark.isConnected) hide()
+    })
+    watch.observe(document.body, { childList: true, subtree: true })
+    return () => watch.disconnect()
+  }, [open])
   if (!t) return null
   return createPortal(
     <div

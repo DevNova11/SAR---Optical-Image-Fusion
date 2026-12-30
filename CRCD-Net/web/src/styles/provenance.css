@@ -113,10 +113,29 @@
   line-height: 1.5;
 }
 
+/* the place on every date, in order; the first date of the new class is marked */
 .crops {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 14px 10px;
+}
+
+.crops li {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  font-size: var(--fine);
+  line-height: 1.4;
+}
+
+.crops li > b {
+  margin-top: 5px;
+  font-weight: 640;
+}
+
+.crops .turn .tile-img {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
 }
 
 .crop {
@@ -130,77 +149,61 @@
   outline: 1px solid #171815;
 }
 
-.scores {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.scores caption {
-  padding-bottom: 6px;
-  color: var(--ink-2);
-  font-size: var(--small);
-  text-align: left;
-}
-
-.scores th,
-.scores td {
-  padding: 4px 0;
-  font-weight: 440;
-  text-align: left;
-}
-
-.scores th {
-  width: 48%;
-}
-
-.scores td:last-child {
-  width: 46px;
-  text-align: right;
-}
-
 /* a share as a thin bar of ink on its track, beside its number */
 td.bar i {
   display: block;
   height: 7px;
+  margin-top: 8px;
   background: var(--ink);
 }
 
-.scores td.bar {
-  background: linear-gradient(var(--shade), var(--shade)) center / 100% 7px no-repeat;
-}
-
-.stages td.bar {
+.bars td.bar {
   width: 204px;
+  min-width: 72px;
   padding-right: 14px;
 }
 
-.stages td.bar i {
-  margin-top: 9px;
+/* what a step does is a sentence: it keeps a readable line, and the heads of the numbers wrap instead */
+@media (max-width: 1000px) {
+  .steps tbody th {
+    min-width: 190px;
+  }
+
+  .steps thead .num {
+    max-width: 124px;
+    white-space: normal;
+    text-wrap: balance;
+  }
 }
 
-.hot h4 {
-  margin-bottom: 8px;
-  font-size: 16px;
-  font-weight: 640;
+/* small tables side by side, as many as fit: a name and its numbers stay close */
+.measured {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 30px clamp(32px, 4vw, 60px);
+  align-items: start;
 }
 
-.traj {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.measured .table th,
+.measured .table td {
+  padding-top: 7px;
+  padding-bottom: 7px;
 }
 
-.traj small {
-  display: block;
-  color: var(--ink-2);
-  font-size: var(--fine);
+.measured .bars td.bar {
+  width: 44%;
 }
 
-.traj + .note {
+/* a row's name may take two lines, its numbers never */
+.tally.wraps tbody th {
+  white-space: normal;
+}
+
+.tally.wraps tr > * + * {
+  padding-left: 18px;
+}
+
+.tally.wraps + .field-hint {
   margin-top: 8px;
 }
 
@@ -221,5 +224,25 @@ td.bar i {
 
   .hotspots .table .link {
     white-space: normal;
+  }
+
+  /* no room for the bars: their numbers stand beside them */
+  .steps tbody th {
+    min-width: 104px;
+  }
+
+  .steps td.bar {
+    width: 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .steps td.bar i {
+    display: none;
+  }
+
+  .steps thead .num {
+    max-width: 88px;
   }
 }

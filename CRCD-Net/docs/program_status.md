@@ -1,6 +1,6 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-29 15:07. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2026-12-30 07:03. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
 > **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints matched after the run. Two scripts have since got one optional flag each (`docs/claims.md`, section P).
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
@@ -55,7 +55,9 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
-- **29 Dec 06:23: nothing is running; every queued job is done (86 of 86, none failed).** The third LORO seed of v2 finished at 06:15 and is logged (stage summary below). No further run is planned.
+- **30 Dec 07:03: nothing is running and nothing is queued.** The last training, one run of the second classifier recipe on all 25 training sites, finished on 30 Dec at 04:29 and supplies half of the reading on the Provenance page (stage summary below).
+- (superseded 30 Dec 07:03) **29 Dec 20:44: nothing is running and nothing is queued.** The one training of this evening, a network on top of the multi-date fill, finished at 18:49 and was not adopted (stage summary below).
+- (superseded 29 Dec 20:44) **29 Dec 06:23: nothing is running; every queued job is done (86 of 86, none failed).** The third LORO seed of v2 finished at 06:15 and is logged (stage summary below). No further run is planned.
 - (superseded 29 Dec 06:15) **28 Dec 15:02: a third LORO seed of the v2 recipe is training (descriptive; changes no decision).** `train_loro_v2_<region>_s2`, two at a time from 15:01 (east_coast, gulf), then northwest + deccan_south, then tn_coast + western_ghats; about 4.5–5.3 h each, so all 6 by about 06:00–07:00 on 29 Dec, then evals, `agg`, `stats` and `loro_vs_v2_s2` (about 30 min). State at 23:26: east_coast (19:41) and gulf (19:49) done; northwest and deccan_south past iteration 1700 of 3000, slower (about 7 s/it against 5.5; the CPU ran at 74 % of its rated speed at 21:20, results unaffected), so then expected about 07:30. At 23:57 northwest was at iteration 2050 and deccan_south at 1950, about 7.2 s/it, so all 6 are now expected between about 07:00 and 08:00, and the scores within the hour after. At 00:59 northwest finished, stopped early by its own patience rule at iteration 2750 (not a crash; experiments.md section M), and tn_coast started. Expectation written 15:00 (experiments.md section M): v2 s2 − Stage A recipe −0.10 to +0.20 dB, most likely about +0.05. The web app reads LORO seeds 0 and 1 only, so its decision and default cannot move. Keep-awake hold and the throttling opt-out run until about 13:00 on 29 Dec; on the charger.
 - (superseded 28 Dec 15:02) **28 Dec 11:55: nothing is running; every queued job is done (71 of 71, none failed).** v2 seed 2 (descriptive) is in and logged (stage summary below); program M is complete. The workers wait idle and exit after 30 h with nothing to do.
 - (superseded 28 Dec 11:55) **28 Dec 08:53: program M is decided. v2 was kept and is the web app's default fill. v2 seed 2 (descriptive only) is training.** LORO seed 1, v2 − Stage A recipe: −0.027 dB [−0.105, +0.086], noise; seed mean with seed 0 +0.049 dB ≥ −0.10, kept (claims.md S8, experiments.md section M; stage summary below).
@@ -153,6 +155,30 @@ python -I -u program/run_jobs.py
   - Stage D: leave-one-region-out folds and evaluator, stress tests, ensemble uncertainty.
   - Their job plans are queued here once reviewed.
 
+
+## Stage summary: where a place changed, measured and rebuilt, and a round over the whole web app (2026-12-30 07:03; post hoc, val and training sites only; details in experiments.md sections V to AB, claims.md sections V to X)
+1. The rules behind the Provenance page were checked for the first time: on the val sites 15% of the ground they marked had changed on Dynamic World's maps. The new reading (`provenance/change_story.py`) turns the classifier's maps of all dates and both images into a likelihood. At its default of 30%, 74% of what it shows had changed, and it finds 27% of all change. It shows where to look, not how much changed.
+2. In regions its networks never saw, 45% is right. New built-up ground is the kind to believe there (63%), swaps between farmland and forest the kind to doubt (28%). Swaps are now a kind of their own with a checkbox; areas from outside the study start without them.
+3. The likelihood comes from two classifier recipes averaged. The second one was adopted by terms set before val was read (right 74% against 64% with the first alone). Most of that step rests on one site with few pixels to judge, and in new regions it is a draw.
+4. Tried for land cover and dropped: soft targets, averaged weights, varied light, pairs of dates, fitting to the scene, one light for all dates. Three runs averaged gain 0.004 to 0.007 mIoU, below the 0.01 that counts. The class-balanced recipe stays; trained without their region it beats the study's classifier on 20 of 25 sites.
+5. New: a map of where a land-cover map is likely wrong (`semantics/sureness.py`). It kept its word on val for three of five ways under a drawn cloud, and under real clouds for the updated map only. It is drawn there and nowhere else. The same for the fill itself was not good enough to build.
+6. Two dates from different seasons differ on 12.2% of the ground, from the same season on 7.7%. *Any area* therefore keeps to one day of the year, and the pages say when seasons differ.
+7. Web app, new: *Finding change* on Evaluation, *What changed, and since when* on Home, the images behind the multi-date fill, the class or likelihood under the pointer, Blink, a choice of picture for both sides of the divider, keys on the maps, pages that print, a GeoTIFF of the change reading. Back, forward and reload return to the place on the page. Changes of class that fit no kind are now drawn on Change as "other change".
+8. Faster: the app uses half of the processor instead of 2 threads (`CRCD_WEB_THREADS`), with the same maps. Five ways to fill a gap took 7.3 s on this computer and take 4.5 s.
+9. Tests: all 825 Python tests pass, as do 274 front-end tests, the type check and the build. Every page was used through scripts at 1440 and 390 px and looked at from 768 to 2560 px. The axe-core rules for WCAG 2.2 A and AA find nothing broken in either theme. A copy of what a clone would hold was run from scratch: every page works there, with three demo sites and two early networks.
+10. The test split was not used, and nothing was downloaded. Two files were deleted without the user's word: my own output of a two-step trial (`logs/soft/trial.json`, `semantics/weights/soft/trial.pt`). Committed and pushed 2026-12-30 07:49 (user: "yes").
+
+## Stage summary: a fill from other dates, and the web app around it (2026-12-29 20:44; post hoc, val and training sites only; details in experiments.md section T, claims.md section U)
+1. New: `fusion/multidate.py`. A regression fitted inside each scene, without trained weights, predicts the hidden pixels from the other dates of the place and today's radar. On the 24 val scenes at 25% cloud it is 6.60 dB above the Gaussian fill [4.51, 8.66] and 5.92 dB above the study's fill [3.81, 7.79]. It uses more information than the study's fill, so this is no verdict on the study's network.
+2. Under 24 real clouds it leads by 4.81 dB (Gaussian) and 4.11 dB (the study's fill). When the other dates are cloudy too, +5.55 dB are left with 25% of each hidden and +3.27 dB with 60%.
+3. A trained network on top (4.17 M weights, one run) adds 0.11 dB. Not adopted.
+4. An image taken within ten days, cloudy or not, adds 3.04 dB on the ground it shows. All of them at once beat the clearest alone by 0.84 and 1.04 dB, but that rests on 4 images at 2 places. My first decision, the clearest only, rested on one image and was wrong; it is withdrawn in the log.
+5. The fill says how close it expects to come: under drawn clouds 1.04 dB off on average, 23 of 24 scenes within 2.5 dB. Under real clouds this cannot be checked.
+6. Land cover under the gap, agreement with Dynamic World: 0.716 mIoU after the fill against 0.472 with the gap left open (class-balanced classifier, chosen on val). Under real clouds 0.660 against 0.383, only suggestive: it leads on 4 of 6 sites.
+7. New: the updated map (`semantics/updated_map.py`), Dynamic World's maps of other dates corrected by today's readings: 0.826 and, under real clouds, 0.853. With dates from both sides of the image it is no better than the old maps alone. Both it and the fill miss new buildings under a cloud: the map after the fill finds 24% of the new built-up ground, 62% on the true image.
+8. Web app: the Explorer fills five ways, under drawn or real clouds. Any area can fetch the newest cloudy image with the images of the days around it. Home shows the fill under a divider. Evaluation has the new results with their limits. On a phone, the names of a table's rows stay in place while it scrolls. The documents, the paper drafts and both diagrams are up to date.
+9. Tests: all 733 Python tests pass (20:47; one of them still expected the withdrawn decision of line 4 and was corrected), as do 206 front-end tests, the type check and the build. Every page was used through scripts at 1440 and 390 px, without an error.
+10. The test split was not used. The Earth Engine part of the newest-image search has only run against stand-ins, never for real. Nothing since `1bd48475` was committed then; pushed with the stage above on 2026-12-30.
 
 ## Stage summary: web app redesigned, repository sorted (2026-12-29 15:07; no model or saved score changed; details in docs/webapp.md)
 1. The web app has a new design on all six pages, with only the information each page needs. The look is recorded in `web/DESIGN.md`.
@@ -467,7 +493,17 @@ python -I -u program/run_jobs.py
 9. Lost time: Windows Update restart (~6 h), battery suspend (~15 h), idle at the barrier (~2.5 h).
 10. Stage A relaunched 04:33 on 25 Nov: rung 0, then Stage B, then the rest of Stage A.
 
-## Next (as of 2026-12-28 14:59)
+## Next (as of 2026-12-30 07:03)
+- **Pushed 2026-12-29 15:26** (user: "push till now"): local `1bd48475` = GitHub `ml-change-detection` `0be3a9f`. The two stages after it: committed and pushed 2026-12-30 07:49 (user: "yes"); the hashes are in the git log.
+- **The user's word came 2026-12-30 07:49 ("the things that are waiting for me, proceed")** for the downloads from Earth Engine: a first real run of the newest-image search; real cloudy scenes for the training sites; more training sites or short-wave infrared bands, which would probably do more for land cover in new regions than another recipe.
+- Still the user's call: the `stats.verdict` minimum-AOI floor; two near-duplicate live areas; the leftovers in `docs/proposals/deletion_candidates.md`; merging `helper/dashboard-docs`. The Word report gets the new results (same message).
+
+## Next (as of 2026-12-29 20:44; superseded 2026-12-30 07:03)
+- **Pushed 2026-12-29 15:26** (user: "push till now"): local `1bd48475` = GitHub `ml-change-detection` `0be3a9f`. Everything after it, the stage above, is on this computer only.
+- Needs the user's word, because it downloads from Earth Engine: a first real run of the newest-image search, and real cloudy scenes for the training sites, which would test the fill under real clouds at more than 6 sites.
+- Still the user's call: the `stats.verdict` minimum-AOI floor; two near-duplicate live areas; the leftovers in `docs/proposals/deletion_candidates.md`; merging `helper/dashboard-docs`.
+
+## Next (as of 2026-12-28 14:59; superseded 2026-12-29)
 - Program M is complete: v2 chosen (21 Dec), kept by the LORO rule and made the web default (28 Dec 08:47), seed 2 logged (28 Dec 11:55). Since 15:01 a third LORO seed of the v2 recipe is training (Running, above).
 - **Committed and pushed 2026-12-28** (user: "push till now", twice): 11:21, local `d256bec9` = GitHub `ml-change-detection` `5853f2a` (program M decision, web default, queue tools); 12:28, local `0b2d4b15` = GitHub `02000bf` (v2 seed 2 logged, claims softened; 47 files, checked file by file against the local commit). Weights, `data/`, `web_cache/` and `figures/` stay local. Third push, 23:26 (user: "push till now"): the edits since then, the 15 queued LORO seed-2 jobs and the logs of its two finished trainings; the logs of runs still training are left out.
 - Still the user's call: the `stats.verdict` minimum-AOI floor (below); Windows Update and Defender (left alone); the power mode while plugged in (changed for the runs; it was Best power efficiency); two `.tmp` folders in `web_cache/change/` and `web_cache/` not being git-ignored; two near-duplicate live areas; about 534 MB of `.stopped_*` weight copies; merging `helper/dashboard-docs`.

@@ -121,7 +121,7 @@
   color: var(--ink);
 }
 
-/* boxed only where something limits what the results mean: never evaluated, outside the study, failed */
+/* boxed only where something limits what the results mean: outside the study, failed */
 .callout,
 .notice {
   display: flex;

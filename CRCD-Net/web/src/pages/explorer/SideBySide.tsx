@@ -1,19 +1,20 @@
 import { Download } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { CompositionBars, GroupedBars } from '../../components/charts'
 import { FadeImg } from '../../components/ImageTile'
-import { ClassLegend, Disclosure } from '../../components/ui'
-import type { CompareResult, MethodResult } from '../../lib/api'
+import { ClassLegend, Disclosure, TableWrap } from '../../components/ui'
+import { layerUrl, realLayerUrl, type CompareResult, type MethodResult } from '../../lib/api'
 import { checkpointName } from '../../lib/checkpoints'
 import { useData } from '../../lib/data'
-import { fmtDate, fmtGap, fmtNum, fmtPct, fmtSeconds } from '../../lib/format'
+import { capital, daysBetween, fmtDate, fmtFar, fmtGap, fmtNum, fmtPct, fmtSeconds } from '../../lib/format'
 import { useKeyedOut } from '../../lib/keyout'
-import { rankMethods, shortMethod } from '../../lib/takeaway'
+import { madeFrom } from '../../lib/layers'
+import { rankMethods, shortMethod, sureClaim, unscored } from '../../lib/takeaway'
 import { METHOD_ORDER } from './Setup'
 
 /** One small print of the sheet; pressing it puts the picture in the large print above. */
-function Cell({ src, label, id, shown, onShow, pixels, checks }: { src?: string | null; label: string; id: string; shown: string; onShow: (id: string) => void; pixels?: boolean; checks?: boolean }) {
-  if (!src) return <span className="sheet-none">not made</span>
+function Cell({ src, label, id, shown, onShow, pixels, checks, none = 'not made' }: { src?: string | null; label: string; id: string; shown: string; onShow: (id: string) => void; pixels?: boolean; checks?: boolean; none?: string }) {
+  if (!src) return <span className="sheet-none">{none}</span>
   return (
     <button type="button" className="sheet-cell" aria-pressed={shown === id} title="Show it large" onClick={() => onShow(id)}>
       <span className={`tile-img${checks ? ' checks' : ''}`}>
@@ -38,12 +39,33 @@ function Agreement({ r, ...rest }: { r: MethodResult; shown: string; onShow: (id
   )
 }
 
-/** Everything one run made, as a contact sheet: a column per method beside the reference, a row per product. */
+/** The key of a doubt map. On the map itself it carries its title; in the sheet a heading stands over it. */
+export function DoubtLegend({ steps, titled }: { steps: { label: string; color: string }[]; titled?: boolean }) {
+  return (
+    <>
+      {titled && (
+        <b className="map-key-title" aria-hidden>
+          Chance it is wrong
+        </b>
+      )}
+      <ClassLegend label="Chance that the class is wrong" classes={steps.map((s) => ({ name: s.label, color: s.color }))} />
+    </>
+  )
+}
+
+/** Everything one run made, as a contact sheet: a column per method beside the reference, a row per product. Without a
+ *  reference the cloudy image stands there, and the clearest image of the same days, if one was used. */
 export function SideBySide({ result, colors, shown, onShow }: { result: CompareResult; colors: Record<string, string>; shown: string; onShow: (id: string) => void }) {
   const { meta } = useData()
   const classes = meta.data?.classes ?? []
   const ok = METHOD_ORDER.flatMap((id) => result.methods.filter((m) => m.method === id && m.status === 'ok'))
   const real = result.mode === 'real' ? result.real : undefined
+  const blind = unscored(result)
+  const { aoi, date } = result.settings
+  const near = blind ? real?.near?.[0] : undefined
+  const agrees = ok.some((r) => r.images.agreement)
+  const doubts = ok.filter((r) => r.images.doubt)
+  const sure = doubts.length ? sureClaim(doubts[0]) : null
   const cell = { shown, onShow }
   const head = (name: string, color?: string, note?: ReactNode) => (
     <th scope="col">
@@ -59,7 +81,9 @@ export function SideBySide({ result, colors, shown, onShow }: { result: CompareR
       <div className="section-head">
         <div>
           <h2 id="side-by-side">Side by side</h2>
-          <p>Choose any picture to see it large. The cloud is outlined in white.</p>
+          <p>
+            <span className="off-paper">Choose any picture to see it large. </span>The cloud is outlined in white.
+          </p>
         </div>
         <a className="btn small" href={`/api/web/compare/${result.key}/download.zip`} download>
           <Download size={16} strokeWidth={2.2} aria-hidden />
@@ -69,11 +93,14 @@ export function SideBySide({ result, colors, shown, onShow }: { result: CompareR
       <Notices result={result} />
       <div className="sheet">
         <div className="table-wrap">
-          <table className="sheet-table">
+          <table className="sheet-table" style={{ '--cols': 1 + (near ? 1 : 0) + ok.length } as CSSProperties}>
             <thead>
               <tr>
                 <td />
-                {head('Reference', undefined, real ? `${real.t_ref ? fmtDate(real.t_ref) : 'another date'}, ${fmtGap(real.gap_days)}` : 'never shown to the methods')}
+                {blind
+                  ? head('Cloudy image', undefined, fmtDate(date))
+                  : head('Reference', undefined, real?.t_ref ? `${fmtDate(real.t_ref)}, ${fmtGap(real.gap_days)}` : 'never shown to the methods')}
+                {near && head(capital(fmtGap(daysBetween(date, near.t))), undefined, fmtDate(near.t))}
                 {ok.map((r) => (
                   <th scope="col" key={r.method}>
                     <span className="series">
@@ -88,12 +115,23 @@ export function SideBySide({ result, colors, shown, onShow }: { result: CompareR
               <tr>
                 <th scope="row">Image</th>
                 <td>
-                  <Cell src={result.reference.true_optical} id="cmp:true" label={real ? 'The clear image' : 'The true image without cloud'} {...cell} />
+                  {blind ? (
+                    <Cell src={result.reference.input_cloudy} id="cmp:cloud" label="The cloudy image" {...cell} />
+                  ) : (
+                    <Cell src={result.reference.true_optical} id="cmp:true" label={real ? 'The clear image' : 'The true image without cloud'} {...cell} />
+                  )}
                 </td>
+                {near && (
+                  <td>
+                    <Cell src={realLayerUrl(aoi, date, `near-${near.t}`)} id={`real:near-${near.t}`} label={`The image of ${fmtDate(near.t)}, which the multi‑date fill was given`} {...cell} />
+                  </td>
+                )}
                 {ok.map((r) => (
                   <td key={r.method}>
                     {r.images.filled ? (
                       <Cell src={r.images.filled} id={`cmp:fill:${r.method}`} label={`${shortMethod(r.method)}: the filled image`} {...cell} />
+                    ) : r.method === 'updated' ? (
+                      <span className="sheet-none">only a map</span>
                     ) : (
                       <Cell src={result.reference.input_cloudy} id="cmp:cloud" label="Not filled: the cloudy image the classifier reads" {...cell} />
                     )}
@@ -109,13 +147,18 @@ export function SideBySide({ result, colors, shown, onShow }: { result: CompareR
                     <span className="sheet-none">no labels for this date</span>
                   )}
                 </td>
+                {near && (
+                  <td>
+                    <span className="sheet-none">not mapped</span>
+                  </td>
+                )}
                 {ok.map((r) => (
                   <td key={r.method}>
                     <Cell src={r.images.landcover} id={`cmp:lc:${r.method}`} label={`${shortMethod(r.method)}: land-cover map`} pixels checks {...cell} />
                   </td>
                 ))}
               </tr>
-              {ok.some((r) => r.images.agreement) && (
+              {agrees && (
                 <tr>
                   <th scope="row">
                     Agreement
@@ -131,34 +174,97 @@ export function SideBySide({ result, colors, shown, onShow }: { result: CompareR
                   ))}
                 </tr>
               )}
+              {doubts.length > 0 && (
+                <tr>
+                  <th scope="row">
+                    Doubt
+                    <small>where the map may be wrong</small>
+                  </th>
+                  <td>
+                    <span className="sheet-none">&nbsp;</span>
+                  </td>
+                  {near && (
+                    <td>
+                      <span className="sheet-none">&nbsp;</span>
+                    </td>
+                  )}
+                  {ok.map((r) => (
+                    <td key={r.method}>
+                      <Cell src={r.images.doubt} id={`cmp:doubt:${r.method}`} label={`${shortMethod(r.method)}: darker where its land cover is likelier to be wrong`} none="no estimate" pixels checks {...cell} />
+                    </td>
+                  ))}
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         <div className="sheet-key">
           <h3>Land cover</h3>
           <ClassLegend classes={classes} blank="No data, or no confident label" />
-          <h3>Agreement</h3>
-          <ul className="legend">
-            <li>
-              <i className="swatch" style={{ background: '#33bf59' }} aria-hidden /> Agrees
-            </li>
-            <li>
-              <i className="swatch" style={{ background: '#d93333' }} aria-hidden /> Disagrees
-            </li>
-            <li>
-              <i className="swatch blank" aria-hidden /> Not scored
-            </li>
-          </ul>
+          {agrees && (
+            <>
+              <h3>Agreement</h3>
+              <ul className="legend">
+                <li>
+                  <i className="swatch" style={{ background: '#33bf59' }} aria-hidden /> Agrees
+                </li>
+                <li>
+                  <i className="swatch" style={{ background: '#d93333' }} aria-hidden /> Disagrees
+                </li>
+                <li>
+                  <i className="swatch blank" aria-hidden /> Not scored
+                </li>
+              </ul>
+            </>
+          )}
+          {doubts.length > 0 && (
+            <>
+              <h3>Chance that the class is wrong</h3>
+              <div className="stack gap-8">
+                <DoubtLegend steps={meta.data?.doubt ?? []} />
+                {sure && <p className="note">{sure}</p>}
+                {doubts.length < ok.length && <p className="note">No estimate is drawn where it did not hold up on the validation sites.</p>}
+              </div>
+            </>
+          )}
         </div>
       </div>
+      <MadeFrom result={result} {...cell} />
       <Details result={result} colors={colors} />
     </section>
   )
 }
 
-/** A method that did not run, or ran with a remark, says so in its own words. */
+/** The images behind the multi-date fill, oldest first, those of the same days among them. Shown large, a date stands
+ *  against the fill, so one can see what came from where. */
+function MadeFrom({ result, shown, onShow }: { result: CompareResult; shown: string; onShow: (id: string) => void }) {
+  const { aoi, date } = result.settings
+  const { near, far } = madeFrom(result)
+  const prints = [
+    ...near.map((d) => ({ d, id: `real:near-${d}`, src: realLayerUrl(aoi, date, `near-${d}`) })),
+    ...far.map((d) => ({ d, id: `date:${d}`, src: layerUrl(aoi, d, 's2_rgb') })),
+  ].sort((a, b) => a.d.localeCompare(b.d))
+  if (!prints.length) return null
+  return (
+    <div className="sheet-from">
+      <h3 id="made-from">What the multi‑date fill is made from</h3>
+      <p className="note">The ground under the cloud comes from these dates, fitted to what is still visible on {fmtDate(date)}. Each is drawn with its own contrast.</p>
+      <ul aria-labelledby="made-from">
+        {prints.map(({ d, id, src }) => (
+          <li key={id}>
+            <Cell src={src} id={id} label={`The image of ${fmtDate(d)}, which the multi‑date fill was given`} shown={shown} onShow={onShow} />
+            <b>{fmtDate(d)}</b> <small>{fmtFar(daysBetween(date, d))}</small>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** A method that failed, or ran with a remark, says so in its own words. Why one could not run at all stands in its row
+ *  of the table above. */
 function Notices({ result }: { result: CompareResult }) {
-  const rows = result.methods.filter((m) => m.status !== 'ok' || m.message)
+  const rows = result.methods.filter((m) => m.status === 'error' || (m.status === 'ok' && m.message))
   if (!rows.length) return null
   return (
     <div className="stack gap-8 sheet-notices">
@@ -166,7 +272,7 @@ function Notices({ result }: { result: CompareResult }) {
         <div key={m.method} className="notice" role={m.status === 'ok' ? undefined : 'status'}>
           <span>
             <b>{shortMethod(m.method)}</b>
-            {m.status === 'ok' ? ': ' : m.status === 'error' ? ' failed: ' : ' is not available: '}
+            {m.status === 'ok' ? ': ' : ' failed: '}
             {m.message}
           </span>
         </div>
@@ -180,7 +286,32 @@ function Details({ result, colors }: { result: CompareResult; colors: Record<str
   const classes = meta.data?.classes ?? []
   const real = result.mode === 'real' ? result.real : undefined
   const best = rankMethods(result.methods)[0]?.method
-  const scored = METHOD_ORDER.flatMap((id) => result.methods.filter((m) => m.method === id && m.status === 'ok' && m.scores.iou_hidden))
+  const ran = METHOD_ORDER.flatMap((id) => result.methods.filter((m) => m.method === id && m.status === 'ok'))
+  const scored = ran.filter((m) => m.scores.iou_hidden)
+  const weights = (
+    <p className="note">
+      {result.settings.fusion_ckpt && <>Fill model: {checkpointName(meta.data?.checkpoints.fusion, result.settings.fusion_ckpt, 'fusion')}. </>}
+      Classifier: {checkpointName(meta.data?.checkpoints.classifier, result.settings.classifier_ckpt, 'classifier')}.
+    </p>
+  )
+  if (unscored(result))
+    return (
+      <div className="sheet-more">
+        <Disclosure summary="What each map puts under the cloud" note="class shares, not checked">
+          <CompositionBars
+            ariaLabel="Class shares on the hidden pixels, for each method"
+            classes={classes}
+            rows={ran.map((m) => ({ name: shortMethod(m.method), values: m.scores.fractions_hidden }))}
+          />
+        </Disclosure>
+        <Disclosure summary="About this run" note="the weights, and what is not known">
+          <div className="stack gap-8 sheet-notes">
+            {weights}
+            <p className="note">{result.disclaimer}</p>
+          </div>
+        </Disclosure>
+      </div>
+    )
   return (
     <div className="sheet-more">
       {scored.length > 0 && classes.length > 0 && (
@@ -210,7 +341,7 @@ function Details({ result, colors }: { result: CompareResult; colors: Record<str
         </Disclosure>
       )}
       <Disclosure summary="All scores" note="and the weights behind them">
-        <div className="table-wrap">
+        <TableWrap label="All scores">
           <table className="table">
             <thead>
               <tr>
@@ -234,7 +365,7 @@ function Details({ result, colors }: { result: CompareResult; colors: Record<str
                       {m.method === best && <span className="sr-only">(best agreement)</span>}
                     </span>
                   </th>
-                  <td className="num">{m.scores.psnr_hidden === null ? 'no fill' : fmtNum(m.scores.psnr_hidden, 2)}</td>
+                  <td className="num">{m.scores.psnr_hidden === null ? (m.method === 'updated' ? 'no image' : 'no fill') : fmtNum(m.scores.psnr_hidden, 2)}</td>
                   <td className="num">{fmtNum(m.scores.rmse_hidden, 4)}</td>
                   <td className="num">{fmtNum(m.scores.miou_hidden, 3)}</td>
                   <td className="num">{fmtPct(m.scores.agree_hidden, 1)}</td>
@@ -245,7 +376,7 @@ function Details({ result, colors }: { result: CompareResult; colors: Record<str
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
         <div className="stack gap-8 sheet-notes">
           <p className="note">
             {fmtPct(result.scene.hidden_fraction)} of the valid pixels are hidden. PSNR and RMSE use a data range of 0.5
@@ -255,10 +386,7 @@ function Details({ result, colors }: { result: CompareResult; colors: Record<str
               <> For scale: where the cloud left the ground visible, the cloudy date itself scores {fmtNum(real.visible_floor_psnr, 2)} dB against the clear one.</>
             )}
           </p>
-          <p className="note">
-            {result.settings.fusion_ckpt && <>Fill model: {checkpointName(meta.data?.checkpoints.fusion, result.settings.fusion_ckpt, 'fusion')}. </>}
-            Classifier: {checkpointName(meta.data?.checkpoints.classifier, result.settings.classifier_ckpt, 'classifier')}.
-          </p>
+          {weights}
           {result.disclaimer && <p className="note">{result.disclaimer}</p>}
         </div>
       </Disclosure>

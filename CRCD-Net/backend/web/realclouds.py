@@ -13,6 +13,11 @@ The cloudy/clear pairs come from ``data_tools/real_cloud_export.py`` (``data/rea
   labels     Dynamic World at t_ref (weak labels from a pretrained model, not ground truth).
   radar      Sentinel-1 within 6 days of t (12 at most): a 1-3 scene median, not the training's +/-45-day composite.
 
+A live area can also have a cloudy scene without a reference (added 2026-12-29, backend/web/live.py find_newest): its
+newest one. The images of the ten days to either side come with it (``near``) and go into the multi-date fill, a clear one
+too, so nothing is left to check the fills against: its ``t_ref`` is None, it has no labels, and nothing on it is scored.
+What is known about its fill is the fill's own estimate (fusion/multidate.py expected_psnr).
+
 The methods are the Explorer's (``dashboard/methods.py`` run_methods / score), so the Gaussian fill, the fusion fill
 and the no-fill classifier are exactly what the synthetic comparison runs. Results are cached like a comparison
 (``web_cache/compare/<key>/``), so the same image and ZIP routes serve them. This is what ``evaluation/
@@ -58,6 +63,14 @@ LIVE_DISCLAIMER = ("Live area, outside the study: a real cloud and its shadow, m
                    "weak labels, not ground truth. One scene is an illustration, not evidence about the models.")
 
 
+NEWEST_DISCLAIMER = ("Live area, outside the study: a real cloud and its shadow, masked from Sentinel-2's own cloud "
+                     "probability. Every image of the ten days to either side goes into the multi-date fill, a clear one too, so none "
+                     "is left to check the fills against and nothing here is scored. The expected PSNR is that fill's own estimate, "
+                     "from how well it matches the ground that is still visible. On validation scenes with 25% drawn cloud it was "
+                     "1.1 dB off on average, with an image of the same days (24 scenes) and from earlier dates only (18 scenes). On "
+                     "the 24 real cloudy scenes the measured value was 3.0 dB lower, against an image from another day.")
+
+
 # ================================================================ listing
 def root(cfg: WebConfig, aoi: str) -> str:
     """The export folder an AOI's pairs live in: the live areas' own, or the study's."""
@@ -71,11 +84,16 @@ def _paths(cfg: WebConfig, aoi: str, t: str) -> Dict[str, str]:
     return out
 
 
+def _near_paths(cfg: WebConfig, aoi: str, t: str) -> Dict[str, str]:
+    """An image taken a few days from a cloudy one, and its own cloud mask (data_tools/real_cloud_export.py near_path)."""
+    return {k: os.path.join(root(cfg, aoi), "near", f"{aoi}_{t}{SUFFIX[k]}") for k in ("s2", "mask")}
+
+
 _list_lock = threading.Lock()
 _list_cache: Dict[tuple, Dict] = {}
 
 
-REQUIRED = ("s1", "s2", "ref", "mask")  # Dynamic World is optional: 2 clear dates at Madikeri have no DW image
+REQUIRED = ("s1", "s2", "mask")  # and "ref" where there is a clear date; Dynamic World is optional: 2 at Madikeri have none
 
 
 def _has_labels(path: str) -> bool:
@@ -92,7 +110,7 @@ def _stamp(cfg: WebConfig) -> tuple:
     """Changes whenever an export file is added, removed or rewritten (a few hundred stat calls: well under 10 ms)."""
     out = []
     for base in (cfg.real, cfg.live_real):
-        for sub in ("pairs", "masks"):
+        for sub in ("pairs", "masks", "near"):
             d = os.path.join(base, sub)
             try:
                 out += [(d, e.name, e.stat().st_mtime) for e in os.scandir(d) if e.is_file()]
@@ -117,9 +135,10 @@ def _read_manifest(path: str) -> Dict:
 
 
 def list_pairs(cfg: WebConfig, catalog: Catalog) -> Dict[str, List[Dict]]:
-    """aoi -> [{t, t_ref, gap_days, hide, cloud, shadow, labels}] for the train/val sites in the catalogue, and the
+    """aoi -> [{t, t_ref, gap_days, hide, cloud, shadow, labels, near}] for the train/val sites in the catalogue, and the
     live areas (from their own manifest), whose cloudy, clear, radar and mask files exist (``labels``: a usable
-    Dynamic World export). Test sites are dropped even if a file named after one appeared (fail closed, like the
+    Dynamic World export; ``t_ref`` None: a live area's newest scene, with the images of the same days as ``near``: [{t,
+    hide}], the clearest first). Test sites are dropped even if a file named after one appeared (fail closed, like the
     catalogue); a study site in the live manifest, or a live area in the study's, is ignored."""
     study_p, live_p = os.path.join(cfg.real, "manifest.json"), os.path.join(cfg.live_real, "manifest.json")
     key = (_manifest_stamp(study_p), _manifest_stamp(live_p), cfg.real, cfg.live_real, cfg.splits_path, _stamp(cfg))
@@ -137,13 +156,17 @@ def list_pairs(cfg: WebConfig, catalog: Catalog) -> Dict[str, List[Dict]]:
             continue
         rows = []
         for t, p in sorted((a.get("pairs") or {}).items()):
-            files = _paths(cfg, aoi, t)
-            if not all(os.path.isfile(files[k]) for k in REQUIRED):
+            files, checked = _paths(cfg, aoi, t), bool(p.get("t_ref"))
+            if not all(os.path.isfile(files[k]) for k in (*REQUIRED, *(["ref"] if checked else []))):
+                continue
+            if not checked and not CAT.is_live(aoi):  # every scene of the study has its clear date
                 continue
             cl = p.get("cloudy") or {}
-            rows.append({"t": t, "t_ref": p.get("t_ref"), "gap_days": p.get("gap_days"),
+            rows.append({"t": t, "t_ref": p.get("t_ref") or None, "gap_days": p.get("gap_days") if checked else None,
                          "hide": cl.get("hide"), "cloud": cl.get("cloud"), "shadow": cl.get("shadow"),
-                         "labels": _has_labels(files["dw"])})
+                         "labels": checked and _has_labels(files["dw"]),
+                         "near": [{"t": n["date"], "hide": n["hide"]} for n in (() if checked else p.get("near") or ())
+                                  if all(os.path.isfile(f) for f in _near_paths(cfg, aoi, n["date"]).values())]})
         if rows:
             out[aoi] = rows
     with _list_lock:
@@ -160,32 +183,56 @@ def _read(path: str):
         return np.moveaxis(src.read(), 0, -1), list(src.descriptions or ()), src.tags()
 
 
-def load_pair(cfg: WebConfig, aoi: str, t: str) -> Dict:
+def _mask_bands(path: str) -> Dict[str, np.ndarray]:
+    m, names, _ = _read(path)
+    if not names or any(n is None for n in names):
+        names = MASK_BANDS
+    return {n: m[..., i] for i, n in enumerate(names)}
+
+
+def load_near(cfg: WebConfig, aoi: str, dates: List[str], shape) -> List[tuple]:
+    """[(date, s2, where it shows the ground)] of the images taken a few days from a cloudy one, in the order of `dates`."""
+    from utils.frame import empty_frame
+
+    out = []
+    for d in dates:
+        p = _near_paths(cfg, aoi, d)
+        s2, hide = _read(p["s2"])[0].astype(np.float32), _mask_bands(p["mask"])["hide"]
+        if s2.shape[:2] != shape or hide.shape != shape:
+            raise BadRequest(f"the image of {d} is on a different grid from the scene")
+        seen = (s2 != NODATA).all(-1) & np.isfinite(s2).all(-1)
+        out.append((d, s2, seen & ~empty_frame(s2, s2, seen) & (hide == 0)))  # 0 is open ground, 1 cloud or shadow, 255 no data
+    return out
+
+
+def load_pair(cfg: WebConfig, aoi: str, t: str, checked: bool = True) -> Dict:
     """One real pair, the same arrays as evaluation/real_cloud_eval.load_pair_items builds for it, except that the empty
-    frame around the exports is not ground here (dashboard/methods.py valid_mask)."""
+    frame around the exports is not ground here (dashboard/methods.py valid_mask). Of a scene that is not `checked` the
+    clear image stays shut even if an older search left one (it goes into the fill now): `target` and `labels` are None."""
     from semantics.dw_labels import load_dw_labels
     from utils.frame import empty_frame
     from validate_export import validate_geotiff_pair
 
     p = _paths(cfg, aoi, t)
     validate_geotiff_pair(p["s1"], p["s2"])
-    validate_geotiff_pair(p["s2"], p["ref"])  # same CRS / transform / shape, sane nodata
     s1 = _read(p["s1"])[0].astype(np.float32)
     s2 = _read(p["s2"])[0].astype(np.float32)
-    ref, _, tags = _read(p["ref"])
-    ref = ref.astype(np.float32)
-    m, names, _ = _read(p["mask"])
-    if not names or any(n is None for n in names):
-        names = list(MASK_BANDS)
-    band = lambda n: m[..., names.index(n)]  # noqa: E731
-    hide, cloud, shadow = band("hide") == 1, band("cloud") == 1, band("shadow") == 1
-    mask_valid = band("hide") != MASK_NODATA
+    ref, tags = None, {}
+    if checked and os.path.isfile(p["ref"]):
+        validate_geotiff_pair(p["s2"], p["ref"])  # same CRS / transform / shape, sane nodata
+        ref, _, tags = _read(p["ref"])
+        ref = ref.astype(np.float32)
+    m = _mask_bands(p["mask"])
+    hide, cloud, shadow = m["hide"] == 1, m["cloud"] == 1, m["shadow"] == 1
+    mask_valid = m["hide"] != MASK_NODATA
     if hide.shape != s2.shape[:2]:
         raise BadRequest("the cloud mask is on a different grid from the scene")
     valid_in = MT.valid_mask(s1, s2) & mask_valid  # what the methods may see
-    valid = valid_in & (ref != NODATA).all(-1) & np.isfinite(ref).all(-1)
-    valid &= ~empty_frame(ref, ref, valid)  # what is scored
-    lab = load_dw_labels(aoi, t, os.path.dirname(p["dw"]), valid=valid) if os.path.isfile(p["dw"]) else None
+    valid = valid_in.copy()
+    if ref is not None:
+        valid &= (ref != NODATA).all(-1) & np.isfinite(ref).all(-1)
+        valid &= ~empty_frame(ref, ref, valid)  # what is scored
+    lab = load_dw_labels(aoi, t, os.path.dirname(p["dw"]), valid=valid) if ref is not None and os.path.isfile(p["dw"]) else None
     if lab is not None and not (lab[0] != 255).any():  # some exports have no Dynamic World image at t_ref
         lab = None
     try:
@@ -219,26 +266,33 @@ _layer_lock = threading.Lock()
 
 def layer_path(cfg: WebConfig, catalog: Catalog, aoi: str, t: str, layer: str,
                loader: Callable = None) -> Optional[str]:
-    """PNG path of one real-pair layer (all five are rendered together on the first request and cached until the
-    exports change); None when the layer does not exist (no Dynamic World labels)."""
+    """PNG path of one real-pair layer (all are rendered together on the first request and cached until the exports
+    change); None when the layer does not exist (no clear image, or no Dynamic World labels). `near-<date>` is an image
+    of the same days, in the stretch of the cloudy one."""
     catalog.resolve(cfg, aoi)  # test sites: 403 before anything is read
     CAT.check_date(t)
-    if layer not in LAYERS:
+    row = next((r for r in list_pairs(cfg, catalog).get(aoi, []) if r["t"] == t), None)
+    near = [n["t"] for n in row["near"]] if row else []
+    if layer not in LAYERS and layer not in [f"near-{day}" for day in near]:
         raise NotFound(f"unknown layer; choose one of {list(LAYERS)}")
-    if t not in {r["t"] for r in list_pairs(cfg, catalog).get(aoi, [])}:
+    if row is None:
         raise NotFound("no real cloudy scene for this site on that date")
-    src = max(os.path.getmtime(f) for f in _paths(cfg, aoi, t).values() if os.path.isfile(f))
+    sources = [*_paths(cfg, aoi, t).values(), *(f for day in near for f in _near_paths(cfg, aoi, day).values())]
+    src = max(os.path.getmtime(f) for f in sources if os.path.isfile(f))
     d = C.ensure_dir(cfg.cache_dir, "real_layers", aoi, t)
     stamp = os.path.join(d, "rendered.json")
     with _layer_lock:
         info = C.read_json(stamp)
         if not info or info.get("src") != src or info.get("v") != VERSION:
-            pair = (loader or load_pair)(cfg, aoi, t)
-            _, ref = reference_panels(pair)
-            pngs = {"cloudy": ref["input_cloudy"], "clear": ref["true_optical"], "mask": ref["cloud_mask"],
-                    "radar": R.to_png(R.sar_false_color(pair["s1"], pair["valid_in"]), pair["valid_in"])}
-            if "labels" in ref:
-                pngs["labels"] = ref["labels"]
+            from utils import visualization as V
+
+            pair = (loader or load_pair)(cfg, aoi, t, bool(row["t_ref"]))
+            limits, ref = reference_panels(pair)
+            names = {"cloudy": "input_cloudy", "clear": "true_optical", "mask": "cloud_mask", "labels": "labels"}
+            pngs = {k: ref[v] for k, v in names.items() if v in ref}
+            pngs["radar"] = R.to_png(R.sar_false_color(pair["s1"], pair["valid_in"]), pair["valid_in"])
+            for day, s2, _ in load_near(cfg, aoi, near, pair["valid_in"].shape):
+                pngs[f"near-{day}"] = R.to_png(V.s2_to_rgb(s2, limits, pair["valid_in"]), pair["valid_in"])
             for k, data in pngs.items():
                 C.write_bytes(os.path.join(d, f"{k}.png"), data)
             info = {"v": VERSION, "src": src, "layers": sorted(pngs)}
@@ -274,23 +328,26 @@ def reference_panels(pair: Dict):
     from utils import visualization as V
 
     valid, valid_in, hm = pair["valid"], pair["valid_in"], pair["hide"] & pair["valid"]
-    ground = np.concatenate([pair["target"][valid], pair["s2_in"][valid_in & ~pair["hide"]]])
-    limits = V.stretch_limits(ground[None])
+    clear = pair["target"]
+    ground = [pair["s2_in"][valid_in & ~pair["hide"]]] + ([] if clear is None else [clear[valid]])
+    limits = V.stretch_limits(np.concatenate(ground)[None])
     cloud_rgb = np.full(hm.shape + (3,), 0.22, np.float32)  # the ~100 m margin the export adds around both: dark grey
     cloud_rgb[pair["shadow"]] = 0.55  # shadow grey
     cloud_rgb[pair["cloud"]] = 1.0  # cloud white
     out = {
-        "true_optical": R.to_png(V.s2_to_rgb(pair["target"], limits, valid), valid),
         "input_cloudy": R.to_png(V.s2_to_rgb(pair["s2_in"], limits, valid_in), valid_in),
         "cloud_mask": R.to_png(cloud_rgb, pair["hide"] & valid_in),
     }
+    if clear is not None:
+        out["true_optical"] = R.to_png(V.s2_to_rgb(clear, limits, valid), valid)
     if pair["labels"] is not None:
         out["labels"] = R.to_png(V.class_map_to_rgb(pair["labels"], mask=valid), R.labelled(pair["labels"], valid))
     return limits, out
 
 
 def run_real(cfg: WebConfig, req: Dict, catalog: Catalog, backends: MT.Backends,
-             lock: threading.Lock = CMP.INFERENCE_LOCK, loader: Callable = load_pair) -> Dict:
+             lock: threading.Lock = CMP.INFERENCE_LOCK, loader: Callable = load_pair,
+             scenes: Optional[CAT.SceneCache] = None) -> Dict:
     aoi, t = req["aoi"], req["t"]
     item = catalog.resolve(cfg, aoi)  # guard first: a test AOI is refused (403) before anything is read
     CAT.check_date(t)
@@ -298,11 +355,17 @@ def run_real(cfg: WebConfig, req: Dict, catalog: Catalog, backends: MT.Backends,
     if t not in pairs:
         raise NotFound("no real cloudy scene for this site on that date")
     settings = {"mode": "real", "aoi": aoi, "date": t, "t_ref": pairs[t]["t_ref"], "split": item["split"],
-                "methods": req["methods"], "fusion_ckpt": req["fusion_ckpt"], "classifier_ckpt": req["classifier_ckpt"]}
+                "methods": req["methods"], "fusion_ckpt": req["fusion_ckpt"], "classifier_ckpt": req["classifier_ckpt"],
+                **CMP.date_settings(item, req["methods"], t, pairs[t]["t_ref"], scored=bool(pairs[t]["t_ref"]))}
+    near = [n["t"] for n in pairs[t]["near"]] if "multidate" in settings else []
+    if near:
+        settings["multidate"]["near"] = near
     files = _paths(cfg, aoi, t)
+    read = [*files.values(), *(f for d in near for f in _near_paths(cfg, aoi, d).values())]
     key = C.key_of({"v": VERSION, **settings, "fusion_sig": CMP._ckpt_sig(req["fusion_ckpt"], cfg),
                     "clf_sig": CMP._ckpt_sig(req["classifier_ckpt"], cfg),
-                    "files": [round(os.path.getmtime(f), 3) if os.path.isfile(f) else None for f in files.values()]})
+                    "files": [round(os.path.getmtime(f), 3) if os.path.isfile(f) else None for f in read],
+                    **CMP.sure_settings(req["methods"], req["classifier_ckpt"], "real")})
     final = os.path.join(C.ensure_dir(cfg.cache_dir, "compare"), key)
     man = C.read_json(os.path.join(final, "manifest.json"))
     if man:
@@ -312,21 +375,28 @@ def run_real(cfg: WebConfig, req: Dict, catalog: Catalog, backends: MT.Backends,
         if man:
             return {**man, "cached": True}
         t0 = time.time()
-        pair = loader(cfg, aoi, t)
+        pair = loader(cfg, aoi, t, bool(pairs[t]["t_ref"]))
         with CMP.limited_threads(cfg.threads):
+            shape, scenes = pair["valid"].shape, scenes or CAT.SceneCache()
+            same_days = load_near(cfg, aoi, near, shape)
             results = MT.run_methods(pair["s1"], pair["s2_in"], pair["valid_in"], pair["hide"], req["methods"],
-                                     req["fusion_ckpt"], req["classifier_ckpt"], backends, root=cfg.root)
+                                     req["fusion_ckpt"], req["classifier_ckpt"], backends, root=cfg.root,
+                                     others=CMP.other_scenes(cfg, aoi, settings.get("multidate", {}).get("refs", []), scenes, shape),
+                                     old=CMP.old_maps(cfg, settings, aoi, t, scenes, shape), near=same_days)
+            CMP.add_sure(results, req["classifier_ckpt"], "real")
         valid, hide = pair["valid"], pair["hide"]
         hm = hide & valid
         rows = {r["method"]: r for r in MT.score(results, pair["target"], valid, hide, pair["labels"])}
-        scene = MT.Scene(aoi, t, pair["s1"], pair["target"], valid, pair["labels"], pair["bounds"])
+        scene = MT.Scene(aoi, t, pair["s1"], pair["s2_in"] if pair["target"] is None else pair["target"], valid, pair["labels"], pair["bounds"])
         nh = max(int(hm.sum()), 1)
         real = {"t": t, "t_ref": pair["t_ref"] or pairs[t]["t_ref"],
                 "gap_days": pair["gap_days"] if pair["gap_days"] is not None else pairs[t]["gap_days"],
                 "cloud_share_hidden": float((pair["cloud"] & hm).sum() / nh),
                 "shadow_share_hidden": float((pair["shadow"] & ~pair["cloud"] & hm).sum() / nh),
                 "margin_share_hidden": float((hm & ~pair["cloud"] & ~pair["shadow"]).sum() / nh),
-                "visible_floor_psnr": _psnr(pair["s2_in"], pair["target"], ~hide & valid)}
+                "visible_floor_psnr": None if pair["target"] is None else _psnr(pair["s2_in"], pair["target"], ~hide & valid),
+                "near": [{**n, "shows": float((ok & hm).sum() / nh)} for n, (_, _, ok) in zip(pairs[t]["near"], same_days)],
+                "near_shown": float((np.logical_or.reduce([ok for _, _, ok in same_days]) & hm).sum() / nh) if same_days else None}
         with C.ResultDir(final) as tmp:
             limits, ref = reference_panels(pair)
             for name, data in ref.items():
@@ -340,9 +410,7 @@ def run_real(cfg: WebConfig, req: Dict, catalog: Catalog, backends: MT.Backends,
                         fn = f"{m}_{kind}.png"
                         C.write_bytes(os.path.join(tmp, fn), data)
                         images[kind] = fn
-                methods_out.append({"method": m, "label": r["label"], "status": r["status"], "message": r["message"],
-                                    "classifier": r.get("classifier"), "ckpt": r.get("ckpt"),
-                                    "seconds": r.get("seconds"), "images": images, "scores": CMP._scores(rows.get(m, {}))})
+                methods_out.append(CMP.method_row(r, images, rows.get(m, {}), scene, hide))
             label_fr = None
             if pair["labels"] is not None and hm.any():
                 from utils.visualization import class_fractions
@@ -363,7 +431,7 @@ def run_real(cfg: WebConfig, req: Dict, catalog: Catalog, backends: MT.Backends,
                 "methods": methods_out,
                 "label_fractions_hidden": label_fr,
                 "elapsed": round(time.time() - t0, 2),
-                "disclaimer": LIVE_DISCLAIMER if item["split"] == "live" else DISCLAIMER,
+                "disclaimer": NEWEST_DISCLAIMER if not pairs[t]["t_ref"] else LIVE_DISCLAIMER if item["split"] == "live" else DISCLAIMER,
             }
             C.write_json(os.path.join(tmp, "manifest.json"), man)
     return {**C.jsonable(man), "cached": False}

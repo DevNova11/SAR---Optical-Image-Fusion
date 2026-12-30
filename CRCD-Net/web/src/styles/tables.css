@@ -1,7 +1,13 @@
 /* Tables are ledgers: hairlines, no box, numbers in columns that line up. */
 .table-wrap {
+  container-type: inline-size;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+}
+
+/* the keyboard's ring lies just outside the window, where the mask of the fades would wipe it out */
+.table-wrap[tabindex]:focus-visible {
+  mask-image: none;
 }
 
 .table {
@@ -11,7 +17,11 @@
   line-height: 1.4;
 }
 
+/* as wide as the frame, not as the table, and still while a wide table scrolls under it */
 .table caption {
+  position: sticky;
+  left: 0;
+  max-width: 100cqw;
   padding-bottom: 8px;
   color: var(--ink-2);
   text-align: left;
@@ -39,6 +49,35 @@
 
 .table tbody th {
   font-weight: 440;
+}
+
+/* the names of the rows stay while a wide table scrolls under them, so that no number stands without one */
+.table thead tr > :first-child,
+.table tbody th[scope='row'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card);
+}
+
+.table thead tr > :first-child::after,
+.table tbody th[scope='row']::after,
+.sheet-table tbody th::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: calc(var(--fade-names, 0px) * 0.5);
+  background: linear-gradient(to right, var(--card), transparent);
+  pointer-events: none;
+}
+
+.table .group th > span {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  max-width: calc(100cqw - 38px);
 }
 
 .table tbody tr + tr > *,
@@ -73,10 +112,6 @@
 
 /* a table whose spare columns give way, so that its last one is never cut off; what they held stands in the row's own
    panel, or under its name */
-.table-wrap.fits {
-  container-type: inline-size;
-}
-
 .table .narrow {
   display: none;
 }
@@ -97,10 +132,22 @@
   }
 }
 
+@media (max-width: 900px) {
+  /* clear of the edge that fades (base.css) */
+  .table-wrap:not(.fits) .table caption {
+    padding-right: 38px;
+  }
+}
+
 @media (max-width: 760px) {
   .table th,
   .table td {
     padding-right: 14px;
+  }
+
+  /* a wide table scrolls sideways here, so its names need not be squeezed into a word per line */
+  .table-wrap:not(.fits) .table th[scope='row'] {
+    min-width: 132px;
   }
 }
 

@@ -24,6 +24,14 @@
   --scene-h: clamp(330px, 100svh - 322px, 780px);
 }
 
+/* where the answer is longer than the print, the print stays in view beside it */
+@media (min-width: 981px) and (min-height: 640px) {
+  .bench-main {
+    position: sticky;
+    top: calc(var(--bar-h) + 18px);
+  }
+}
+
 /* one line over the print: how to look at it, and after a run what it shows */
 .bench-say {
   display: flex;
@@ -85,6 +93,13 @@
   grid-column: 1 / -1;
 }
 
+/* how much of the scene the drawn cloud hides, and which of its shapes: both change the picture at once */
+.field-cloud {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 24px;
+}
+
 /* the methods: a table to choose from and, once they have run, to read. The score columns are there from the start, so
    nothing moves when the scores arrive. */
 .methods {
@@ -102,6 +117,11 @@
   text-align: right;
   vertical-align: bottom;
   white-space: nowrap;
+}
+
+/* one estimate in the place of two scores */
+.methods thead th[colspan] {
+  width: 132px;
 }
 
 .methods thead th:first-child {
@@ -324,6 +344,45 @@
   gap: 5px;
 }
 
+.sheet-from {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 34px;
+}
+
+.sheet-from h3 {
+  font-size: 16px;
+}
+
+.sheet-from ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 14px;
+  max-width: 1010px;
+  margin-top: 8px;
+}
+
+.sheet-from li {
+  max-width: 158px;
+  font-size: var(--small);
+  line-height: 1.35;
+}
+
+.sheet-from .sheet-cell {
+  margin-bottom: 7px;
+}
+
+.sheet-from b {
+  display: block;
+  font-weight: 620;
+}
+
+.sheet-from small {
+  color: var(--ink-2);
+  font-size: var(--fine);
+}
+
 .sheet-notices {
   margin-bottom: 22px;
 }
@@ -409,20 +468,30 @@
     gap: 8px;
   }
 
-  /* four columns do not fit: the sheet scrolls sideways, its row names stay */
+  /* five columns do not fit: the sheet scrolls sideways, its row names stay */
   .sheet-table {
-    width: 700px;
+    width: calc(116px + var(--cols, 6) * 124px);
   }
 
   .sheet-table thead td {
     width: 88px;
   }
 
+  /* the row names stay, with the gaps beside and below them, while the pictures scroll under them */
+  .sheet-table thead td,
   .sheet-table tbody th {
     position: sticky;
     left: 0;
     z-index: 1;
     background: var(--card);
+    box-shadow:
+      12px 0 0 var(--card),
+      0 14px 0 var(--card),
+      12px 14px 0 var(--card);
+  }
+
+  .sheet-table tbody th::after {
+    left: calc(100% + 12px);
   }
 
   .sheet-key {

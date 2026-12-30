@@ -107,6 +107,8 @@ this data**, not about SAR–optical fusion in general.
   the target date, while the inputs are ±45-day composites. Some label noise comes from this date mismatch.
 - **Change detection** is evaluated against Dynamic World's own change, so label noise is doubled (both
   dates).
+  - Dates of different seasons differ more: at six sites with pairs of both kinds, 12% of the ground changes its class
+    between seasons and 8% within one (`logs/change_story/season_pairs.json`). Part of that is crops and leaves.
   - Even the clear-sky upper bound agrees weakly with it: urban-gain F1 0.09–0.19.
   - Each change type sits mostly in one val AOI: urban 51 % and water 84 % Dubai, forest loss 73 % Telangana.
   - So change CIs rest on 3–6 AOIs. The known-story checks (`semantics/story_check.py`) are few, and two of the three
@@ -130,6 +132,27 @@ this data**, not about SAR–optical fusion in general.
   most of it from one desert site. A user of the web app therefore sees, by default, a fill model with no test score. A third seed, trained after
   the decision, shrinks v2's one apparent advantage (the current radar missing) to noise against the Stage A model
   (+0.11 dB); what holds on all three seeds is only that v2 stays above the Gaussian fill there.
+- **The fill from other dates (`docs/claims.md` section U)** also came after the test split was spent, and has no test
+  score. Its details were chosen on training AOIs, but the classifier and the use of several images of the same days
+  were chosen on the scenes that are reported.
+  - The six val AOIs have four clear dates each, mostly of the same season and two years apart. In a monsoon series,
+    where every date is cloudy, the fill may do worse.
+  - It shows the ground as the other dates know it, so it misses what changed under the cloud.
+  - The gain from images of the same days rests on neighbours 2 to 10 days away, with 3 pairs between 11 and 74 days.
+    That several of them are better than one rests on 4 images at 2 places.
+  - The study was designed around a single date. A comparison with methods that use other dates belonged in the
+    pre-registered protocol, and was not there.
+- **The change reading of the web app (`docs/claims.md` sections V and X)** was made after the test run as well and
+  measured on val, several times by now: after each change in how the classifier's runs are read together, and once
+  more without the swaps between farmland and forest. It is right about five times as often as the hand-set rules it
+  replaces (74% against 15% of the pixels shown), and shows a quarter of what changed for Dynamic World.
+  - Five AOIs have any change to find, and one of them, with few pixels to judge, makes up most of the last step from
+    64% to 74%. At two of them most change is Dynamic World moving between Agriculture and Forest.
+  - In a region its networks never saw, 45% of what it shows is right. Swaps between farmland and forest are the weak
+    kind (28%); without them it is 61%.
+  - Its first classifier was picked on the same AOIs.
+- **The map of likely mistakes in a land-cover map** (`docs/claims.md` section X) keeps its word on val for three of five
+  ways to handle a drawn cloud and for one of five under real clouds. It is drawn only there.
 
 ## Phase 5: what the one test run changed (2026-12-02; `docs/claims.md` section P)
 - The reconstruction gain is val-sized on test (+0.68 to +0.78 dB, real for all 3 seeds), not LORO-sized (+0.19;

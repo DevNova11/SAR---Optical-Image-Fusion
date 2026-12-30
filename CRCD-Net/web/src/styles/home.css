@@ -1,5 +1,6 @@
 /* Home: a real cloudy print and what the project does with it; how far the gain holds; the sites. */
 .hero {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 54%);
   min-height: min(calc(100svh - var(--bar-h) - 1px), 900px);
@@ -7,8 +8,8 @@
 
 .hero-copy {
   align-self: center;
-  /* in line with the bar above it on every width */
-  padding: 40px clamp(24px, 4vw, 64px) 56px max(var(--page-x), calc((100vw - var(--page-max)) / 2 + var(--page-x)));
+  /* in line with the bar above it on every width; not 100vw, which counts the scrollbar */
+  padding: 40px clamp(24px, 4vw, 64px) 56px max(var(--page-x), calc((100cqw - var(--page-max)) / 2 + var(--page-x)));
 }
 
 .hero h1 {
@@ -40,7 +41,7 @@
   font-size: 18px;
 }
 
-/* the large print and, down its side, the four small ones that switch it (.viewer, imagery.css) */
+/* the cloudy day under a divider and, down its side, the four pictures that can lie beside it (.viewer, imagery.css) */
 .hero-mount {
   /* as large as the window's height allows: a projector is wide and short */
   --pic: clamp(250px, min(100svh - var(--bar-h) - 204px, 54vw - 268px), 640px);
@@ -54,6 +55,12 @@
 .hero-print .print-frame {
   width: calc(var(--pic) * 437 / 444);
   height: var(--pic);
+}
+
+/* the right-hand picture, uncovered up to the divider */
+.uncover {
+  position: absolute;
+  inset: 0;
 }
 
 /* the longest text holds the room for all of them, unseen, so nothing moves when it changes */
@@ -107,11 +114,93 @@
   font-size: 16px;
 }
 
-/* ---------------------------------------------------------------- the sites */
+/* ---------------------------------------------------------------- one change */
+.home-change,
 .home-sites {
   border-top: 1px solid var(--line);
 }
 
+.home-change .page {
+  padding-top: var(--s6);
+  padding-bottom: var(--s7);
+}
+
+/* one sheet of paper with a frame for every date */
+.contact {
+  padding: 14px 14px 12px;
+}
+
+.contact ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.contact li {
+  position: relative;
+  container-type: inline-size;
+  color: var(--ink-2);
+  font-size: var(--small);
+  line-height: 1.35;
+}
+
+.contact img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.contact svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #f7b034;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.contact path {
+  vector-effect: non-scaling-stroke;
+}
+
+.contact .under {
+  stroke: rgba(23, 24, 21, 0.75);
+  stroke-width: 5;
+}
+
+.contact p {
+  margin-top: 9px;
+}
+
+.contact p b {
+  display: block;
+  color: var(--ink);
+}
+
+.contact .scale {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+.change-say {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px clamp(28px, 4vw, 64px);
+  margin-top: 26px;
+}
+
+.change-say p {
+  max-width: 38em;
+}
+
+.change-links {
+  margin-top: 18px;
+}
+
+/* ---------------------------------------------------------------- the sites */
 .home-sites .page {
   padding-top: var(--s6);
 }
@@ -207,6 +296,22 @@
   }
 }
 
+@media (max-width: 760px) {
+  .contact ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+
+  .contact .scale {
+    position: static;
+    margin-top: 6px;
+  }
+
+  .change-say {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 980px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
@@ -268,7 +373,8 @@
   /* four fit side by side: no scrolling row here */
   .hero-mount .thumbs {
     display: grid;
-    gap: 9px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
     margin: 14px 0 0;
     padding: 0;
     overflow: visible;

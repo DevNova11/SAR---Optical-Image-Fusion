@@ -24,12 +24,12 @@ def names(jobs):
     return [j[0] for j in jobs]
 
 
-def test_the_validation_sites_with_the_opening_settings_and_the_opener_last():
-    jobs = W.plan(AOIS, PAIRS, META, ("explorer", "real", "change", "provenance"), last="a_val")
-    assert names(jobs) == ["explorer b_val 2024-02-01", "change b_val dw", "change b_val classifier", "provenance b_val", "ablation b_val",
-                           "explorer one_date 2018-02-01",
-                           "explorer a_val 2024-02-01", "real cloud a_val 2023-05-05", "change a_val dw", "change a_val classifier",
-                           "provenance a_val", "ablation a_val"]
+def test_the_validation_sites_with_the_opening_settings():
+    jobs = W.plan(AOIS, PAIRS, META, ("explorer", "real", "change", "provenance"))
+    assert names(jobs) == ["explorer a_val 2024-02-01", "real cloud a_val 2023-05-05", "change a_val dw", "change a_val classifier",
+                           "provenance a_val",
+                           "explorer b_val 2024-02-01", "change b_val dw", "change b_val classifier", "provenance b_val",
+                           "explorer one_date 2018-02-01"]
     by = {n: (p, b) for n, p, b in jobs}
     model = {"methods": ["baseline", "fusion", "cloud_aware"], "fusion_ckpt": "default", "classifier_ckpt": "default"}
     assert by["explorer a_val 2024-02-01"] == ("/api/web/compare", {"aoi": "a_val", "date": D[-1], "cloud": 0.25, "seed": 0, **model})

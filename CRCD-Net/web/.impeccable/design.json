@@ -342,7 +342,7 @@
       },
       "series-5": {
         "role": "secondary",
-        "displayName": "Run colour 5",
+        "displayName": "Multi-date fill, and run colour 5",
         "tonalRamp": [
           "oklch(15% 0.078 354)",
           "oklch(27% 0.103 354)",
@@ -408,6 +408,20 @@
           "oklch(73% 0.011 117)",
           "oklch(84% 0.009 117)",
           "oklch(95% 0.007 117)"
+        ]
+      },
+      "series-old-maps": {
+        "role": "neutral",
+        "displayName": "Updated map",
+        "tonalRamp": [
+          "oklch(15% 0.003 122)",
+          "oklch(27% 0.004 122)",
+          "oklch(38% 0.005 122)",
+          "oklch(50% 0.006 122)",
+          "oklch(61% 0.006 122)",
+          "oklch(73% 0.005 122)",
+          "oklch(84% 0.004 122)",
+          "oklch(95% 0.003 122)"
         ]
       },
       "agrees": {
@@ -720,7 +734,7 @@
       },
       "dark-series-5": {
         "role": "secondary",
-        "displayName": "Run colour 5, dark",
+        "displayName": "Multi-date fill, and run colour 5, dark",
         "tonalRamp": [
           "oklch(15% 0.074 358)",
           "oklch(27% 0.098 358)",
@@ -786,6 +800,20 @@
           "oklch(73% 0.011 116)",
           "oklch(84% 0.009 116)",
           "oklch(95% 0.007 116)"
+        ]
+      },
+      "dark-series-old-maps": {
+        "role": "neutral",
+        "displayName": "Updated map, dark",
+        "tonalRamp": [
+          "oklch(15% 0.004 114)",
+          "oklch(27% 0.005 114)",
+          "oklch(38% 0.006 114)",
+          "oklch(50% 0.008 114)",
+          "oklch(61% 0.007 114)",
+          "oklch(73% 0.006 114)",
+          "oklch(84% 0.005 114)",
+          "oklch(95% 0.004 114)"
         ]
       }
     },
@@ -863,6 +891,16 @@
         "name": "cross-fade",
         "value": "220ms ease-out",
         "purpose": "One picture replacing another in place."
+      },
+      {
+        "name": "opening",
+        "value": "1250ms after 450ms",
+        "purpose": "The divider of Home's print crossing to its place, once a visit; not with reduced motion."
+      },
+      {
+        "name": "blink",
+        "value": "700ms a picture, 1600ms with reduced motion",
+        "purpose": "The two pictures of a map in turn, only while Blink is pressed."
       },
       {
         "name": "ease",
@@ -951,14 +989,14 @@
       "name": "Ochre callout",
       "kind": "card",
       "refersTo": "callout-warn",
-      "description": "Two meanings only: outside the study, never evaluated.",
+      "description": "One meaning only: outside the study.",
       "html": "<div class=\"ds-callout\"><b>Outside the study.</b> The models were never trained on or evaluated for these areas.</div>",
       "css": ".ds-callout { font-family: var(--font); max-width: 380px; padding: 13px 15px; border: 1px solid var(--warn-line); border-radius: 3px; background: var(--warn-ground); color: var(--ink); font-size: 15px; line-height: 1.45; } .ds-callout b { font-weight: 640; }"
     }
   ],
   "narrative": {
     "northStar": "The Photo-Interpreter's Table",
-    "overview": "Before a satellite image was a layer on a screen it was a print: white border, thin neatline, fiducial ticks, and a margin that said where it was, when it was taken and at what scale. Interpreters mounted such prints in pairs on neutral grey card and wrote their reading beside them. The app is that table. Every satellite image is a print, the page is the card, and the interface is black ink.\n\nThe card is neutral grey for a reason: colours are judged against what surrounds them. Strong colour therefore appears only in the evidence, which is the imagery, the class maps and one fixed colour for each method. Buttons, selection, titles and rules are ink. A dark variant of the same table is one click away; light is the default because the app is shown on a projector in a lit room.\n\nNothing here performs. A picture changes by cross-fading in place, a page fades in where the old one stood, and nothing slides in on scroll, plays by itself or floats.",
+    "overview": "Before a satellite image was a layer on a screen it was a print: white border, thin neatline, fiducial ticks, and a margin that said where it was, when it was taken and at what scale. Interpreters mounted such prints in pairs on neutral grey card and wrote their reading beside them. The app is that table. Every satellite image is a print, the page is the card, and the interface is black ink.\n\nThe card is neutral grey for a reason: colours are judged against what surrounds them. Strong colour therefore appears only in the evidence, which is the imagery, the class maps and one fixed colour for each method. Buttons, selection, titles and rules are ink. A dark variant of the same table is one click away; light is the default because the app is shown on a projector in a lit room.\n\nNothing here performs. A picture changes by cross-fading in place, a page fades in where the old one stood, and nothing slides in on scroll or floats. One thing moves by itself, once a visit: the divider of Home's print, because that shows what the print is for and that the line can be dragged.",
     "keyCharacteristics": [
       "Prints on neutral grey card: white border, neatline, ticks, place, date and a true scale in the margin",
       "Ink for words, actions and selection; colour only for evidence",
@@ -970,7 +1008,7 @@
     "rules": [
       {
         "name": "The Evidence Owns the Colour Rule",
-        "body": "If a coloured element is not an image, a class, a method or one of the two ochre warnings, it should be ink.",
+        "body": "If a coloured element is not an image, a class, a method, a likelihood or the ochre warning, it should be ink.",
         "section": "colors"
       },
       {
@@ -1000,7 +1038,7 @@
       "Do give a null or negative result the same size and tone as a positive one.",
       "Do keep a method's colour the same on every page and in both themes.",
       "Do keep text at 4.5:1 or better on its own ground, in both themes; the audience reads it off a projector.",
-      "Do use the ochre callout for \"outside the study\" and \"never evaluated\" only.",
+      "Do use the ochre callout for \"outside the study\" only.",
       "Do cross-fade a picture in place (about 220ms) and honour reduced motion."
     ],
     "donts": [
@@ -1008,7 +1046,7 @@
       "Don't use blue for a button, a link or decoration. Blue is the model's fill.",
       "Don't round anything beyond 3px, and don't add gradients, glass or glow.",
       "Don't introduce a figure without the sentence that says what it shows.",
-      "Don't animate on scroll, autoplay, or move anything that was not asked to move.",
+      "Don't animate on scroll, autoplay, or move anything that was not asked to move. The opening of Home's divider is the only exception.",
       "Don't set text that must be read below 13.5px.",
       "Don't show or name a test site."
     ]

@@ -151,15 +151,31 @@
   font-size: var(--small);
 }
 
-.live-real {
+.live-real,
+.live-way {
   display: grid;
   gap: 14px;
+}
+
+/* two ways to a real cloud, each with its own button */
+.live-real h4 {
+  font-size: var(--body);
+}
+
+.live-way {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
 }
 
 /* only a page's main action waits at the bottom edge, and only once it can be used */
 .live-real .bench-run,
 .live .bench-run:has(> .btn:disabled:not([aria-busy='true'])) {
   position: static;
+}
+
+.live-real .bench-run {
+  padding: 2px 0;
+  border-top: 0;
 }
 
 @media (max-width: 980px) {

@@ -6,6 +6,8 @@ the mask of hidden pixels. They are written next to the PNGs in the result folde
 
     <method>_filled.tif     float32, the source's band count; nodata −9999 outside the valid pixels
     <method>_landcover.tif  uint8 class index (0..4, CLASS_NAMES order), 255 = no data
+    <method>_landcover_sure.tif  uint8, hidden pixels only: how likely Dynamic World agrees with that class, in percent
+                            (semantics/sureness.py); 255 elsewhere. Only for the methods whose numbers held on the validation sites
     hidden_mask.tif         uint8: 1 = hidden by the cloud and filled, 0 = visible, 255 = no data
 
 Nothing here changes a score: the arrays are the ones the scores were computed from.
@@ -81,7 +83,9 @@ def write_outputs(out_dir: str, src_s2: Optional[str], results: Dict[str, Dict],
             if f.shape[:2] == valid.shape:
                 f = np.where(valid[..., None], f, NODATA_F)
                 _write(os.path.join(out_dir, f"{m}_filled.tif"), f, profile, "float32", NODATA_F,
-                       desc[: f.shape[2]], {**tags, "method": m, "label": r.get("label"), "checkpoint": r.get("ckpt")})
+                       desc[: f.shape[2]], {**tags, "method": m, "label": r.get("label"), "checkpoint": r.get("ckpt"),
+                                            **({"other_dates": ",".join(r["refs"])} if r.get("refs") else {}),
+                                            **({"same_days": ",".join(r["near"])} if r.get("near") else {})})
                 written.append(f"{m}_filled.tif")
         if r.get("class_map") is not None:
             c = np.asarray(r["class_map"])
@@ -89,8 +93,12 @@ def write_outputs(out_dir: str, src_s2: Optional[str], results: Dict[str, Dict],
                 c = np.where(valid & (c >= 0) & (c < len(CLASS_NAMES)), c, NODATA_U8).astype(np.uint8)
                 _write(os.path.join(out_dir, f"{m}_landcover.tif"), c, profile, "uint8", NODATA_U8, ["class index"],
                        {**tags, "method": m, "classes": ",".join(f"{i}={n}" for i, n in enumerate(CLASS_NAMES)),
-                        "classifier": r.get("classifier")})
+                        "classifier": r.get("classifier"), **({"other_dates": ",".join(r["refs"])} if r.get("refs") else {})})
                 written.append(f"{m}_landcover.tif")
+                if r.get("sure") is not None:
+                    s = np.where(valid & np.asarray(hide, bool), np.rint(100 * np.asarray(r["sure"])), NODATA_U8).astype(np.uint8)
+                    _write(os.path.join(out_dir, f"{m}_landcover_sure.tif"), s, profile, "uint8", NODATA_U8, ["likelihood that Dynamic World agrees, %"], {**tags, "method": m})
+                    written.append(f"{m}_landcover_sure.tif")
     return written
 
 
@@ -166,3 +174,36 @@ def write_change(out_dir: str, src_s2: Optional[str], ca: np.ndarray, cb: np.nda
            {**tags, "classes": classes})
     written.append("transition.tif")
     return written
+
+
+# ================================================================ change over several dates (added 2026-12-29)
+def write_story(out_dir: str, src_s2: Optional[str], likelihood: np.ndarray, before: np.ndarray, after: np.ndarray,
+                step: np.ndarray, valid: np.ndarray, settings: Optional[Dict] = None) -> List[str]:
+    """The numbers behind the Provenance page as one GeoTIFF, change.tif, uint8 with 255 = no data:
+
+        band 1  likelihood of a change, percent
+        band 2  class before, band 3 class after (CLASS_NAMES order); equal where no switch explains the dates better
+        band 4  number of the first date with the new class (1 = the second date); 0 where there is none
+    Where swaps between farmland and forest were left out, they are told as one class throughout, and a tag says so.
+    Returns the file names written; nothing (and no error) without the source GeoTIFF or on a grid mismatch."""
+    if not src_s2 or not os.path.exists(src_s2):
+        return []
+    try:
+        profile, _ = _profile(src_s2)
+    except Exception:
+        return []
+    from utils.visualization import CLASS_NAMES
+
+    valid = np.asarray(valid, bool)
+    if profile.get("height") != valid.shape[0] or profile.get("width") != valid.shape[1]:
+        return []
+    bands = np.stack([np.round(100 * np.clip(likelihood, 0, 1)), before, after, step], -1)
+    dates = list((settings or {}).get("dates") or [])
+    _write(os.path.join(out_dir, "change.tif"), np.where(valid[..., None], bands, NODATA_U8).astype(np.uint8), profile, "uint8", NODATA_U8,
+           ["likelihood, percent", "class before", "class after", "first date with the new class"],
+           {"source": "CRCD-Net web app (research prototype)", "note": "agreement with Dynamic World, not ground truth",
+            "classes": ",".join(f"{i}={c}" for i, c in enumerate(CLASS_NAMES)),
+            "dates": ",".join(f"{i}={d}" for i, d in enumerate(dates)),
+            "swaps_between_farmland_and_forest": "counted" if (settings or {}).get("swaps", True) else "left out",
+            **{k: v for k, v in (settings or {}).items() if k in ("aoi", "split", "classifier")}})
+    return ["change.tif"]

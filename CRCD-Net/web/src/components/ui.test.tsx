@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, getJSON } from '../lib/api'
 import { DotCIChart, niceTicks, tickDigits, twoLines } from './charts'
 import { FadeImg } from './ImageTile'
-import { ErrorNote, JumpNav, LinkList, Segmented } from './ui'
+import { ErrorNote, JumpNav, LinkList, Segmented, TableWrap } from './ui'
 
 afterEach(cleanup)
 
@@ -30,6 +30,57 @@ describe('Segmented', () => {
     expect(onChange).toHaveBeenLastCalledWith('b') // wraps over the disabled option
     fireEvent.click(screen.getByRole('radio', { name: 'B' }))
     expect(onChange).toHaveBeenCalledWith('b')
+  })
+})
+
+describe('TableWrap', () => {
+  let look = () => {}
+  const size = (inside: number, window: number) => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(inside)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(window)
+  }
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(f: () => void) {
+          look = f
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+  const table = (
+    <table>
+      <caption>Every run</caption>
+      <tbody>
+        <tr>
+          <td>1</td>
+        </tr>
+      </tbody>
+    </table>
+  )
+
+  it('can be reached by the keyboard, under the name of its table, only while some of the table is out of sight', () => {
+    render(<TableWrap tall>{table}</TableWrap>)
+    size(900, 400)
+    act(() => look())
+    expect(screen.getByRole('region', { name: 'Every run' }).tabIndex).toBe(0)
+    size(400, 400)
+    act(() => look())
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  it('takes a name of its own where it is given one', () => {
+    render(<TableWrap label="All scores">{table}</TableWrap>)
+    size(900, 400)
+    act(() => look())
+    expect(screen.getByRole('region', { name: 'All scores' })).toBeTruthy()
   })
 })
 

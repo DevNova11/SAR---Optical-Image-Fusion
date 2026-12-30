@@ -10,7 +10,7 @@ export const PAGES_IN_ORDER: { page: Page; label: string; what: string }[] = [
   { page: 'overview', label: 'Home', what: 'What the project does and where its sites are' },
   { page: 'explorer', label: 'Explorer', what: 'One scene: cover it with a cloud and compare the fills' },
   { page: 'change', label: 'Change', what: 'Two dates: what changed on the ground' },
-  { page: 'provenance', label: 'Provenance', what: 'Many dates: when a change began (rule-based, not evaluated)' },
+  { page: 'provenance', label: 'Provenance', what: 'Many dates: what changed, since when, how likely' },
   { page: 'results', label: 'Evaluation', what: 'The scores, each with its 95% interval' },
   { page: 'live', label: 'Any area', what: 'Pull images for any place on Earth (outside the study)' },
 ]

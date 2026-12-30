@@ -6,15 +6,14 @@
 
 The server has to be running (python app.py). Everything goes through its public API with the settings each page starts
 with, so the results land in web_cache/ under the keys the pages ask for. A run that is already saved costs nothing; a
-fresh one takes 5 to 40 seconds on a laptop CPU. Worth repeating after a change to the code that makes the results
+fresh one takes 2 to 40 seconds on a laptop CPU. Worth repeating after a change to the code that makes the results
 (their cache version goes up) or to the default weights.
 
     layers       the map pictures of every site on the site list
-    explorer     a drawn 25% cloud on the newest date, all three ways to handle the gap
-    real         the newest real cloudy date, the same three ways
+    explorer     a drawn 25% cloud on the newest date, every way to handle the gap
+    real         the newest real cloudy date, the same ways
     change       first against last date, from Dynamic World's maps and from the classifier
-    provenance   the screening of all dates, with its ablation; the --open site runs last, because the Provenance page
-                 opens on the newest saved run of a validation site
+    provenance   the reading of all dates
 """
 from __future__ import annotations
 
@@ -36,10 +35,10 @@ Job = Tuple[str, str, Optional[Dict]]  # (name, path, body of a POST or None)
 
 
 def plan(aois: Sequence[Dict], pairs: Dict[str, List[Dict]], meta: Dict, pages: Sequence[str] = PAGES,
-         sites: Optional[Sequence[str]] = None, last: str = "") -> List[Job]:
+         sites: Optional[Sequence[str]] = None) -> List[Job]:
     """The requests, in order. ``aois`` and ``pairs`` are what /aois and /realclouds answer."""
     chosen = [a for a in aois if (a["aoi"] in sites if sites else a["split"] == "val")]
-    chosen.sort(key=lambda a: (a["aoi"] == last, a["aoi"]))
+    chosen.sort(key=lambda a: a["aoi"])
     cloud = meta["cloud"]["default"]
     model = {"methods": [m["id"] for m in meta["methods"]], "fusion_ckpt": "default", "classifier_ckpt": "default"}
     jobs: List[Job] = []
@@ -65,7 +64,6 @@ def plan(aois: Sequence[Dict], pairs: Dict[str, List[Dict]], meta: Dict, pages: 
         if "provenance" in pages:
             q = urlencode({"aoi": name, "dates": ",".join(dates[-MAX_PROVENANCE_DATES:])})
             jobs.append((f"provenance {name}", f"/api/web/provenance?{q}", None))
-            jobs.append((f"ablation {name}", f"/api/web/ablation?{q}", None))
     return jobs
 
 
@@ -93,7 +91,6 @@ def main(argv=None) -> int:
     ap.add_argument("--api", default="http://127.0.0.1:5000", help="the running server")
     ap.add_argument("--only", nargs="+", choices=PAGES, default=list(PAGES))
     ap.add_argument("--sites", nargs="+", help="these sites instead of the validation sites")
-    ap.add_argument("--open", default="madikeri_forest_town", help="the site the Provenance page should open on")
     a = ap.parse_args(argv)
     try:
         aois = json.loads(ask(a.api, "/api/web/aois", timeout=60))["aois"]
@@ -102,7 +99,7 @@ def main(argv=None) -> int:
     except (urllib.error.URLError, OSError) as e:
         print(f"no answer from {a.api} ({e}); start the server first: python app.py")
         return 2
-    jobs = plan(aois, pairs, meta, a.only, a.sites, a.open)
+    jobs = plan(aois, pairs, meta, a.only, a.sites)
     quick = [j for j in jobs if j[0].startswith("layer ")]
     slow = [j for j in jobs if not j[0].startswith("layer ")]
     failed, t0 = [], time.time()

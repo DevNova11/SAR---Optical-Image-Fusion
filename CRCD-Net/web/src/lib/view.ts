@@ -13,6 +13,15 @@ export function goTo(el: Element | null | undefined, block: ScrollLogicalPositio
   el?.scrollIntoView?.({ block, behavior: still() ? 'auto' : 'smooth' })
 }
 
+/** Print the page with all its pictures: a browser fetches those further down only when they come near the window. A
+ *  picture that does not answer holds nothing up for longer than a few seconds. */
+export async function printPage(wait = 5000) {
+  const pictures = [...document.images]
+  for (const i of pictures) i.loading = 'eager'
+  await Promise.race([Promise.all(pictures.map((i) => i.decode?.().catch(() => {}))), new Promise((r) => setTimeout(r, wait))])
+  window.print()
+}
+
 /** A finger, not a mouse: hints say "pinch" where they would say "scroll". */
 export const touch = () => !!window.matchMedia?.('(pointer: coarse)').matches
 

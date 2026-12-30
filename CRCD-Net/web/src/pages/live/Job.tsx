@@ -1,11 +1,13 @@
-// An Earth Engine job of the Any area page: a pull of dates, or a search for real clouds. Progress, then the result.
+// An Earth Engine job of the Any area page: a pull of dates, a search for real clouds, or the newest cloudy image.
+// Progress, then the result.
 import { Spinner } from '../../components/ui'
-import type { LiveJob } from '../../lib/api'
+import type { LiveJob, RealPair } from '../../lib/api'
 import { fmtDate, prettyAoi } from '../../lib/format'
 import type { Navigate } from '../../lib/router'
+import { NearImages } from '../explorer/Setup'
 
 export const running = (j: LiveJob | null) => !!j && (j.state === 'queued' || j.state === 'running')
-export const isSearch = (j: LiveJob | null) => j?.kind === 'realclouds'
+export const isSearch = (j: LiveJob | null) => j?.kind === 'realclouds' || j?.kind === 'newest'
 
 /** The pages a pulled area opens in; two of them compare dates. */
 export function OpenIn({ aoi, dates, navigate, primary }: { aoi: string; dates: number; navigate: Navigate; primary?: boolean }) {
@@ -26,16 +28,54 @@ export function OpenIn({ aoi, dates, navigate, primary }: { aoi: string; dates: 
   )
 }
 
-/** Real cloudy dates of an area: each opens in the Explorer, filled and checked against its clear date. */
-export function RealDates({ aoi, dates, navigate }: { aoi: string; dates: string[]; navigate: Navigate }) {
+/** Real cloudy dates of an area: each opens in the Explorer, filled and, where a clear image is kept back for it, checked. */
+export function RealDates({ aoi, pairs, navigate }: { aoi: string; pairs: Pick<RealPair, 't' | 't_ref'>[]; navigate: Navigate }) {
   return (
     <div className="open-in" role="group" aria-label={`Real cloudy dates over ${prettyAoi(aoi)}, open in the Explorer`}>
-      {dates.map((t) => (
-        <button key={t} type="button" className="btn small" onClick={() => navigate('explorer', { aoi, cloud: 'real', t })}>
-          {fmtDate(t)}
+      {pairs.map((p) => (
+        <button key={p.t} type="button" className="btn small" onClick={() => navigate('explorer', { aoi, cloud: 'real', t: p.t })}>
+          {fmtDate(p.t)}
+          {!p.t_ref && ', not scored'}
         </button>
       ))}
     </div>
+  )
+}
+
+/** What the search for the newest cloudy image came back with: that date, the images of the same days, and why each newer
+ *  image was left. */
+function Newest({ job, navigate }: { job: LiveJob; navigate: Navigate }) {
+  const t = job.result?.pairs[0]
+  const near = job.result?.near ?? []
+  const left = job.result?.passed_over ?? []
+  if (!t) return null
+  return (
+    <>
+      <p role="status">
+        <b>{fmtDate(t)}</b> is the newest image with a cloud to fill.
+        {near.length > 0 && (
+          <>
+            {' '}
+            To help with it came <NearImages near={near} of={t} />.
+          </>
+        )}
+      </p>
+      <div className="open-in">
+        <button type="button" className="btn small primary" onClick={() => navigate('explorer', { aoi: job.aoi, cloud: 'real', t })}>
+          Fill it in the Explorer
+        </button>
+      </div>
+      {left.length > 0 && (
+        <ul className="job-skipped" aria-label="Newer images that were left out">
+          {left.slice(0, 5).map((x) => (
+            <li key={x.t}>
+              <b>{fmtDate(x.t)}</b> left out: {x.why}
+            </li>
+          ))}
+          {left.length > 5 && <li>and {left.length - 5} more between them</li>}
+        </ul>
+      )}
+    </>
   )
 }
 
@@ -69,7 +109,8 @@ export function Job({ job, navigate }: { job: LiveJob; navigate: Navigate }) {
           <OpenIn aoi={job.aoi} dates={job.ok.length} navigate={navigate} primary />
         </>
       )}
-      {job.state === 'done' && search && job.result && (
+      {job.state === 'done' && job.kind === 'newest' && <Newest job={job} navigate={navigate} />}
+      {job.state === 'done' && job.kind === 'realclouds' && job.result && (
         <p role="status">
           Found {job.result.pairs.length} cloudy {job.result.pairs.length === 1 ? 'date' : 'dates'} with a clear one nearby.
         </p>

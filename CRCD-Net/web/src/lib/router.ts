@@ -1,6 +1,7 @@
 // A tiny hash router: #/explorer?aoi=telangana_rural&date=2020-02-01. Hash routes work from the Vite dev server,
 // from Flask's /app/ and from a static file server alike, with no server-side rewrite rules.
 import { useCallback, useEffect, useState } from 'react'
+import { turnTo } from './place'
 
 export const PAGES = ['overview', 'live', 'explorer', 'provenance', 'change', 'results'] as const
 export type Page = (typeof PAGES)[number]
@@ -34,7 +35,11 @@ export type Navigate = (page: Page, params?: Record<string, string | undefined |
 export function useRoute(): [Route, Navigate] {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
   useEffect(() => {
-    const on = () => setRoute(parseHash(window.location.hash))
+    const on = () => {
+      const to = parseHash(window.location.hash)
+      turnTo(to.page)
+      setRoute(to)
+    }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
@@ -42,7 +47,7 @@ export function useRoute(): [Route, Navigate] {
     const h = buildHash(page, params)
     if (h === window.location.hash) return
     if (replace) {
-      window.history.replaceState(null, '', h)
+      window.history.replaceState(window.history.state, '', h) // the entry stays the same one (place.ts)
       setRoute(parseHash(h))
     } else {
       window.location.hash = h

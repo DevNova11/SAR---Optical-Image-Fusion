@@ -8,6 +8,7 @@ import { useAsync, useData } from '../lib/data'
 import { fmtDate, fmtInt, fmtLat, fmtLon, fmtSides, prettyAoi } from '../lib/format'
 import { boxAround, boxOfName, boxProblem, datesProblem, defaultDates, liveNameOf, parsePoint, sideKm, spreadDates } from '../lib/live'
 import type { Navigate } from '../lib/router'
+import { seasonAdvice } from '../lib/season'
 import { goTo, touch } from '../lib/view'
 import { GlobeMap } from '../map/GlobeMap'
 import { isSearch, Job, OpenIn, running } from './live/Job'
@@ -36,24 +37,14 @@ export function LiveArea({ initialAoi = '', navigate }: { initialAoi?: string; n
   const [lon, setLon] = useState('')
   const [km, setKm] = useState<Side>('2')
   const [pointError, setPointError] = useState(false)
-  const [start, setStart] = useState('')
-  const [end, setEnd] = useState('')
-  const [n, setN] = useState(4)
+  const [picked, setPicked] = useState<{ start: string; end: string } | null>(null) // null: the usual dates for the box
+  const [many, setMany] = useState<number | null>(null)
   const [chosen, setChosen] = useState(initialAoi) // the pulled area picked in the list
   const [job, setJob] = useState<LiveJob | null>(null)
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const bench = useRef<HTMLDivElement>(null)
   const areas = useRef<HTMLElement>(null)
-
-  // five years ago to one year ago, four dates
-  useEffect(() => {
-    if (!lim || start) return
-    const d = defaultDates(lim)
-    setStart(d.start)
-    setEnd(d.end)
-    setN(lim.n_dates.default)
-  }, [lim, start])
 
   // a reload keeps watching a job that is still running
   useEffect(() => {
@@ -88,6 +79,9 @@ export function LiveArea({ initialAoi = '', navigate }: { initialAoi?: string; n
   }, [job, reloadAois, reloadReal])
 
   const boxIssue = lim ? boxProblem(box, lim) : null
+  const north = box ? (box[1] + box[3]) / 2 : undefined
+  const { start, end } = picked ?? (lim ? defaultDates(lim, north) : { start: '', end: '' })
+  const n = many ?? lim?.n_dates.default ?? 4
   const datesIssue = lim ? datesProblem(start, end, n, lim) : null
   const dates = spreadDates(start, end, n)
   const size = box ? sideKm(box) : null
@@ -274,21 +268,21 @@ export function LiveArea({ initialAoi = '', navigate }: { initialAoi?: string; n
             <div className="field-pair">
               <label className="field">
                 <span className="field-label">From</span>
-                <input className="input num" type="date" min={lim?.earliest} max={lim?.latest} value={start} aria-invalid={!!datesIssue} onChange={(e) => setStart(e.target.value)} />
+                <input className="input num" type="date" min={lim?.earliest} max={lim?.latest} value={start} aria-invalid={!!datesIssue} onChange={(e) => setPicked({ start: e.target.value, end })} />
               </label>
               <label className="field">
                 <span className="field-label">To</span>
-                <input className="input num" type="date" min={lim?.earliest} max={lim?.latest} value={end} aria-invalid={!!datesIssue} onChange={(e) => setEnd(e.target.value)} />
+                <input className="input num" type="date" min={lim?.earliest} max={lim?.latest} value={end} aria-invalid={!!datesIssue} onChange={(e) => setPicked({ start, end: e.target.value })} />
               </label>
             </div>
             <div className="live-many">
               <span className="field-label" aria-hidden>
                 How many
               </span>
-              <Segmented label="Number of dates" size="small" value={String(n)} onChange={(v) => setN(Number(v))} options={steps(lim?.n_dates.min ?? 2, lim?.n_dates.max ?? 6)} />
+              <Segmented label="Number of dates" size="small" value={String(n)} onChange={(v) => setMany(Number(v))} options={steps(lim?.n_dates.min ?? 2, lim?.n_dates.max ?? 6)} />
             </div>
             <p className={datesIssue ? 'bad-text' : 'field-hint'} aria-live="polite">
-              {datesIssue ?? (dates.length > 0 && `${list.format(dates.map(fmtDate))}.`)}
+              {datesIssue ?? (dates.length > 0 && `${list.format(dates.map(fmtDate))}. ${seasonAdvice(dates, north)}`)}
             </p>
           </section>
 
@@ -353,6 +347,7 @@ export function LiveArea({ initialAoi = '', navigate }: { initialAoi?: string; n
                 job={job}
                 found={real.data?.pairs[area.aoi] ?? []}
                 onStart={(req: LiveRealRequest) => send(() => api.liveRealClouds(req))}
+                onNewest={() => send(() => api.liveNewest(area.aoi))}
                 navigate={navigate}
               />
             )}

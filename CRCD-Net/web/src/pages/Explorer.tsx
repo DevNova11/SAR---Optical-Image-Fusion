@@ -1,29 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Thumbs } from '../components/Print'
 import { SiteHeader, SiteSelect } from '../components/SiteHeader'
-import { ClassLegend, Empty, ErrorNote, errorText, LiveNote, Segmented, Slider, Spinner, Takeaway } from '../components/ui'
+import { ClassLegend, Empty, ErrorNote, errorText, LiveNote, Segmented, Slider, Spinner, Stepper, Takeaway } from '../components/ui'
 import { api, type CompareResult, type MethodId, type RealPair } from '../lib/api'
 import { seriesColors } from '../lib/colors'
 import { pickAoi, useAsync, useData } from '../lib/data'
-import { fmtDate, fmtPct, fmtSeconds, prettyAoi } from '../lib/format'
+import { fmtDate, fmtPct, fmtSeconds, prettyAoi, uncapital } from '../lib/format'
 import { useKeyedOut } from '../lib/keyout'
-import { besideOf, isLabelMap, layerChoices, methodLayer, parseMethodLayer, realLayerChoices, smallPrints } from '../lib/layers'
+import { besideOf, firstLayer, isLabelMap, layerChoices, leftGroups, methodLayer, parseMethodLayer, realLayerChoices, shortName, smallPrints, type LayerChoice } from '../lib/layers'
 import type { Navigate } from '../lib/router'
-import { fillClaim, rankByPsnr, rankMethods, takeawayClaim } from '../lib/takeaway'
+import { explorerSpot } from '../lib/spot'
+import { expectedClaim, fillClaim, rankByPsnr, rankMethods, takeawayClaim, unscored } from '../lib/takeaway'
 import { useTheme } from '../lib/theme'
 import { goTo, reveal } from '../lib/view'
 import { SwipeMap } from '../map/SwipeMap'
 import { Elapsed, METHOD_ORDER, Methods, MoreSettings, NoRealClouds, RealPairFacts, ScoreNote, type Choice } from './explorer/Setup'
-import { SideBySide } from './explorer/SideBySide'
+import { DoubtLegend, SideBySide } from './explorer/SideBySide'
 
 type CloudMode = 'drawn' | 'real'
-/** What stands on the right of the divider before a run. */
-const FIRST: Record<CloudMode, string> = { drawn: 's1_false', real: 'real:clear' }
-
 type Status = { status: 'idle' } | { status: 'running'; started: number } | { status: 'error'; error: Error }
 
 export function Explorer({ params, navigate }: { params: Record<string, string>; navigate: Navigate }) {
-  const { meta, aois } = useData()
+  const { meta, aois, results } = useData()
   const theme = useTheme()
   const list = useMemo(() => aois.data?.aois ?? [], [aois.data])
   const aoi = pickAoi(list, params.aoi)
@@ -36,7 +34,9 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
   const mode: CloudMode = params.cloud === 'real' && pairs.length > 0 ? 'real' : 'drawn'
   const pair = mode === 'real' ? (pairs.find((p) => p.t === params.t) ?? pairs[pairs.length - 1]) : null
 
-  const [shown, setShown] = useState(FIRST[mode])
+  const [shown, setShown] = useState(firstLayer(pair))
+  /** what the visitor put on the left of the divider, for images and for maps */
+  const [beside, setBeside] = useState<{ image?: string; map?: string }>({})
   const [opacity, setOpacity] = useState(1)
   const [cloud, setCloud] = useState(0.25)
   const [seed, setSeed] = useState(0)
@@ -53,25 +53,34 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
     if (m) setCloud(m.cloud.default)
   }, [m])
 
-  // a new scene (or a switch between a drawn and a real cloud) ends the last run and takes its pictures away
+  // a new scene or another cloud ends the last run and takes its pictures away
   useEffect(() => {
     ac.current?.abort()
     setRun({ status: 'idle' })
     setResult(null)
-    setShown((s) => (s.startsWith('cmp:') || s.startsWith('real:') !== (mode === 'real') ? FIRST[mode] : s))
-  }, [aoi?.aoi, date, mode, pair?.t])
+    const here = !aoi || !date ? [] : pair ? realLayerChoices(aoi, pair, null) : layerChoices(aoi, date, null, { cloud, seed })
+    setShown((s) => (here.some((c) => c.id === s && c.url) ? s : firstLayer(pair)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a reloaded list brings a new object for the same scene
+  }, [aoi?.aoi, date, mode, pair?.t, cloud, seed])
 
   useEffect(() => () => ac.current?.abort(), [])
 
   const colors = useMemo(() => seriesColors(METHOD_ORDER, theme), [theme])
   const choices = useMemo(
-    () => (aoi && pair ? realLayerChoices(aoi, pair.t, result, pair.labels !== false) : aoi && date ? layerChoices(aoi, date, result) : []),
-    [aoi, date, result, pair],
+    () => (aoi && pair ? realLayerChoices(aoi, pair, result) : aoi && date ? layerChoices(aoi, date, result, { cloud, seed }) : []),
+    [aoi, date, result, pair, cloud, seed],
   )
   const right = choices.find((c) => c.id === shown && c.url) ?? choices.find((c) => c.url)
   const viewing = parseMethodLayer(right?.id ?? '')
+  const sort = isLabelMap(right?.id ?? '') ? 'map' : 'image'
+  const left = right ? besideOf(choices, right.id, beside[sort]) : null
   // an agreement map is opaque outside the cloud, where nothing is scored: see through it there
-  const keyed = useKeyedOut(viewing?.product === 'agree' ? right?.url : null)
+  const agreement = (c?: LayerChoice | null) => (parseMethodLayer(c?.id ?? '')?.product === 'agree' ? c?.url : null)
+  const keyed = { left: useKeyedOut(agreement(left)), right: useKeyedOut(agreement(right)) }
+  const spot = useMemo(
+    () => explorerSpot(choices, right?.id ?? '', m?.classes ?? [], m?.doubt),
+    [choices, right?.id, m],
+  )
 
   if (aois.error || !aoi || !date)
     return (
@@ -89,15 +98,18 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
   const real = pair !== null
   const place = prettyAoi(aoi.aoi)
   const running = run.status === 'running'
-  const settings = JSON.stringify([real ? null : [cloud, seed], methods, ckpt])
+  const settings = JSON.stringify([methods, ckpt])
   const outdated = result !== null && settings !== madeWith
-  const left = right ? besideOf(choices, right.id) : null
   const prints = smallPrints(choices, result, right?.id ?? '')
-  const short = (id?: string) => prints.find((p) => p.id === id)?.label ?? choices.find((c) => c.id === id)?.label ?? ''
-  const picture = (c: typeof left) => ({ url: c && c === right && viewing?.product === 'agree' ? (keyed ?? null) : (c?.url ?? null), label: short(c?.id), pixels: isLabelMap(c?.id ?? '') })
+  const short = (c?: LayerChoice | null) => (c ? shortName(c, real) : '')
+  const picture = (c: LayerChoice | null | undefined, side: 'left' | 'right') => ({
+    url: agreement(c) ? (keyed[side] ?? null) : (c?.url ?? null),
+    label: short(c),
+    pixels: isLabelMap(c?.id ?? ''),
+  })
   const ranked = result ? rankMethods(result.methods) : []
   const fills = result ? rankByPsnr(result.methods) : []
-  const claim = result ? (fillClaim(fills, result.mode === 'real') ?? takeawayClaim(ranked)) : null
+  const claim = !result ? null : unscored(result) ? expectedClaim(result.methods) : (fillClaim(fills, result.mode === 'real') ?? takeawayClaim(ranked))
   const realNames = Object.keys(realSites).filter((n) => !n.startsWith('live_'))
 
   const setMode = (next: CloudMode) =>
@@ -118,9 +130,9 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
       setResult(r)
       setMadeWith(settings)
       setRun({ status: 'idle' })
-      // open on the best fill, against the cloudy image it was made from
-      const best = rankByPsnr(r.methods)[0]?.method ?? rankMethods(r.methods)[0]?.method ?? r.methods.find((x) => x.status === 'ok')?.method
-      const next = best && methodLayer(pair ? realLayerChoices(aoi, pair.t, r, pair.labels !== false) : layerChoices(aoi, date, r), best, 'fill')
+      // open on the best fill, or the first in the list when nothing is scored, against the cloudy image it was made from
+      const best = rankByPsnr(r.methods)[0]?.method ?? rankMethods(r.methods)[0]?.method ?? METHOD_ORDER.find((id) => r.methods.some((x) => x.method === id && x.status === 'ok'))
+      const next = best && methodLayer(pair ? realLayerChoices(aoi, pair, r) : layerChoices(aoi, date, r), best, 'fill')
       if (next) setShown(next)
     } catch (e) {
       if (!c.signal.aborted) setRun({ status: 'error', error: e as Error })
@@ -137,7 +149,7 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
       <SiteHeader
         aoi={aoi}
         site={<SiteSelect aois={list} value={aoi.aoi} withheld={m?.counts.test_withheld} onChange={(a) => navigate('explorer', { aoi: a })} />}
-        note={aoi.split === 'live' ? <LiveNote scores={real ? 'real' : 'synthetic'} /> : undefined}
+        note={aoi.split === 'live' ? <LiveNote scores={!pair ? 'synthetic' : pair.t_ref ? 'real' : 'none'} /> : undefined}
       />
 
       <div className="bench">
@@ -149,7 +161,7 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
               claim={
                 claim ??
                 (left && right
-                  ? `Drag the divider to compare ${short(left.id).toLowerCase()} with ${short(right.id).toLowerCase()}.`
+                  ? `Drag the divider to compare ${uncapital(short(left))} with ${uncapital(short(right))}.`
                   : 'Choose another picture to compare it with this one.')
               }
             />
@@ -171,25 +183,39 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
             <SwipeMap
               bounds={aoi.bounds}
               scene={aoi.aoi}
-              left={picture(left ?? right ?? null)}
-              right={left ? picture(right ?? null) : null}
+              left={picture(left ?? right, left ? 'left' : 'right')}
+              right={left ? picture(right, 'right') : null}
+              leftChoice={
+                left && right
+                  ? { value: left.id, groups: leftGroups(choices, right.id, real), onChange: (id) => setBeside((b) => ({ ...b, [sort]: id })) }
+                  : undefined
+              }
+              spot={spot}
               opacity={opacity}
               label={`Map of ${place}`}
               strip={
                 <>
                   <b>{place}</b>
                   {fmtDate(pair?.t ?? date)}
-                  {result ? `, ${fmtPct(result.scene.hidden_fraction)} hidden by a ${real ? 'real' : 'drawn'} cloud` : left ? '' : `, ${short(right?.id).toLowerCase()}`}
+                  {result ? `, ${fmtPct(result.scene.hidden_fraction)} hidden by a ${real ? 'real' : 'drawn'} cloud` : left ? '' : `, ${uncapital(short(right))}`}
                 </>
               }
-              legend={(viewing?.product === 'lc' || /labels$/.test(right?.id ?? '')) && m ? <ClassLegend classes={m.classes} /> : undefined}
+              legend={
+                !m ? undefined : viewing?.product === 'doubt' ? (
+                  <DoubtLegend steps={m.doubt ?? []} titled />
+                ) : viewing?.product === 'lc' || /labels$/.test(right?.id ?? '') ? (
+                  <ClassLegend classes={m.classes} />
+                ) : undefined
+              }
             />
             <Thumbs items={prints} value={right?.id ?? ''} onChange={setShown} label="Picture on show" />
           </div>
         </div>
 
         <section className="bench-side" aria-labelledby="fill-title">
-          <h2 id="fill-title">{real ? 'Fill a real cloud' : 'Cover it with a cloud, then fill the gap'}</h2>
+          <h2 id="fill-title" className="off-paper">
+            {real ? 'Fill a real cloud' : 'Cover it with a cloud, then fill the gap'}
+          </h2>
           <div className="field-pair">
             <div className="field">
               <span className="field-label">Cloud</span>
@@ -231,15 +257,18 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
           {pair ? (
             <RealPairFacts pair={pair} />
           ) : (
-            <Slider
-              label="Share of the scene under cloud"
-              value={cloud}
-              min={m?.cloud.min ?? 0.05}
-              max={m?.cloud.max ?? 0.6}
-              step={m?.cloud.step ?? 0.05}
-              onChange={setCloud}
-              format={(v) => fmtPct(v)}
-            />
+            <div className="field-cloud">
+              <Slider
+                label="Share under cloud"
+                value={cloud}
+                min={m?.cloud.min ?? 0.05}
+                max={m?.cloud.max ?? 0.6}
+                step={m?.cloud.step ?? 0.05}
+                onChange={setCloud}
+                format={(v) => fmtPct(v)}
+              />
+              <Stepper label="Cloud shape" value={seed} min={0} max={m?.seed_max ?? 0} onChange={setSeed} />
+            </div>
           )}
           <Methods
             chosen={methods}
@@ -257,19 +286,19 @@ export function Explorer({ params, navigate }: { params: Record<string, string>;
                 errorText(run.error)
               ) : run.status === 'running' ? (
                 <>
-                  <Elapsed from={run.started} /> so far. The first run loads the models and can take 30 s.
+                  <Elapsed from={run.started} /> so far. The first run also loads the models.
                 </>
               ) : outdated ? (
                 'The settings have changed since this result.'
               ) : result ? (
                 <>{result.cached ? 'Opened from an earlier run.' : `Done in ${fmtSeconds(result.elapsed)}.`}</>
               ) : (
-                'Runs on this computer. The first run can take 30 s.'
+                'Runs on this computer, in a few seconds. The first run takes longer.'
               )}
             </p>
           </div>
-          {result && <ScoreNote real={result.mode === 'real'} />}
-          <MoreSettings seed={real ? null : seed} setSeed={setSeed} ckpt={ckpt} setCkpt={setCkpt} />
+          {result && <ScoreNote result={result} md={results.data?.multidate} />}
+          <MoreSettings ckpt={ckpt} setCkpt={setCkpt} />
         </section>
       </div>
 

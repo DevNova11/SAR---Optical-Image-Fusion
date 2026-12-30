@@ -7,6 +7,7 @@ from backend.api.web_routes import web_api, web_ui
 
 app = Flask(__name__)
 app.config.from_object(Config)
+app.config['CRCD_WEB_WARM'] = True  # load the models in the background when the web app is first opened
 app.register_blueprint(api)
 app.register_blueprint(web_api)  # JSON/PNG API of the web app (docs/webapp.md)
 app.register_blueprint(web_ui)   # the built web app (web/dist) at /app/

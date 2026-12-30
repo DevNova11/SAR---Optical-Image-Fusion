@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FusionEval } from './api'
 import { kindOf, orderSeries, seriesColors, SLOTS } from './colors'
-import { bboxKm, fmtCI, fmtKm2, fmtLat, fmtLon, fmtPct, fmtPp, fmtSigned, levelLabel, prettyAoi } from './format'
+import { bboxKm, fmtCI, fmtKm2, fmtLat, fmtLon, fmtMost, fmtPct, fmtPp, fmtSigned, keepUnits, levelLabel, prettyAoi } from './format'
 import { ciVerdict, contrastLabel, fillGains, runInputs } from './results'
 import { buildHash, parseHash } from './router'
 
@@ -29,7 +29,7 @@ describe('format', () => {
   })
   it('prettifies AOI names, including custom coordinate sites', () => {
     expect(prettyAoi('telangana_rural')).toBe('Telangana Rural')
-    expect(prettyAoi('dubai_islands_v2')).toBe('Dubai Islands v2')
+    expect(prettyAoi('dubai_islands_v2')).toBe('Dubai Islands')
     expect(prettyAoi('custom_18p6600_81p2000')).toBe('Site 18.66°\u00a0N 81.20°\u00a0E')
     expect(levelLabel('headline_25')).toBe('25% cloud')
   })
@@ -38,6 +38,22 @@ describe('format', () => {
     expect(ew).toBeGreaterThan(4.1)
     expect(ew).toBeLessThan(4.35)
     expect(ns).toBeCloseTo(4.42, 1)
+  })
+})
+
+describe('a share that is nearly all or nearly nothing', () => {
+  it('is not rounded to all or nothing', () => {
+    expect([1, 0.997, 0.994, 0.5, 0.005, 0.003, 0, null].map(fmtMost)).toEqual(['100%', 'over 99%', '99%', '50%', '1%', 'under 1%', '0%', '—'])
+  })
+})
+
+describe('a number and its unit', () => {
+  it('stay on one line, and nothing else is bound', () => {
+    expect(keepUnits('It comes 3.07 dB closer on 22 of 24 scenes, 0.66 mIoU, 3.4 × 2.5 km, in 12 s.')).toBe(
+      'It comes 3.07\u00a0dB closer on 22 of 24 scenes, 0.66\u00a0mIoU, 3.4 × 2.5\u00a0km, in 12\u00a0s.',
+    )
+    expect(keepUnits('24 sites, 3 scenes')).toBe('24 sites, 3 scenes')
+    expect(keepUnits('by −0.82 dB [−1.77, −0.25] (real), then 0.38 [0.15, 0.64].')).toBe('by −0.82\u00a0dB [−1.77,\u00a0−0.25] (real), then 0.38 [0.15,\u00a00.64].')
   })
 })
 

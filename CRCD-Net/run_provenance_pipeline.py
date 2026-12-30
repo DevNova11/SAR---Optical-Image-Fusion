@@ -10,6 +10,11 @@ Executes the full research pipeline:
 6. Cross-Sensor Evidence & Uncertainty Estimation (SAR vs Optical)
 7. Multi-Factor Early-Warning Priority Ranking (Critical, High, Medium, Low)
 8. Structured JSON Provenance Record Generation
+
+Every step is a hand-set rule. How often they are right was measured on 29 December 2026, against Dynamic World's change
+between a site's first and last date (docs/experiments.md, section V): on the six validation sites 15% of the pixels flagged
+here changed there too, and 13% of the hotspots held up. provenance/change_story.py is the reading that replaced these rules
+in the web app (64% and 69%). They are kept for the Streamlit console and for comparison.
 """
 from __future__ import annotations
 

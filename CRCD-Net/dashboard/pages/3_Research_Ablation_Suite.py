@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import common
-from common import DATA_DIR, DEMO_AOIS
+from common import DATA_DIR, DEMO_AOIS, render_rules_record
 
 import pandas as pd
 import streamlit as st
@@ -16,6 +16,7 @@ common.configure_page("Research Evaluation & Ablation Suite")
 
 st.markdown('<div class="section-title">Research Evaluation & 7-Stage Ablation Suite</div><div class="section-underline"></div>', unsafe_allow_html=True)
 st.caption("Quantitative benchmarking comparing Baselines against the proposed Multi-Temporal Provenance System.")
+render_rules_record()
 
 # Custom locations you've already run on the Home page show up here too --
 # ablation for them was already kicked off automatically then.

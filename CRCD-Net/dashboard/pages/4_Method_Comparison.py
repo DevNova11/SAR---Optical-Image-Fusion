@@ -1,5 +1,5 @@
-"""Method comparison: Gaussian fill vs trained SAR-optical fusion fill vs the no-fill cloud-aware classifier,
-side by side on one train/val scene with a synthetic cloud.
+"""Method comparison: the ways to handle a cloud gap (dashboard/methods.py METHODS: three fills, no fill, and the map that
+starts from the other dates' maps), side by side on one train/val scene with a synthetic cloud.
 
 The heavy lifting is in dashboard/methods.py (testable without Streamlit). Nothing runs until the button is
 pressed; checkpoints are configurable below and a missing one only disables its method.
@@ -89,7 +89,7 @@ def _backends():
     return MT.real_backends()  # keeps loaded models across reruns (keyed by path + mtime inside)
 
 
-@st.cache_data(show_spinner=False, max_entries=4)
+@st.cache_data(show_spinner=False, max_entries=10)
 def _scene(aoi_: str, date_: str, data_dir_: str):
     return MT.load_scene(aoi_, date_, data_dir_)
 
@@ -109,7 +109,17 @@ if run:
             st.error(f"Could not load {aoi} {date}: {exc}")
             st.stop()
         hide = MT.make_cloud_mask(scene.valid.shape, cloud, seed)
-        results = MT.run_methods(scene.s1, scene.s2, scene.valid, hide, chosen, fusion_ckpt, clf_ckpt, _backends())
+        others = []
+        if {"multidate", "updated"} & set(chosen):
+            for d in MT.reference_dates(scenes[aoi], date):
+                try:
+                    o = _scene(aoi, d, data_dir)
+                except Exception:  # an image that is almost empty is refused: the fill does without it
+                    continue
+                if o.valid.shape == scene.valid.shape:
+                    others.append((d, o.s1, o.s2, o.valid))
+        results = MT.run_methods(scene.s1, scene.s2, scene.valid, hide, chosen, fusion_ckpt, clf_ckpt, _backends(), others=others,
+                                 old=MT.old_maps(aoi, date, others, data_dir) if "updated" in chosen else ())
         scores = MT.score(results, scene.s2, scene.valid, hide, scene.labels)
         st.session_state["mc_last"] = {"settings": settings, "scene": scene, "hide": hide, "results": results,
                                        "scores": scores}
@@ -151,9 +161,11 @@ for col, m in zip(cols[1:], ok):
             st.image(V.overlay_mask(V.s2_to_rgb(r["filled"], limits, scene.valid), hm, alpha=0.0),
                      caption="Gap-filled optical (cloud outline in white)", width="stretch")
         else:
-            st.image(cloudy_rgb, caption="No fill: classifier sees the cloudy optical + SAR + cloud mask", width="stretch")
+            st.image(cloudy_rgb, width="stretch", caption="No image, only a map" if m == "updated" else
+                     "No fill: classifier sees the cloudy optical + SAR + cloud mask")
         st.image(V.class_map_to_rgb(r["class_map"], mask=scene.valid),
-                 caption=f"Land cover ({r['classifier']} classifier)", width="stretch")
+                 caption="Land cover (Dynamic World's other dates, corrected by the classifier)" if m == "updated" else
+                 f"Land cover ({r['classifier']} classifier)", width="stretch")
         if scene.labels is not None:
             st.image(V.disagreement_map(r["class_map"], scene.labels, hm),
                      caption="Hidden px: green agrees with DW, red disagrees", width="stretch")
@@ -168,8 +180,14 @@ table = pd.DataFrame([{
     "agreement vs DW (hidden)": s["agree_hidden"], "mIoU vs DW (whole scene)": s["miou_whole"], "seconds": s["seconds"],
 } for s in scores])
 st.dataframe(table, hide_index=True, width="stretch")
-st.caption("PSNR/RMSE compare a fill with the true optical (data range 0.5 reflectance); the cloud-aware classifier "
-           "makes no fill, so it has none. One scene and one mask: differences here are not evidence either way.")
+said = (results.get("multidate") or {}).get("expected")
+if said is not None:
+    st.caption(f"The multi-date fill expected {said:.1f} dB of itself, told from how well it matches the ground that is still visible. "
+               "That needs no true image.")
+st.caption("PSNR/RMSE compare a fill with the true optical (data range 0.5 reflectance); the cloud-aware classifier and "
+           "the updated map make no fill, so they have none. The updated map starts from Dynamic World's own maps of other "
+           "dates, so part of its agreement is that product agreeing with itself. One scene and one mask: differences here "
+           "are not evidence either way.")
 
 scored = [s for s in scores if s["status"] == "ok" and s.get("iou_hidden")]
 if scored:

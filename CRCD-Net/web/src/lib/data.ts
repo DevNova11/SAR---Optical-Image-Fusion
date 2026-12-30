@@ -10,7 +10,8 @@ export interface AsyncState<T> {
 }
 
 /** Answers kept for the life of the tab, by key, so a page that was open before shows them at once when it is opened
- *  again. Only for requests whose answer does not change on its own (reload() asks again and replaces it). */
+ *  again. Only for requests whose answer does not change on its own. reload() forgets the answer before it asks again: the
+ *  visitor may go to another page before the new one is here, and that page must not start from the old one. */
 const kept = new Map<string, unknown>()
 
 /** Run an abortable request when deps change; the previous one is aborted. With `key`, the answer is kept and reused. */
@@ -50,7 +51,10 @@ export function useAsync<T>(fn: ((signal: AbortSignal) => Promise<T>) | null, de
     return () => ac.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick])
-  const reload = useCallback(() => setTick((t) => t + 1), [])
+  const reload = useCallback(() => {
+    if (now.current.key !== undefined) kept.delete(now.current.key)
+    setTick((t) => t + 1)
+  }, [])
   return { ...state, reload }
 }
 

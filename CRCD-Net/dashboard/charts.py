@@ -35,9 +35,12 @@ SEQ_BLUE = ["#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec", "#5598e7", "#
 STATUS = {"real": "#0ca30c", "negligible": "#898781", "suggestive": "#fab219", "noise": "#898781",
           "insufficient": "#c3c2b7"}
 
-# entity -> slot index (None = neutral reference). Keys are matched on the leading token of a series name.
+# entity -> slot index (None = neutral reference, INK = the text colour: the updated map, which is no fill and gets no
+# ninth hue). Keys are matched on the leading token of a series name.
+INK = "ink"
 METHOD_SLOT = {
     "fusion": 0, "model": 0, "trained_crcdnet": 0,
+    "multidate": 4, "updated": INK,
     "baseline": 1, "gaussian": 1, "gaussian_fill": 1, "gaussian_fill_no_sar": 1,
     "cloud_aware": 2, "nofill": 2, "cloud_masked_sar_fallback": 2,
     "mean_fill": 3, "mean": 3,
@@ -46,6 +49,8 @@ METHOD_SLOT = {
 LABEL_ALIASES = {  # human labels used by the dashboard
     "Baseline: Gaussian fill": "baseline", "Trained SAR-optical fusion fill": "fusion",
     "Cloud-aware classifier (no fill)": "cloud_aware",
+    "Multi-date fill (other clear dates and radar)": "multidate",
+    "Updated map (old maps, corrected by today's radar and fill)": "updated",
 }
 
 
@@ -100,8 +105,8 @@ def series_colors(names: Sequence[str], theme: str = "light") -> Dict[str, str]:
     out, used = {}, set()
     for n in names:
         s = METHOD_SLOT.get(LABEL_ALIASES.get(n, n), METHOD_SLOT.get(_key(n), -1))
-        if s is None:
-            out[n] = THEMES[theme]["reference"]
+        if s is None or s == INK:
+            out[n] = THEMES[theme][INK if s else "reference"]
         elif s >= 0 and s not in used:
             out[n] = slots[s]
             used.add(s)
@@ -132,17 +137,20 @@ def _finite(v):
 
 
 def _legend_below(fig, ax, n_series: int, max_cols: int = 4):
-    """Legend in a strip reserved under the axes (and under any rotated tick labels), then lay out the rest."""
+    """Legend in a strip reserved under the axes (and under any rotated tick labels), then lay out the rest. It takes as
+    many columns as fit the figure: long method names would else run over its edge, and the last entries with them."""
     if n_series < 2:
         fig.tight_layout()
         return
-    ncol = min(n_series, max_cols)
-    nrows = int(np.ceil(n_series / ncol))
-    h, w = fig.get_size_inches()[1], fig.get_size_inches()[0]
-    strip = min(0.45, (0.28 * nrows + 0.1) / h)
     handles, labels = ax.get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower left", bbox_to_anchor=(0.01, 0.0), ncol=ncol, frameon=False,
-               handlelength=1.4, columnspacing=1.2)
+    for ncol in range(min(n_series, max_cols), 0, -1):
+        legend = fig.legend(handles, labels, loc="lower left", bbox_to_anchor=(0.01, 0.0), ncol=ncol, frameon=False,
+                            handlelength=1.4, columnspacing=1.2)
+        if ncol == 1 or legend.get_window_extent(fig.canvas.get_renderer()).x1 <= fig.bbox.x1:
+            break
+        legend.remove()
+    nrows = int(np.ceil(n_series / ncol))
+    strip = min(0.45, (0.28 * nrows + 0.1) / fig.get_size_inches()[1])
     fig.tight_layout(rect=(0, strip, 1, 1))
 
 

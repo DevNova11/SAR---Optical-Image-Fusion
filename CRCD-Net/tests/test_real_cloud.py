@@ -188,6 +188,84 @@ def test_plan_dates_pairs_masks_and_constraints():
     assert no_s1["pairs"][0]["s1_pass"] == "DESCENDING"
 
 
+def test_plan_newest_takes_the_newest_date_that_can_be_filled():
+    cfg = RCE.Config(cover_lo=0.05, cover_hi=0.80)
+    radar = lambda t: None if t == "2026-12-14" else {"s1_window_days": 6, "s1_pass": "ASCENDING", "s1_dates": [t]}  # noqa: E731
+    cands = [_cand("2026-11-20", 0.40), _cand("2026-12-04", 0.12), _cand("2026-12-24", 0.03), _cand("2026-12-14", 0.30),
+             _cand("2026-12-19", 0.95), _cand("2026-12-17", 0.30, cov=0.6)]
+    sel = RCE.plan_newest(cands, cfg, radar)
+    (p,) = sel["pairs"]
+    assert p["t"] == "2026-12-04" and p["t_ref"] is None and p["ref"] is None and p["gap_days"] is None
+    assert p["cloudy"]["hide"] == 0.12 and p["s1_dates"] == ["2026-12-04"]
+    assert sel["passed_over"] == [("2026-12-24", "3% under cloud or shadow"), ("2026-12-19", "95% under cloud or shadow"),
+                                  ("2026-12-17", "shows only 60% of the area"), ("2026-12-14", "no radar image near it")]
+    assert [n["date"] for n in p["near"]] == ["2026-12-14"]  # without a radar image of its own it can still show the ground
+    assert RCE.plan_newest(cands[2:3], cfg, radar) == {"pairs": [], "passed_over": [("2026-12-24", "3% under cloud or shadow")]}
+    (p,) = RCE.plan_newest([*cands, _cand("2026-12-09", 0.0)], cfg, radar)["pairs"]  # a clear image five days later helps to fill,
+    assert p["t"] == "2026-12-04" and p["t_ref"] is None  # is no check, and does not make the cloudy one needless
+    assert [n["date"] for n in p["near"]] == ["2026-12-09", "2026-12-14"]
+
+
+def test_neighbours_are_the_clearest_images_of_the_ten_days_around():
+    from fusion.multidate import NEAR_DAYS
+
+    cfg = RCE.Config()
+    c = _cand("2026-12-14", 0.4)
+    names = lambda cands: [n["date"] for n in RCE.neighbours(c, [c, *cands], cfg)]  # noqa: E731
+    assert cfg.near_days == NEAR_DAYS
+    assert names([_cand("2026-12-04", 0.5), _cand("2026-12-24", 0.5), _cand("2026-12-03", 0.1), _cand("2026-12-25", 0.1)]) == ["2026-12-04", "2026-12-24"]
+    assert names([_cand("2026-12-09", 0.62), _cand("2026-12-19", 0.31), _cand("2026-12-24", 0.29)]) == ["2026-12-19", "2026-12-24", "2026-12-09"]
+    assert names([_cand("2026-12-09", 0.85), _cand("2026-12-19", 0.3, cov=0.5)]) == []  # too cloudy; only a part of the area
+    assert names([_cand("2026-12-09", 0.4), _cand("2026-12-19", 0.01), _cand("2026-12-24", 0.0)]) == ["2026-12-19", "2026-12-24", "2026-12-09"]
+    many = [_cand(f"2026-12-{d:02d}", 0.5) for d in (5, 7, 10, 16, 18, 21)]
+    assert names(many) == ["2026-12-16", "2026-12-10", "2026-12-18", "2026-12-07"]  # at most four, the nearest of the equally clear
+
+
+def test_export_without_a_clear_date_writes_no_reference(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "ee", make_fake_ee({}))
+    wrote = []
+    monkeypatch.setattr(RCE, "download_to_grid", lambda image, grid, path, dtype, nodata, names, tags, overwrite=False: wrote.append((path, tags)) or path)
+    import gee_data_collection as gdc
+    monkeypatch.setattr(gdc, "build_s1_composite", lambda *a, **k: mock.MagicMock())
+    grid = {"crs": CRS, "transform": list(grid_transform())[:6], "width": 24, "height": 20, "bounds": [300000.0, 1999800.0, 300240.0, 2000000.0]}
+    pr = {"t": "2026-12-04", "t_ref": None, "gap_days": None, "ref": None, "cloudy": _cand("2026-12-04", 0.3), "s1_window_days": 6}
+    plan = {"config": RCE.asdict(RCE.Config()), "aois": [{"aoi": "live_x", "split": "live", "grid": grid, "masks": [], "pairs": [pr]}]}
+    said = []
+    man = RCE.run_export(plan, str(tmp_path), test_aois=SPLITS["test"], log=said.append)
+    done = man["aois"]["live_x"]["pairs"]["2026-12-04"]
+    assert done["status"] == "ok" and done["t_ref"] is None and sorted(done["files"]) == ["mask", "s1", "s2"]
+    assert sorted(os.path.basename(p).rsplit("_", 1)[1] for p, _ in wrote) == ["CLOUD.tif", "S1.tif", "S2.tif"]
+    assert not any(k.startswith(("ref", "t_ref", "gap")) for _, tags in wrote for k in tags)
+    assert any("no clear image near it" in m for m in said)
+
+
+def test_export_brings_the_neighbours_as_files_of_their_own(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "ee", make_fake_ee({}))
+    wrote = {}
+
+    def download(image, grid, path, dtype, nodata, names, tags, overwrite=False):
+        if "2026-12-09" in path and path.endswith("_S2.tif"):
+            raise RuntimeError("no luck")
+        wrote[os.path.relpath(path, tmp_path).replace(os.sep, "/")] = tags
+        return path
+
+    monkeypatch.setattr(RCE, "download_to_grid", download)
+    import gee_data_collection as gdc
+    monkeypatch.setattr(gdc, "build_s1_composite", lambda *a, **k: mock.MagicMock())
+    grid = {"crs": CRS, "transform": list(grid_transform())[:6], "width": 24, "height": 20, "bounds": [300000.0, 1999800.0, 300240.0, 2000000.0]}
+    pr = {"t": "2026-12-04", "t_ref": None, "gap_days": None, "ref": None, "cloudy": _cand("2026-12-04", 0.3), "s1_window_days": 6,
+          "near": [_cand("2026-11-29", 0.2), _cand("2026-12-09", 0.4)]}
+    plan = {"config": RCE.asdict(RCE.Config()), "aois": [{"aoi": "live_x", "split": "live", "grid": grid, "masks": [], "pairs": [pr]}]}
+    said = []
+    man = RCE.run_export(plan, str(tmp_path), test_aois=SPLITS["test"], log=said.append)
+    done = man["aois"]["live_x"]["pairs"]["2026-12-04"]
+    assert done["status"] == "ok" and [n["date"] for n in done["near"]] == ["2026-11-29"]  # one failed: the image is filled without it
+    assert {"near/live_x_2026-11-29_S2.tif", "near/live_x_2026-11-29_CLOUD.tif"} <= set(wrote)
+    assert wrote["near/live_x_2026-11-29_S2.tif"]["t"] == "2026-11-29" and "pairs/live_x_2026-11-29_S2.tif" not in wrote
+    assert list(man["aois"]["live_x"]["pairs"]) == ["2026-12-04"]  # a neighbour is no scene of its own
+    assert any("FAIL 2026-12-09" in m for m in said) and any("OK   2026-11-29, 5 days from 2026-12-04" in m for m in said)
+
+
 def test_parse_candidates_dedupes_dates_and_drops_incomplete():
     feats = [{"properties": {"index": "A", "time": ms("2019-07-10"), "hide": 0.5, "coverage": 0.6, "cloud": 0.4, "shadow": 0.1}},
              {"properties": {"index": "B", "time": ms("2019-07-10", 6), "hide": 0.4, "coverage": 1.0, "cloud": 0.3, "shadow": 0.1}},

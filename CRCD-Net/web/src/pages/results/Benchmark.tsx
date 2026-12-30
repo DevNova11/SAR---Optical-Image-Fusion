@@ -1,10 +1,10 @@
 import { DotCIChart, type DotRow } from '../../components/charts'
-import { Disclosure, Empty, WithIds } from '../../components/ui'
+import { Disclosure, Empty, idBreaks, TableWrap, WithIds } from '../../components/ui'
 import type { Benchmark, Contrast, Robustness } from '../../lib/api'
 import { classifierName } from '../../lib/checkpoints'
 import { orderSeries, REFERENCE, seriesColors, SLOTS } from '../../lib/colors'
 import { useData } from '../../lib/data'
-import { fmtCI, fmtNum, fmtP, fmtSigned, isNum, levelLabel } from '../../lib/format'
+import { capital, fmtCI, fmtNum, fmtP, fmtSigned, isNum, levelLabel } from '../../lib/format'
 import { classifierLabel, contrastLabel, contrastReading, landcoverAnswer, pColumn, pipelineLabel, type MapRun } from '../../lib/results'
 import { useTheme } from '../../lib/theme'
 
@@ -73,7 +73,7 @@ export function siteVerdicts(rb: Robustness | null | undefined): string | null {
 
 /** One land-cover benchmark: how well the map agrees after each way of handling the gap, and the differences that
  *  matter with their intervals. The trained classifier is drawn; the rule-based one is in the full table. */
-export function LandcoverBenchmark({ bench, level }: { bench: Benchmark; level: string }) {
+export function LandcoverBenchmark({ bench, level, name }: { bench: Benchmark; level: string; name: string }) {
   const theme = useTheme()
   const L = bench.levels[level]
   if (!L) return <Empty title={`No land-cover scores at ${levelLabel(level)}`} />
@@ -114,7 +114,7 @@ export function LandcoverBenchmark({ bench, level }: { bench: Benchmark; level: 
           </div>
         )}
       </div>
-      <Contrasts list={L.contrasts} />
+      <Contrasts list={L.contrasts} label={`${name}: differences between two fills`} />
     </>
   )
 }
@@ -132,7 +132,7 @@ export function ClassifierGrid({ bench, level }: { bench: Benchmark; level: stri
   const best = pipes.map((p) => Math.max(...clfs.map((c) => at(c, p) ?? -1)))
   return (
     <div className="stack gap-12">
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <caption>
             mIoU agreement with Dynamic World on the hidden pixels at {levelLabel(level)}, mean over training runs. The best classifier for each input is bold.
@@ -152,7 +152,7 @@ export function ClassifierGrid({ bench, level }: { bench: Benchmark; level: stri
               <tr key={c}>
                 <th scope="row">
                   {plainClassifier(c, results.data?.study?.classifiers)}
-                  <small className="id">{classifierLabel(c)}</small>
+                  <small className="id">{idBreaks(classifierLabel(c))}</small>
                 </th>
                 {pipes.map((p, i) => {
                   const v = at(c, p)
@@ -166,10 +166,10 @@ export function ClassifierGrid({ bench, level }: { bench: Benchmark; level: stri
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       {L.contrasts.length > 0 && (
         <Disclosure bare summary="Every comparison with its interval" note={`${L.contrasts.length}`}>
-          <Contrasts list={L.contrasts} />
+          <Contrasts list={L.contrasts} label="Every comparison with its interval" />
         </Disclosure>
       )}
     </div>
@@ -178,16 +178,16 @@ export function ClassifierGrid({ bench, level }: { bench: Benchmark; level: stri
 
 function plainClassifier(id: string, names?: Record<string, string>): string {
   const name = classifierName(names, classifierLabel(id))
-  return name ? name[0].toUpperCase() + name.slice(1) : classifierLabel(id)
+  return name ? capital(name) : classifierLabel(id)
 }
 
-function Contrasts({ list }: { list: Contrast[] }) {
+function Contrasts({ list, label }: { list: Contrast[]; label: string }) {
   const site = list.some((c) => c.aoi_ci95)
   const saved = list.length > 0 && list.every((c) => c.verdict)
   const p = pColumn(list)
   return (
     <div className="stack gap-12">
-      <div className="table-wrap tall">
+      <TableWrap tall label={label}>
         <table className="table">
           <thead>
             <tr>
@@ -203,9 +203,9 @@ function Contrasts({ list }: { list: Contrast[] }) {
           <tbody>
             {list.map((c) => (
               <tr key={c.name}>
-                <td>
+                <th scope="row">
                   <WithIds text={contrastLabel(c.name)} />
-                </td>
+                </th>
                 <td>
                   <WithIds text={classifierLabel(sides(c.name)[2]) || '—'} />
                 </td>
@@ -220,7 +220,7 @@ function Contrasts({ list }: { list: Contrast[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       <p className="note">
         {saved
           ? 'The readings are the site‑level verdicts saved with the benchmark, as in docs/claims.md.'

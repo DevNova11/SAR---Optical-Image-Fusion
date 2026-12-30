@@ -3,7 +3,7 @@ import type { Aoi, CompareResult, MethodResult, ResultsPayload } from './api'
 import { changeSource, pickAoi, pickChangeAoi } from './data'
 import { prettyAoi, registerAoiNames } from './format'
 import { keyOutPixels } from './keyout'
-import { besideOf, isLabelMap, layerChoices, methodLayer, parseMethodLayer, realLayerChoices, smallPrints } from './layers'
+import { besideOf, isLabelMap, layerChoices, leftGroups, methodLayer, parseMethodLayer, realLayerChoices, smallPrints } from './layers'
 import { runName } from './results'
 import { storyOf } from './stories'
 import { rankMethods, takeawayClaim } from './takeaway'
@@ -72,6 +72,17 @@ describe('swipe layers', () => {
     expect(c.find((x) => x.id === 's2_rgb')?.url).toMatch(/site/)
   })
 
+  it('puts the cloud set on the page over the scene until there is a result', () => {
+    const drawn = { cloud: 0.4, seed: 3 }
+    const c = layerChoices(aoi('site'), '2024-02-01', null, drawn)
+    expect(c[0]).toMatchObject({ id: 'drawn', url: '/api/web/cloudy/site/2024-02-01.png?cloud=0.4&seed=3' })
+    expect(smallPrints(c, null, 's1_false').map((x) => x.label)).toEqual(['Cloudy input', 'True colour', 'False colour', 'Radar', 'Labels'])
+    expect(besideOf(c, 's1_false')?.id).toBe('drawn') // any picture stands against the cloudy one
+    expect(besideOf(c, 'drawn')).toBeNull()
+    const after = layerChoices(aoi('site'), '2024-02-01', result('site', '2024-02-01', [method('fusion', 0.3)]), drawn)
+    expect(after.some((x) => x.id === 'drawn')).toBe(false) // the run brings its own
+  })
+
   it('adds comparison layers only for a result of this scene', () => {
     const r = result('site', '2024-02-01', [method('fusion', 0.3), method('cloud_aware', 0.4)])
     const here = layerChoices(aoi('site'), '2024-02-01', r).map((x) => x.id)
@@ -88,6 +99,7 @@ describe('swipe layers', () => {
     expect(methodLayer(c, 'cloud_aware', 'fill')).toBe('cmp:lc:cloud_aware')
     expect(methodLayer(c, 'baseline', 'lc')).toBeNull()
     expect(parseMethodLayer('cmp:agree:baseline')).toEqual({ product: 'agree', method: 'baseline' })
+    expect(parseMethodLayer('cmp:fill:multidate')).toEqual({ product: 'fill', method: 'multidate' })
     expect(parseMethodLayer('s2_rgb')).toBeNull()
   })
 })
@@ -95,11 +107,15 @@ describe('swipe layers', () => {
 describe('the small prints beside the large one', () => {
   const site = aoi('site')
   const before = layerChoices(site, '2024-02-01', null)
-  const after = layerChoices(site, '2024-02-01', result('site', '2024-02-01', [method('baseline', 0.3), method('fusion', 0.3), method('cloud_aware', 0.4)]))
+  const after = layerChoices(
+    site,
+    '2024-02-01',
+    result('site', '2024-02-01', [method('baseline', 0.3), method('fusion', 0.3), method('cloud_aware', 0.4), method('multidate', 0.6)]),
+  )
 
   it('are the pictures of the date before a run, and the input, the fills, the truth and the radar after it', () => {
     expect(smallPrints(before, null, 's2_rgb').map((x) => x.label)).toEqual(['True colour', 'False colour', 'Radar', 'Labels'])
-    expect(smallPrints(after, null, 'cmp:fill:fusion').map((x) => x.label)).toEqual(['Cloudy input', 'Gaussian fill', 'Fusion fill', 'True image', 'Radar'])
+    expect(smallPrints(after, null, 'cmp:fill:fusion').map((x) => x.label)).toEqual(['Cloudy input', 'Multi‑date fill', 'Fusion fill', 'Gaussian fill', 'True image', 'Radar'])
     // a date without labels has no empty print for them
     expect(smallPrints(layerChoices(aoi('site', 'val', []), '2024-02-01', null), null, 's2_rgb').map((x) => x.label)).toEqual(['True colour', 'False colour', 'Radar'])
   })
@@ -109,16 +125,39 @@ describe('the small prints beside the large one', () => {
     expect(p[p.length - 1]).toMatchObject({ id: 'cmp:agree:fusion', label: 'Fusion fill: agreement', pixels: true })
   })
 
+  it('can stand against any other picture, each named once', () => {
+    expect(besideOf(after, 'cmp:fill:fusion', 'cmp:true')?.id).toBe('cmp:true')
+    expect(besideOf(after, 'cmp:true', 'cmp:true')?.id).toBe('cmp:cloud') // not against itself
+    expect(besideOf(before, 'cmp:fill:fusion', 'cmp:true')?.id).not.toBe('cmp:true') // chosen in a run that is gone
+    expect(besideOf(after, 'cmp:fill:fusion', 's2_rgb')?.id).toBe('cmp:true') // the same picture, under the name it has after a run
+    const groups = leftGroups(after, 'cmp:fill:fusion')
+    expect(groups.map((g) => g.label)).toEqual(['Images', 'Land cover', 'Agreement'])
+    const images = groups[0].items.map((x) => x.label)
+    expect(images).toEqual(['Cloudy input', 'True image', 'Multi‑date fill', 'Gaussian fill', 'False colour', 'Radar'])
+    expect(groups[1].items[0]).toEqual({ id: 'dw_labels', label: 'Labels' })
+    expect(leftGroups(before, 's1_false')[0].items.map((x) => x.id)).toEqual(['s2_rgb', 's2_nir'])
+  })
+
   it('stand like against like: a land-cover map against the labels, a fill against the cloudy input', () => {
     expect(besideOf(after, 'cmp:lc:fusion')?.id).toBe('dw_labels')
     expect(besideOf(after, 'cmp:fill:fusion')?.id).toBe('cmp:cloud')
     expect(besideOf(after, 'cmp:cloud')).toBeNull() // the input stands alone
     expect(besideOf(before, 's1_false')?.id).toBe('s2_rgb')
-    expect(besideOf(realLayerChoices(site, '2023-11-17', null), 'real:clear')?.id).toBe('real:cloudy')
+    expect(besideOf(realLayerChoices(site, { t: '2023-11-17', t_ref: '2023-11-12' }, null), 'real:clear')?.id).toBe('real:cloudy')
+  })
+
+  it('a map of doubt stands against the land-cover map it is about', () => {
+    const m = method('fusion', 0.3)
+    const c = layerChoices(site, '2024-02-01', result('site', '2024-02-01', [{ ...m, images: { ...m.images, landcover: '/lc.png', doubt: '/doubt.png' } }]))
+    expect(c.find((x) => x.id === 'cmp:doubt:fusion')).toMatchObject({ url: '/doubt.png', label: 'Fusion fill: where its land cover may be wrong' })
+    expect(parseMethodLayer('cmp:doubt:fusion')).toEqual({ product: 'doubt', method: 'fusion' })
+    expect(besideOf(c, 'cmp:doubt:fusion')?.id).toBe('cmp:lc:fusion')
+    expect(smallPrints(c, null, 'cmp:doubt:fusion').at(-1)).toMatchObject({ label: 'Fusion fill: doubt', pixels: true })
+    expect(after.some((x) => x.id.startsWith('cmp:doubt'))).toBe(false) // a classifier it was not measured for has none
   })
 
   it('draw classes and masks as true pixels, photographs smoothly', () => {
-    expect(['dw_labels', 'real:labels', 'real:mask', 'cmp:lc:fusion', 'cmp:agree:baseline'].every(isLabelMap)).toBe(true)
+    expect(['dw_labels', 'real:labels', 'real:mask', 'cmp:lc:fusion', 'cmp:agree:baseline', 'cmp:doubt:updated'].every(isLabelMap)).toBe(true)
     expect(['s2_rgb', 's1_false', 'real:cloudy', 'cmp:fill:fusion', 'cmp:true'].some(isLabelMap)).toBe(false)
   })
 })

@@ -44,6 +44,7 @@ touching test.
 | `pairs/{aoi}_{t}_S1.tif` | S1 GRD near t: `build_s1_composite` (IW, one pass, median, 7×7 speckle filter, dB) over ±6 d (±12 d if empty) |
 | `pairs/{aoi}_{t}_DW.tif` | Dynamic World at t_ref (labels), in `semantics/dw_labels.py`'s format |
 | `plan.json`, `manifest.json` | scene ids, cover/shadow fractions, the time gap, S1 dates, status of each file |
+| `near/{aoi}_{date}_S2.tif`, `near/{aoi}_{date}_CLOUD.tif` | only for the web app's search for the newest image (Any area; `data/live/real_clouds/`): up to four images of the ten days to either side, with their own cloud masks. They go into the multi-date fill, a clear one too, so such a scene has no `S2REF` and is not scored |
 
 Everything uses the same conventions as the existing exports (`DATA_CONTRACT.md`): band order, float32,
 `NODATA = -9999`, 10 m. Every raster is resampled (nearest) onto the **exact grid of the AOI's existing**

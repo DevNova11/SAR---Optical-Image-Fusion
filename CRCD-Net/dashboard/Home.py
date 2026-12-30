@@ -17,7 +17,7 @@ from streamlit_folium import st_folium
 
 import common
 from common import ALLOW_LIVE_GEE, AOI_AREA_WARNING_KM2, DATA_DIR, DEMO_AOIS, MIN_DAYS_OLD
-from common import render_live_stage_checklist, render_workflow_stepper
+from common import render_live_stage_checklist, render_rules_record, render_workflow_stepper
 
 common.configure_page("Home")
 
@@ -114,6 +114,7 @@ with jc2:
 # AOI + DATE SELECTION -> RUN ANALYSIS
 # --------------------------------------------------
 st.markdown('<div class="section-title">Multi-Temporal Change Provenance & Early Warning Console</div><div class="section-underline"></div>', unsafe_allow_html=True)
+render_rules_record()
 
 render_workflow_stepper(
     ["AOI", "Data", "Fusion", "Change", "Insights"],

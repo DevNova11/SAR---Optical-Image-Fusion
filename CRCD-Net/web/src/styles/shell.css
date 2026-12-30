@@ -168,6 +168,10 @@
   max-width: 68ch;
 }
 
+.site-foot .link {
+  justify-self: start;
+}
+
 @media (max-width: 900px) {
   .topbar {
     position: static;

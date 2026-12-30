@@ -17,7 +17,7 @@ import common
 from common import DATA_DIR
 from common import (
     render_compare_slider, render_gauge, render_priority_distribution,
-    render_reliability_bar, render_source_chip,
+    render_reliability_bar, render_rules_record, render_source_chip,
 )
 
 import numpy as np
@@ -27,6 +27,7 @@ import streamlit as st
 common.configure_page("Results")
 
 st.markdown('<div class="section-title">Change Provenance Results</div><div class="section-underline"></div>', unsafe_allow_html=True)
+render_rules_record()
 
 last_aoi_name = st.session_state.get("last_run_aoi_name")
 if not last_aoi_name or f"prov_result_{last_aoi_name}" not in st.session_state:

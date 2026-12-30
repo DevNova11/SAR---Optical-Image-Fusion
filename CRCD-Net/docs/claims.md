@@ -1,7 +1,7 @@
 # Headline claims: real vs noise (Stage E, consolidated 2026-11-27; Phase 5 test results added 2026-12-04)
 Every headline claim of the research program in one place: effect, AOI-cluster 95% CI, verdict, the pre-registered no-Dubai sensitivity analysis, and the out-of-region (LORO) check where it exists.
 All numbers come from saved files via `evaluation/stats.py` (no compute). The source of each row is in the last column.
-**Test results (the one Phase 5 run) are in section P.** Sections A–D are val and LORO only. Section Q (post hoc, train + val only) explains the LORO vs val gap; Q.3 compares it with folds held out by landscape type.
+**Test results (the one Phase 5 run) are in section P.** Sections A–D are val and LORO only. Section Q (post hoc, train + val only) explains the LORO vs val gap; Q.3 compares it with folds held out by landscape type. **Section U (post hoc, val) is about the multi-date fill, which is not a model of the study.**
 
 **How to read a verdict** (`evaluation/stats.py`, RULE):
 - AOI-cluster paired bootstrap (10,000 resamples, seed 0; change-benchmark claims use that benchmark's 2,000) with Holm correction within each file's claim family.
@@ -422,3 +422,112 @@ After the one test run, three recipe changes were tried on the Stage A winner (D
   - The radar-missing lead over the Stage A model shrinks seed by seed (+0.44 real, +0.20 suggestive, +0.11 noise); I had expected +0.15 to +0.50 for seed 2. What holds on all 3 seeds: with the current radar missing, v2 stays above the Gaussian fill (+0.16 to +0.29 dB) and the Stage A model does not (−0.15 to +0.05).
   - Changes no decision.
 - **Not covered.** The test split (spent), change detection with v2, land cover under real clouds and with the radar missing, and train AOIs.
+
+## U. Post hoc (2026-12-29): a gap filled from other dates (val only; details in experiments.md section T)
+
+The study's fill sees one date: the cloudy image, its radar and the visible ground around the gap. The **multi-date fill** (`fusion/multidate.py`) also sees the place on other dates. It has no trained weights: inside each scene a ridge regression learns, on the visible ground, how today's image follows from the other dates and today's radar, and is then applied under the cloud. It uses more information than the study's fill, so these rows do not say that the study's network is a poor use of *its* inputs. (Letter U, not T: T1 to T11 are the predictions of Phase 5.)
+
+Verdicts by the same rule as above, computed by `evaluation/multidate_claims.py` from the saved rows (`logs/multidate/claims_val.{json,md}`; AOI-cluster bootstrap, Holm within each of four families: drawn clouds 7 claims, real clouds 2, images of the same days 4, land cover 9). 24 scenes at 6 sites, 18 where only earlier dates count. The families were put together after the results were known.
+
+| # | claim | diff | AOI 95% CI | verdict |
+|---|---|---|---|---|
+| U1 | multi-date fill vs the Gaussian fill, PSNR, drawn 25% cloud | +6.60 dB | [+4.51, +8.66] | **real** |
+| U2 | multi-date fill vs the study's fill (mean of its 3 seeds), same scenes and clouds | +5.92 dB | [+3.81, +7.79] | **real** |
+| U3 | U1 with earlier dates only, as on the day itself (18 scenes) | +5.95 dB | [+3.85, +8.01] | **real** |
+| U4 | U1 when the other dates are cloudy too (25% / 60% of each hidden) | +5.55 / +3.27 dB | [+3.88, +6.97] / [+2.04, +4.81] | **real** / **real** |
+| U5 | the radar's share: multi-date fill with vs without radar | +0.16 dB | [+0.06, +0.26] | **real**, small |
+| U6 | a trained network on top of the fill vs the fill (one training run) | +0.11 dB | [+0.04, +0.18] | **real**, barely above the 0.10 dB that count; not adopted |
+| U7 | the 24 **real cloudy scenes**, against the nearest clear image: vs the Gaussian fill / vs the study's fill | +4.81 / +4.11 dB | [+2.46, +7.95] / [+1.73, +7.58] | **real** / **real** |
+| U8 | with vs without an image 2 to 10 days away, itself partly cloudy (25% / 60% cloud, whole gap) | +1.11 / +1.07 dB | [+0.63, +1.67] / [+0.72, +1.44] | **real** / **real** |
+| U9 | U8 on the hidden ground that this image shows | +3.04 dB | [+2.23, +3.94] | **real** |
+| U10 | that image pasted in as it is vs the fill without it, same ground | −4.39 dB | [−6.69, −1.87] | **real** (worse) |
+| U11 | all images of the same days at once vs the clearest one only (4 images at 2 places, 3 clouds each; 25% / 60%) | +0.84 / +1.04 dB | – | no test: 2 places |
+| U12 | land cover, mIoU: after the multi-date fill vs gap left open, 25% (class-balanced / the study's classifier) | +0.244 / +0.191 | [+0.095, +0.299] / [+0.095, +0.243] | **real** / **real** |
+| U13 | U12 under real clouds (class-balanced / the study's classifier) | +0.277 / +0.161 | [−0.004, +0.340] / [+0.011, +0.215] | suggestive / suggestive |
+| U14 | the updated map (old maps, corrected by today's readings) vs our map after the fill (25% / real clouds) | +0.110 / +0.193 | [+0.062, +0.198] / [+0.127, +0.263] | **real** / **real** |
+| U15 | the updated map vs the old maps alone (25% / real clouds) | +0.008 / −0.010 | [+0.004, +0.043] / [−0.025, +0.017] | negligible / noise |
+| U16 | U15 with earlier dates only, 25% (18 scenes) | +0.070 | [+0.007, +0.133] | **real** |
+
+Land-cover scores are **agreement with Dynamic World, not ground truth**. For the updated map input and reference are the same product at different dates, so its lead over our own maps (U14) says less about the ground than it seems.
+
+- **What holds.** Other dates of the same place are worth far more under a cloud than any network of this study: about 6 dB with drawn clouds and 4 dB with real ones, and ahead at every one of the 6 sites. The advice of the study, "do not fill before classifying" (section B, R5), holds for fills from a single date only (U12).
+- **What holds only in part.** Under real clouds the land-cover map after the fill leads on 4 of 6 sites (U13). At Mandya and Telangana, towns among fields, leaving the gap open does as well (class-balanced classifier −0.07 and −0.01 mIoU); Dubai carries much of the mean (without it +0.10 [−0.02, +0.19]). The updated map leads our map after the fill at all 6 sites, also there (U14).
+- **What it costs.** It needs clear, or mostly clear, images of the place from other times. With other dates that are 60% cloudy half of the gain is gone (U4).
+- **The fill can say how good it is.** Its own misfit on the visible ground tells the PSNR under a drawn 25% cloud to 1.04 dB on average [0.69, 1.46], within 2.5 dB in 23 of 24 scenes. Under real clouds this cannot be checked: the nearest clear image is another day's, and the estimate lies 3.3 dB above what is measured against it.
+- **What it does not do.** It shows the ground as the other dates know it. New built-up ground under a cloud is mostly lost: 24% is found, against 62% on the true image (class-balanced classifier). The updated map finds 23% of the changed ground, and 9% with earlier dates only.
+- **What I got wrong.** Other dates that are cloudy too cost more than I expected. A network was to add +0.3 to +1.0 dB and added 0.11. I expected images up to six months away to help by 0.5 dB or more; from 75 days on they add 0.1 to 0.2 dB, and between 11 and 74 days there are only 3 pairs to go by. And I first decided that only the clearest image of the same days should count, from one image at one site; three of four images say the opposite (U11).
+- **Not covered.** The test split (spent), any site outside India and the UAE, a monsoon series in which every date is cloudy, and U11 beyond two places. The haze step was chosen on simulated haze and two real scenes, the class-balanced classifier on val.
+
+## V. Post hoc (2026-12-29): where a place changed, and how likely that is (val only; details in experiments.md section V)
+
+The web app's Provenance page ran on hand-set rules from August that nobody had checked. The **change reading** (`provenance/change_story.py`) replaces them there. It weighs, for every pixel, "one class on all dates" against "another class from some date on", using the classifier's probabilities on every date, averages that over 20 m, adds how far the optical and the radar image moved, and turns it into a likelihood with four numbers fitted on the 25 training sites. Compared with Dynamic World: did its class change too between the site's first and last date, on pixels where it is sure of both?
+
+Verdicts by the same rule as above, one family of seven (Holm), fixed before the validation run (`evaluation/change_story_eval.py claims`, `logs/change_story/claims_val.{json,md}`). Classifier c06, mean of its three runs; 6 sites, 5 of them with change.
+
+| # | claim | diff | AOI 95% CI | verdict |
+|---|---|---|---|---|
+| V1 | change reading vs the hand-set rules, average precision (0.399 vs 0.168) | +0.230 | [+0.099, +0.414] | **real** |
+| V2 | pixels shown at 30% likelihood vs pixels the rules flag, F1 (0.310 vs 0.194) | +0.116 | [−0.026, +0.295] | noise |
+| V3 | hotspots that hold up, the same two (mean over sites) | +0.406 | [+0.234, +0.526] | **real** |
+| V4 | change reading vs comparing two trained maps, average precision (0.399 vs 0.363) | +0.036 | [−0.013, +0.087] | noise |
+| V5 | all dates vs the first and the last only, average precision | −0.024 | [−0.069, +0.018] | noise |
+| V6 | evidence averaged over 20 m vs single pixels, average precision | +0.057 | [+0.020, +0.110] | **real** |
+| V7 | with vs without the change in the two images, average precision | +0.004 | [−0.043, +0.037] | noise |
+
+| shown | share of the site | right: of it changed too | found: of all changed, shown | hotspots a site | hotspots that hold up | same first date |
+|---|---|---|---|---|---|---|
+| by the hand-set rules | 14.9% | 15% | 42% | 211 | 13% | 68% |
+| 15% likely or more | 6.4% | 45% | 37% | 69 | 39% | 82% |
+| 30% likely or more (the page's default) | 3.0% | 60% | 27% | 39 | 61% | 88% |
+| 50% likely or more | 1.7% | 71% | 19% | 22 | 78% | 92% |
+
+- **What holds.** What the page shows now is right about four times as often as what the rules flagged, and so are its hotspots. The likelihood can be read as one, or a little better: where it says 30 to 40%, 44% had changed; where it says over 80%, 91%.
+- **What it costs.** It shows about a quarter of what changed. The rules found 42%, by flagging a seventh of every site. By F1, which weighs both, the lead is noise (V2). It answers "where should I look?", not "how much changed?".
+- **What does not hold.** Reading all dates does not find change better than reading the first and the last (V5); it is there for the date, which agrees with Dynamic World's for 88% of the pixels shown. Against simply comparing two trained maps the gain in ranking is noise (V4).
+- **As the page reads today (since 2026-12-30, section X).** Two recipes of the classifier read every date: the three runs of c06 count one half, one run of a second recipe the other. At the 30% bar the page shows 2.3% of a site; 74% of that changed too, it finds 27% of what changed, and 78% of its 28 hotspots a site hold up. Verdicts again: V1 +0.268 [+0.121, +0.472] and V3 +0.615 [+0.528, +0.665] are real; V6, real with c06 alone, is +0.046 [−0.003, +0.103] and counts as noise, like the rest. Where it says 30 to 40%, 52% had changed: it says too little rather than too much.
+- **With the three runs of c06 alone** (section W, experiments.md V.3) it was 64% right, 26% found and 69% of 33 hotspots; V1 +0.240, V3 +0.543 and V6 +0.050 were real.
+- **With the first and the last date only** it shows 1.5% of a site at the 30% bar, 85% of it right, and finds 24% (c06 alone: 1.6%, 81% and 23%).
+- **Not covered.** The test split (spent). Any other choice of dates than all of a site's, or its first and last. Pixels where Dynamic World is unsure on one of the dates (0% to 59% of a site). The classifier was picked on these six sites, though not trained on them, and Dynamic World's own labels flicker: at two sites it changes 13% and 20% of the pixels, mostly between Agriculture and Forest.
+
+## W. Post hoc (2026-12-29): looking at a scene more than once (val only; details in experiments.md section W)
+
+The classifier c06 was trained three times. Do its three runs together agree better with Dynamic World than one alone, and does it help to show them the scene mirrored as well, or to ask what they saw on the other dates? One family of seven, fixed before the one validation run (`evaluation/looks_eval.py claims`, `logs/looks/claims_val.{json,md}`).
+
+| # | claim | diff | AOI 95% CI | verdict |
+|---|---|---|---|---|
+| W1 | three runs vs one, clear images, mIoU (0.759 vs 0.754) | +0.006 | [+0.003, +0.032] | negligible |
+| W2 | three runs vs one, 25% hidden and filled (0.720 vs 0.716) | +0.004 | [+0.002, +0.030] | negligible |
+| W3 | three runs vs one, 60% hidden and filled (0.763 vs 0.756) | +0.007 | [+0.005, +0.026] | negligible |
+| W4 | with the mirror image vs without, clear images | +0.000 | [−0.000, +0.002] | noise |
+| W5 | with the other dates' readings vs without, 25% | +0.003 | [−0.000, +0.013] | noise |
+| W6 | with the other dates' readings vs without, 60% | +0.003 | [−0.001, +0.014] | noise |
+| W7 | three runs vs one, the change reading's average precision (0.409 vs 0.399) | +0.010 | [+0.001, +0.018] | suggestive |
+
+- **What it means.** Three runs are ahead on every site, by less than the 0.01 the study calls a difference that matters. The land-cover maps of the web app therefore keep one run, which is three times as fast.
+- **Where it is used.** The change reading does average the three runs (rule fixed before the run: at least 3 points more right, at most 2 points less found, average precision not lower). At the 30% bar what it shows is right 64% of the time instead of 60%, and 69% of its hotspots hold up instead of 61%; it finds 26% of what changed instead of 27%.
+- **Not covered.** The test split. More than three runs. Runs of different recipes together are in section X.
+
+## X. Post hoc (2026-12-29 and 30): what else was tried, and what can be believed (details in experiments.md sections X to Z, AA and AB)
+
+The table is a record, not a family of verdicts. Where it says "new regions", the 25 training sites were each read by networks that never saw their region, one training run of each kind. The validation sites were read once for each row that names them. AP is the average precision of the change reading.
+
+| tried | set against | result | consequence |
+|---|---|---|---|
+| the web app's classifier recipe (c06), new regions | the study's leave-one-region-out classifiers | clear images 0.765 against 0.736 mIoU, ahead at 20 of 25 sites; AP 0.369 against 0.320 | c06, picked on val, holds up on 25 other sites |
+| learning Dynamic World's probabilities instead of its class, averaged weights, varied light (*x1*), new regions | c06's recipe | 0.753 against 0.765 mIoU; farmland 0.334 against 0.443 IoU | dropped |
+| the same with the class as before (*h1*), or with the probabilities sharpened (*s1*), new regions | c06's recipe | 0.753 and 0.754 against 0.765 mIoU | both dropped for land cover |
+| c06's recipe and *s1* read together, new regions | c06's recipe alone | mIoU 0.767 against 0.765; AP 0.390 against 0.369, ahead at 16 of 21 sites | nothing for land cover, on to val for change |
+| the same pair, val | three runs of c06 | at 30%: right 74% against 64%, found 27% against 26%; AP 0.437 against 0.409 (+0.028 [+0.012, +0.041]) | **met the terms set beforehand; Provenance reads with the pair** |
+| training on two dates at once (*p1*), 15 sites in new regions | c06's recipe | AP 0.354 against 0.423, mIoU 0.593 against 0.671 | dropped, two of six trainings ended early |
+| normalisation taken from the scene on show, new regions | the study's classifiers | −0.04 to −0.50 mIoU | dropped |
+| all dates of a site brought to the same light, new regions | the same | +0.007 mIoU, −0.013 AP | dropped |
+| a map of the fill's likely error, 13 training sites | the best possible one | the tenth it trusts least holds 23% of the squared error (at best 55%) | not built |
+| a map of where the land cover is likely wrong ("doubt"), val | holds if in every tenth what it says is within 10 points of what is so | under drawn clouds it holds for the multi-date fill, the updated map and, just, no fill; under real clouds for the updated map only; it fails after the Gaussian fill | shown where it holds, nowhere else |
+| swaps between farmland and forest left out, new regions | counted | right 61% against 45%, found 25% against 29% | a kind of its own with a checkbox; outside the study the page starts without them |
+| the same, val | counted | right 74% both ways, found 26% against 27% | the study's sites start with them |
+| two dates in different seasons | two dates in the same season | Dynamic World's class differs on 12.2% of the ground against 7.7%, more at 5 of 6 sites | *Any area* keeps to one day of the year, and the pages say when seasons differ |
+
+- **What the pair is worth.** Average precision is the steady sign: ahead at four of five validation sites. The ten points of "right" flatter it: most of them come from Nagarjuna Sagar, where few of the pixels shown can be judged; without that site it is three. In regions neither network has seen it is a draw. *s1* also saw four more sites in training than c06's runs did, so recipe and sites cannot be told apart.
+- **Which change to believe in a new region.** At 30% or more, 63% of what is called new built-up land had changed for Dynamic World too, and 28% of what is called a swap between farmland and forest. The other kinds are too rare at most sites to give a share that means much.
+- **What was expected and did not come.** The new recipe was to gain 0.005 to 0.02 mIoU, and pairs of dates 0.02 to 0.05 AP; both lost. The pair was thought not to be enough, and was.
+- **Not covered.** The test split. A second seed of any new recipe. Places outside India and the United Arab Emirates.

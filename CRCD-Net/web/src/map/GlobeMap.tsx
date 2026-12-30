@@ -324,7 +324,7 @@ export function GlobeMap({
 
   return (
     <>
-      <div ref={el} className="map" role="region" aria-label={label} />
+      <div ref={el} className="map" />
       {failed && <p className="map-off">The map needs WebGL, which is off in this browser. The list beside it opens the same sites.</p>}
       {blank && !failed && <p className="map-note">No basemap: its pictures come from the internet.</p>}
       {!failed && (

@@ -1,13 +1,13 @@
 // Pieces shared by the parts of the Provenance page.
 import type { LegendEntry } from '../../lib/api'
 
-/** A rule-based priority level: its swatch, then its name (the colour never travels alone). */
-export function PriorityLabel({ level, legend }: { level: string; legend: LegendEntry[] }) {
-  const e = legend.find((x) => x.id === level)
+/** A level of a map: its swatch, then its name (the colour never travels alone). */
+export function Level({ id, legend, name }: { id: string; legend: LegendEntry[]; name?: string }) {
+  const e = legend.find((x) => x.id === id)
   return (
     <span className="series">
       <i className="swatch" style={{ background: e?.color }} aria-hidden />
-      {e?.label ?? level}
+      {name ?? e?.label ?? id}
     </span>
   )
 }

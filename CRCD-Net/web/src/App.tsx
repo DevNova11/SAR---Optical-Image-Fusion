@@ -1,12 +1,14 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef } from 'react'
+import { lazy, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { TooltipHost } from './components/Tooltip'
 import { TopBar } from './components/TopBar'
 import { Spinner } from './components/ui'
 import { api } from './lib/api'
 import { DataContext, useAsync, type AppData } from './lib/data'
 import { registerAoiNames } from './lib/format'
+import { arriveAt } from './lib/place'
 import { PAGES, useRoute, type Page } from './lib/router'
 import { ThemeContext, useThemeState } from './lib/theme'
+import { printPage } from './lib/view'
 import { PAGE_LOADERS, preloadPage } from './pages/load'
 
 // Each page is its own chunk: the first screen does not wait for the code of the other five. The rest are fetched
@@ -55,20 +57,17 @@ export default function App() {
     return () => window.cancelIdleCallback(id)
   }, [])
 
-  // A hash change keeps the window's scroll position, so a new page would open part way down. Only a page change
-  // resets it: changing a site or a date inside one page keeps the reader where they are.
+  // A new page opens at its top, or on the way back where one left it (place.ts), before it is painted. A change of
+  // site or date inside a page keeps the reader where they are.
   // It also names the page in the window title and moves focus to the new page, so a keyboard or screen-reader
   // user is not left on <body> after a button changes the page.
   const mainRef = useRef<HTMLElement>(null)
   const first = useRef(true)
-  useEffect(() => {
-    document.title = page === 'overview' ? 'CRCD-Net · Radar fills the gaps that clouds leave' : `${PAGE_TITLE[page]} · CRCD-Net`
-    if (first.current) {
-      first.current = false
-      return
-    }
-    window.scrollTo(0, 0)
-    mainRef.current?.focus({ preventScroll: true })
+  useLayoutEffect(() => {
+    document.title = page === 'overview' ? 'CRCD-Net · Fill the gaps that clouds leave' : `${PAGE_TITLE[page]} · CRCD-Net`
+    arriveAt(page)
+    if (first.current) first.current = false
+    else mainRef.current?.focus({ preventScroll: true })
   }, [page])
 
   let view
@@ -132,6 +131,9 @@ export default function App() {
                 {meta.data ? `${meta.data.counts.test_withheld} test sites` : 'The test sites'} are kept out of this app; only their pooled
                 scores are quoted. Basemap: Esri, Maxar, Earthstar Geographics and the GIS User Community.
               </p>
+              <button type="button" className="link" onClick={() => void printPage()}>
+                Print this page or save it as a PDF
+              </button>
             </div>
           </footer>
           <TooltipHost />

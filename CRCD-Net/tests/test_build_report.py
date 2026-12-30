@@ -45,6 +45,16 @@ def test_build_orders_renumbers_and_drops_draft_notes(tmp_path):
     assert text.index("We find X") < text.index("P.") < text.index("CR [Cc2003]")
 
 
+def test_a_reference_to_a_section_follows_its_heading(tmp_path):
+    d = _paper(tmp_path, **{
+        "results_discussion.md": DRAFTS["results_discussion.md"].replace("D.\n", "D (section 1.2; section\n1.1), Section 1.7, 1.2 dB, `x.md` section P.\n"),
+        "methods.md": DRAFTS["methods.md"].replace("Prot.", "Prot, as in section 1.1.")})
+    text, rep = B.build(d)
+    assert "D (section 4.2; section\n4.1), Section 1.7, 1.2 dB, `x.md` section P." in text
+    assert "Prot, as in section 3.1.1." in text  # each draft counts for itself
+    assert rep["lost"] == ["results_discussion.md: section 1.7"]
+
+
 def test_references_hold_only_the_cited_verified_keys(tmp_path):
     text, rep = B.build(_paper(tmp_path))
     assert rep["cited"] == ["Aa2001", "Bb2002", "Cc2003"] and rep["missing"] == [] and rep["todo"] == []
@@ -77,3 +87,4 @@ def test_real_drafts_cite_only_verified_references_and_leave_no_todo():
     assert rep["missing"] == [], rep["missing"]
     assert rep["todo"] == [], rep["todo"]
     assert rep["draft_xrefs"] == []
+    assert rep["lost"] == [], rep["lost"]

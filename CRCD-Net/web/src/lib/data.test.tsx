@@ -20,6 +20,26 @@ describe('answers kept for the tab', () => {
     await waitFor(() => expect(again.result.current.data).toBe(2))
   })
 
+  it('are forgotten by reload at once: a page opened before the new answer is here does not start from the old one', async () => {
+    const answers = ['one date', 'two dates']
+    let n = 0
+    const ask = vi.fn((s: AbortSignal) => {
+      const said = answers[Math.min(n++, 1)]
+      return new Promise<string>((ok, no) => {
+        const t = setTimeout(() => ok(said), 20)
+        s.addEventListener('abort', () => (clearTimeout(t), no(new Error('aborted'))))
+      })
+    })
+    const live = renderHook(() => useAsync(ask, [], 'kept-3'))
+    await waitFor(() => expect(live.result.current.data).toBe('one date'))
+    act(() => live.result.current.reload())
+    expect(live.result.current.data).toBe('one date') // still on the page that asked
+    live.unmount() // the visitor presses the button at once
+    const next = renderHook(() => useAsync(ask, [], 'kept-3'))
+    expect(next.result.current).toMatchObject({ data: null, loading: true })
+    await waitFor(() => expect(next.result.current.data).toBe('two dates'))
+  })
+
   it('are never kept for a failed request, or without a key', async () => {
     let fail = true
     const ask = vi.fn(async () => {

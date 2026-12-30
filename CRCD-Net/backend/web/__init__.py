@@ -9,5 +9,5 @@
     results.py  normalised read of the saved evaluation JSON in logs/ (degrades when files are missing)
 
 Nothing here trains or evaluates anything dataset-wide; a comparison or change view runs inference on ONE scene
-on demand, with torch limited to a few threads (CRCD_WEB_THREADS, default 2).
+on demand, with torch limited to half of the processor and at most 8 threads (CRCD_WEB_THREADS sets another number).
 """

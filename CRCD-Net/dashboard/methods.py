@@ -1,6 +1,6 @@
 """Back end of the dashboard's method comparison (no Streamlit here, so it is unit-testable).
 
-Three ways to get a land-cover map for a scene whose optical image is partly hidden by (synthetic) cloud:
+Five ways to get a land-cover map for a scene whose optical image is partly hidden by (synthetic) cloud:
 
     baseline      Gaussian fill of the hidden optical from the visible optical (no SAR),
                   ``fusion.train_fusion._gaussian_fill``, then the trained classifier on the filled image.
@@ -10,6 +10,12 @@ Three ways to get a land-cover map for a scene whose optical image is partly hid
     cloud_aware   No fill. The trained classifier gets the cloudy optical + SAR + the cloud mask
                   (``semantics.train_classifier.predict_probs(..., vis_opt=~cloud)``), exactly as the
                   "nofill" row of ``evaluation/landcover_benchmark.py``.
+    multidate     The gap is filled from the same place's OTHER clear dates and the radar images of all dates
+                  (``fusion/multidate.py``: a regression fitted inside the scene, nothing trained), then the same
+                  classifier. Post hoc (December 2026, docs/experiments.md section T): not in the pre-registered
+                  study, never scored on its test sites. ``reference_dates`` says which dates it may see.
+    updated       No image, only a map: Dynamic World's maps of the other dates, corrected by what the classifier
+                  reads today from the multi-date fill and from radar (``semantics/updated_map.py``). Post hoc too.
 
 Fills are pasted into the hidden pixels only (``where(hidden, fill, s2)``), as in the benchmark.
 
@@ -43,6 +49,8 @@ METHOD_LABELS = {
     "baseline": "Baseline: Gaussian fill",
     "fusion": "Trained SAR-optical fusion fill",
     "cloud_aware": "Cloud-aware classifier (no fill)",
+    "multidate": "Multi-date fill (other clear dates and radar)",
+    "updated": "Updated map (old maps, corrected by today's radar and fill)",
 }
 METHODS = tuple(METHOD_LABELS)
 
@@ -205,6 +213,21 @@ def make_cloud_mask(shape, fraction: float = 0.25, seed: int = 0) -> np.ndarray:
     return random_hide_mask(shape[0], shape[1], np.random.default_rng(seed), fraction, fraction)
 
 
+OWN_DAYS = 45  # a clear date is a composite over this many days either side: any closer, it can be made of today's own image
+CHECK_DAYS = 60  # and within this many days it can contain the image a real cloud's fill is checked against
+
+
+def reference_dates(dates: Sequence[str], date: str, check: Optional[str] = None, scored: bool = True) -> List[str]:
+    """The other dates the multi-date fill may see for `date`, nearest first. Its score would be worth nothing if one of
+    them held the answer, so two kinds are left out: dates within 90 days (both composites can be made of the same
+    photos), and, for a real cloud, dates within CHECK_DAYS of the clear image `check` the fill is compared with. Where
+    nothing is scored only OWN_DAYS stay out: a date made of today's own image matches it without telling anything."""
+    from fusion.multidate import SHARED_DAYS, day_number, other_dates
+
+    near = [d for d in dates if check and abs(day_number(d) - day_number(check)) <= CHECK_DAYS]
+    return other_dates(dates, date, exclude=near, min_gap=SHARED_DAYS if scored else OWN_DAYS)
+
+
 # ================================================================ model access (injectable for tests)
 @dataclass
 class Backends:
@@ -215,6 +238,9 @@ class Backends:
     load_classifier: Callable = None  # path -> handle
     classify: Callable = None  # (handle, s1, s2, valid, vis_opt or None) -> (H, W, 5) probs
     rule_classify: Callable = None  # (s1, s2, valid) -> (H, W) class map
+    # (s1, s2, valid, hide, [(s1, s2, valid) per other date, nearest first]) and, if there are images of the same days,
+    # [(s2, open ground) per image, the clearest first] -> ((H, W, 4), (H, W) bool: from other dates)
+    multidate_fill: Callable = None  # -> (fill, where another date shows the ground, expected PSNR); None = the real one
     cache: Dict = field(default_factory=dict)
 
 
@@ -235,6 +261,24 @@ def _real_fusion_fill(handle, s1, s2, valid, hide):
 
     model, ck = handle
     return _predict_scene(model, ck["norm"], s1, s2, valid, hide, "cpu")
+
+
+def _real_multidate_fill(s1, s2, valid, hide, others, near=()):
+    from fusion.multidate import expected_psnr, multidate_fill
+
+    info: Dict = {}  # as scored: logs/multidate/*_T2_val.json, and near_T4_val.json with images of the same days
+    fill, done = multidate_fill((s1, s2, valid), others, hide, near=near, robust=True, info=info)
+    return fill, done, expected_psnr(info["misfit"])
+
+
+def old_maps(aoi: str, date: str, others: Sequence[tuple], data_dir: str) -> List[tuple]:
+    """[(date, years apart, class probabilities)] from Dynamic World's maps of `others`, for the updated map. Dates
+    without a map are left out."""
+    from fusion.multidate import day_number
+    from semantics.updated_map import known_probs
+
+    got = [(d, abs(day_number(date) - day_number(d)) / 365.25, known_probs(aoi, d, valid, data_dir)) for d, _, _, valid in others]
+    return [x for x in got if x[2] is not None]
 
 
 def _real_load_classifier(path):
@@ -286,19 +330,32 @@ def _cached_load(be: Backends, kind: str, loader: Callable, path: Optional[str],
 
 
 # ================================================================ running the comparison
+MIN_COVERED = 0.9  # the fill's own estimate is about the pixels another date shows; with fewer of them it says nothing
+NO_OTHER_DATE = "this place has no other clear date it may use"
+NO_OLD_MAP = "this place has no Dynamic World map of another date"
+
+
 def _empty(method: str, status: str, msg: str, ckpt=None) -> Dict:
     return {"method": method, "label": METHOD_LABELS[method], "status": status, "message": msg, "ckpt": ckpt,
-            "filled": None, "probs": None, "class_map": None, "classifier": None, "seconds": 0.0}
+            "filled": None, "probs": None, "class_map": None, "classifier": None, "seconds": 0.0, "refs": None, "near": None, "covered": None,
+            "expected": None}
 
 
 def run_methods(s1: np.ndarray, s2: np.ndarray, valid: np.ndarray, hide: np.ndarray,
                 methods: Sequence[str] = METHODS, fusion_ckpt: Optional[str] = None,
                 classifier_ckpt: Optional[str] = None, backends: Optional[Backends] = None,
-                root: str = PROJECT_ROOT) -> Dict[str, Dict]:
+                root: str = PROJECT_ROOT, others: Sequence[tuple] = (), old: Sequence[tuple] = (),
+                near: Sequence[tuple] = ()) -> Dict[str, Dict]:
     """Run the selected methods on one scene. -> {method: result dict}. Never raises for a missing checkpoint.
 
-    result: status 'ok' | 'unavailable' | 'error', message, filled (H,W,4) or None (cloud_aware), probs (H,W,5) or
-    None (rule fallback), class_map (H,W) int, classifier ('trained' | 'rule'), ckpt, seconds.
+    others: [(date, s1, s2, valid)] of the same place, nearest first, for the multi-date fill (see reference_dates).
+    old: [(date, years apart, class probabilities)] of the same place, for the updated map (see old_maps).
+    near: [(date, s2, open ground)] of images a few days from this one, the clearest first, for the multi-date fill.
+    result: status 'ok' | 'unavailable' | 'error', message, filled (H,W,4) or None (cloud_aware, updated), probs (H,W,5)
+    or None (rule fallback), class_map (H,W) int, classifier ('trained' | 'rule' | 'old maps'), ckpt, seconds; for the
+    multi-date fill and the updated map also refs (the dates used), and for the fill near (the images of the same days),
+    covered (the share of the hidden pixels at least one of all these shows) and expected (the PSNR it foretells itself,
+    fusion/multidate.py expected_psnr).
     """
     be = backends or real_backends()
     unknown = [m for m in methods if m not in METHOD_LABELS]
@@ -309,9 +366,28 @@ def run_methods(s1: np.ndarray, s2: np.ndarray, valid: np.ndarray, hide: np.ndar
     vis = ~hide & valid
     clf, clf_msg = _cached_load(be, "classifier", be.load_classifier, classifier_ckpt, root)
     out: Dict[str, Dict] = {}
+
+    def from_dates():
+        return (be.multidate_fill or _real_multidate_fill)(s1, s2, valid, hide, [o[1:] for o in others],
+                                                           *([[n[1:] for n in near]] if near else []))
+
+    def paste(fill):
+        return np.where(hm[..., None], np.clip(np.asarray(fill, np.float32), 0, S2_SCALE), s2).astype(np.float32)
+
+    def readings():
+        """What the classifier sees today, twice: in the multi-date fill, and with the gap left open."""
+        if clf is None:
+            return []
+        filled, gap = (out.get("multidate") or {}).get("probs"), (out.get("cloud_aware") or {}).get("probs")
+        if filled is None and (others or near):
+            filled = be.classify(clf, s1, paste(from_dates()[0]), valid, None)
+        if gap is None:
+            gap = be.classify(clf, s1, s2, valid, ~hide)
+        return [np.log(np.maximum(p, 1e-30)) for p in (filled, gap) if p is not None]
+
     for m in methods:
         t0 = time.time()
-        ck = fusion_ckpt if m == "fusion" else classifier_ckpt if m == "cloud_aware" else None
+        ck = fusion_ckpt if m == "fusion" else classifier_ckpt if m in ("cloud_aware", "updated") else None
         try:
             if m == "cloud_aware":
                 if clf is None:
@@ -320,19 +396,36 @@ def run_methods(s1: np.ndarray, s2: np.ndarray, valid: np.ndarray, hide: np.ndar
                 probs = be.classify(clf, s1, s2, valid, ~hide)
                 r = _empty(m, "ok", "", classifier_ckpt)
                 r.update(probs=probs, class_map=probs.argmax(-1).astype(np.int32), classifier="trained")
+            elif m == "updated":
+                from semantics.updated_map import old_map, updated_map
+
+                if not old:
+                    out[m] = _empty(m, "unavailable", NO_OLD_MAP)
+                    continue
+                probs = updated_map(old_map([o[2] for o in old], [o[1] for o in old]), *readings())
+                r = _empty(m, "ok", "" if clf is not None else f"trained classifier unavailable ({clf_msg}); the old maps stand uncorrected", ck)
+                r.update(probs=probs, class_map=probs.argmax(-1).astype(np.int32), classifier="old maps", refs=[o[0] for o in old])
             else:
+                extra = {}
                 if m == "baseline":
                     fill = be.gaussian_fill(s2, vis)
+                elif m == "multidate":
+                    if not others and not near:
+                        out[m] = _empty(m, "unavailable", NO_OTHER_DATE)
+                        continue
+                    fill, done, expected = from_dates()
+                    covered = float(done[hm].mean()) if hm.any() else None
+                    extra = {"refs": [o[0] for o in others], "near": [n[0] for n in near], "covered": covered,
+                             "expected": expected if (covered or 0) >= MIN_COVERED else None}
                 else:
                     fus, fus_msg = _cached_load(be, "fusion", be.load_fusion, fusion_ckpt, root)
                     if fus is None:
                         out[m] = _empty(m, "unavailable", fus_msg, fusion_ckpt)
                         continue
                     fill = be.fusion_fill(fus, s1, s2, valid, hide)
-                fill = np.clip(np.asarray(fill, np.float32), 0, S2_SCALE)
-                filled = np.where(hm[..., None], fill, s2).astype(np.float32)
+                filled = paste(fill)
                 r = _empty(m, "ok", "", ck)
-                r["filled"] = filled
+                r.update(filled=filled, **extra)
                 if clf is not None:
                     probs = be.classify(clf, s1, filled, valid, None)
                     r.update(probs=probs, class_map=probs.argmax(-1).astype(np.int32), classifier="trained")
@@ -351,21 +444,22 @@ def _psnr(mse: float) -> float:
     return float(10 * np.log10(S2_SCALE ** 2 / mse)) if mse > 0 else float("inf")
 
 
-def score(results: Dict[str, Dict], s2_true: np.ndarray, valid: np.ndarray, hide: np.ndarray,
+def score(results: Dict[str, Dict], s2_true: Optional[np.ndarray], valid: np.ndarray, hide: np.ndarray,
           labels: Optional[np.ndarray] = None) -> List[Dict]:
     """Table rows per method on the hidden pixels: reconstruction PSNR / RMSE (fills only, vs the real cloud-free
-    optical, which exists because the clouds are synthetic) and mIoU / agreement vs Dynamic World labels."""
+    optical, which exists because the clouds are synthetic; None for a real cloud that nobody saw under) and mIoU /
+    agreement vs Dynamic World labels."""
     from utils.visualization import class_fractions
 
     hm = np.asarray(hide, bool) & valid
-    tgt = np.clip(s2_true, 0, S2_SCALE)
+    tgt = None if s2_true is None else np.clip(s2_true, 0, S2_SCALE)
     rows = []
     for m, r in results.items():
         row = {"method": m, "label": r["label"], "status": r["status"], "classifier": r.get("classifier"),
                "psnr_hidden": None, "rmse_hidden": None, "miou_hidden": None, "agree_hidden": None,
                "miou_whole": None, "iou_hidden": None, "seconds": r.get("seconds")}
         if r["status"] == "ok":
-            if r["filled"] is not None and hm.any():
+            if r["filled"] is not None and tgt is not None and hm.any():
                 err2 = ((r["filled"] - tgt) ** 2).mean(-1)[hm]
                 row["psnr_hidden"] = _psnr(float(err2.mean()))
                 row["rmse_hidden"] = float(np.sqrt(err2.mean()))

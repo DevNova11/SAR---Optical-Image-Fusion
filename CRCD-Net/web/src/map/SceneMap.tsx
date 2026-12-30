@@ -1,11 +1,13 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { FadeImg } from '../components/ImageTile'
-import { BasemapCredit, Print } from '../components/Print'
+import { BasemapCredit, Print, PrintScale } from '../components/Print'
 import type { Bounds } from '../lib/api'
 import { fitRect, metresPerPx, scaleBar } from '../lib/scale'
+import type { Spot } from '../lib/spot'
 import { still } from '../lib/view'
 import type { OverlayState } from './overlay'
+import { SpotReading } from './SpotReading'
 import { ZoomButtons } from './ZoomButtons'
 
 export interface MapPicture {
@@ -34,10 +36,12 @@ export function SceneMap({
   opacity = 1,
   label,
   strip,
+  legend,
   className,
   frame,
   onPicture,
   onPick,
+  spot,
   children,
 }: {
   bounds: Bounds | null
@@ -47,11 +51,15 @@ export function SceneMap({
   opacity?: number
   label: string
   strip: ReactNode
+  /** what the colours of the pictures mean */
+  legend?: ReactNode
   className?: string
   frame?: RefObject<HTMLDivElement | null>
   onPicture?: (index: number, state: OverlayState) => void
   /** a click on the scene, as shares of its width and height from the top left corner */
   onPick?: (x: number, y: number) => void
+  /** what the maps say at the place under the pointer */
+  spot?: Spot
   children?: ReactNode
 }) {
   const own = useRef<HTMLDivElement>(null)
@@ -79,6 +87,7 @@ export function SceneMap({
       const q = map.current.project([b[3], b[0]])
       r = { x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y }
     } else r = fitRect(b, el.clientWidth, el.clientHeight, PAD)
+    el.style.setProperty('--ratio', (r.w / r.h).toFixed(4)) // on paper the scene fills the frame (paper.css)
     for (const d of layers.current) {
       if (!d) continue
       d.style.transform = `translate(${r.x}px, ${r.y}px)`
@@ -183,15 +192,23 @@ export function SceneMap({
       className={`scene${className ? ` ${className}` : ''}`}
       frame={box}
       strip={strip}
+      legend={legend}
       credit={<BasemapCredit />}
       scale={
-        <span className="scale">
-          <i ref={bar} aria-hidden />
-          <span ref={dist} />
-        </span>
+        <>
+          <span className="scale">
+            <i ref={bar} aria-hidden />
+            <span ref={dist} />
+          </span>
+          {bounds && (
+            <span className="on-paper" aria-hidden>
+              <PrintScale bounds={bounds} />
+            </span>
+          )}
+        </>
       }
     >
-      <div ref={host} className="map" role="region" aria-label={label} />
+      <div ref={host} className="map" />
       {pictures.map((p, i) => (
         <div className="scene-layer" key={i} style={p.clip ? { clipPath: p.clip } : undefined}>
           <div className={`scene-box${i === 0 ? ' edge' : ''}${p.dim ? ' dim' : ''}`} ref={(el) => void (layers.current[i] = el)} style={{ opacity }}>
@@ -200,9 +217,8 @@ export function SceneMap({
         </div>
       ))}
       {children}
-      {ready && (
-        <ZoomButtons onZoom={zoom} onReset={() => fit(500)} away={away} whole="Show the whole scene" />
-      )}
+      {ready && <ZoomButtons onZoom={zoom} onReset={() => fit(500)} away={away} whole="Show the whole scene" />}
+      {ready && spot && bounds && map.current && <SpotReading map={map.current} bounds={bounds} spot={spot} />}
     </Print>
   )
 }

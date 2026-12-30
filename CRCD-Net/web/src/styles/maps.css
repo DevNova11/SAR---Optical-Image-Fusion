@@ -59,6 +59,46 @@
   right: 12px;
 }
 
+/* the picture it names is covered */
+.tag.off {
+  opacity: 0;
+}
+
+/* a tag on which another picture can be chosen: the select lies over it, unseen */
+.tag.choose {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 7px;
+  pointer-events: auto;
+}
+
+.tag.choose.off {
+  pointer-events: none;
+}
+
+.tag.choose svg {
+  flex: none;
+}
+
+.tag.choose select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.tag.choose:hover {
+  background: var(--shade);
+}
+
+.tag.choose:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .swipe-handle {
   position: absolute;
   top: 0;
@@ -127,6 +167,97 @@
   z-index: 1;
 }
 
+.map-blink {
+  position: absolute;
+  right: 62px;
+  bottom: 12px;
+  z-index: 5;
+  height: 38px;
+  padding: 0 14px 1px;
+  border: 0;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--small);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  transition: background-color var(--t-fast);
+}
+
+.map-blink:hover {
+  background: var(--shade);
+}
+
+.map-blink[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--card);
+}
+
+/* what the maps say at the place under the pointer (map/SpotReading.tsx) */
+.spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 7px 12px 8px;
+  border-radius: 2px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--small);
+  line-height: 1.35;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.spot dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 14px;
+}
+
+.spot dl > div {
+  display: contents;
+}
+
+.spot dt {
+  color: var(--ink-2);
+}
+
+.spot dd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.spot small {
+  display: block;
+  margin-top: 5px;
+  color: var(--ink-2);
+  font-size: var(--fine);
+}
+
+/* a finger hides the place it taps, so the place is marked */
+.spot-mark {
+  display: none;
+  position: absolute;
+  z-index: 6;
+  width: 15px;
+  height: 15px;
+  margin: -7.5px 0 0 -7.5px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #171815, inset 0 0 0 1.5px #171815;
+  pointer-events: none;
+}
+
+@media (hover: none) {
+  .spot-mark {
+    display: block;
+  }
+}
+
 /* ---------------------------------------------------------------- MapLibre's own parts. Its stylesheet arrives with
    the first map, after this one, so each rule here is one step more specific. */
 .map.maplibregl-map {
@@ -179,12 +310,22 @@
   text-align: center;
 }
 
-/* what the colours of a class map mean, in the corner of the map as on a map sheet */
+/* what the colours of a class map mean: in the corner of the map as on a map sheet, and on a phone, where it would cover
+   half of the scene, under it */
+.print:has(> .map-key) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.print:has(> .map-key) > .print-img {
+  grid-area: 1 / 1;
+}
+
 .map-key {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
+  grid-area: 1 / 1;
+  place-self: end start;
   z-index: 5;
+  margin: 0 0 12px 12px;
   padding: 8px 12px 9px;
   border-radius: 2px;
   background: var(--sheet);
@@ -197,10 +338,24 @@
   font-size: var(--fine);
 }
 
+.map-key-title {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--fine);
+  font-weight: 620;
+}
+
 @media (max-width: 760px) {
   .map-key {
-    left: 8px;
-    bottom: 8px;
-    padding: 5px 9px 6px;
+    grid-area: 2 / 1;
+    margin: 6px 0 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .map-key .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 16px;
   }
 }

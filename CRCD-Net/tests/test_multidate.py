@@ -1,0 +1,567 @@
+"""The multi-date gap filling (fusion/multidate.py, multidate_net.py, train_multidate.py, evaluation/multidate_eval.py)
+on small made-up scenes."""
+import json
+
+import numpy as np
+import pytest
+
+from fusion import multidate as MD
+
+
+def make_site(h=72, w=80, dates=("2018-02-01", "2020-02-01", "2022-02-01"), seed=0, change=False):
+    """A place whose ground stays the same while every date has its own brightness: {date: (s1, s2, valid)}."""
+    from scipy.ndimage import gaussian_filter
+
+    rng = np.random.default_rng(seed)
+    ground = np.stack([gaussian_filter(rng.standard_normal((h, w)), 2.0) for _ in range(4)], -1)
+    ground = 0.15 + 0.05 * ground / ground.std()
+    out = {}
+    for n, d in enumerate(dates):
+        s2 = np.clip(ground * (1 + 0.15 * n) + 0.01 * n + rng.normal(0, 0.002, ground.shape), 0.001, 0.49).astype(np.float32)
+        s1 = np.stack([-12 + 20 * ground[..., 0], -19 + 20 * ground[..., 3]], -1) + rng.normal(0, 0.5, (h, w, 2))
+        if change and n == len(dates) - 1:  # a new, radar-bright patch on the last date
+            s2[20:36, 20:36], s1[20:36, 20:36] = 0.35, -2
+        out[d] = (s1.astype(np.float32), s2, np.ones((h, w), bool))
+    return out
+
+
+def box(shape, y0=20, y1=50, x0=25, x1=60):
+    m = np.zeros(shape, bool)
+    m[y0:y1, x0:x1] = True
+    return m
+
+
+def rmse(a, b, m):
+    return float(np.sqrt(((a - b) ** 2).mean(-1)[m].mean()))
+
+
+# ---------------------------------------------------------------- which dates
+def test_other_dates_nearest_first():
+    d = ["2016-02-01", "2018-02-01", "2020-02-01", "2022-02-01", "2022-03-20"]
+    assert MD.other_dates(d, "2020-02-01") == ["2018-02-01", "2022-02-01", "2022-03-20", "2016-02-01"]
+    assert MD.other_dates(d, "2020-02-01", past_only=True) == ["2018-02-01", "2016-02-01"]
+    assert MD.other_dates(d, "2020-02-01", exclude=["2018-02-01"])[0] == "2022-02-01"
+    assert "2022-03-20" not in MD.other_dates(d, "2022-02-01", min_gap=MD.SHARED_DAYS)
+    assert MD.other_dates(["2020-02-01"], "2020-02-01") == []
+
+
+def test_no_validation_date_shares_photos_with_another():
+    """The scores would be inflated if it did: a clear date is a composite over 45 days either side."""
+    import glob
+    import os
+    import re
+
+    from fusion import train_fusion as TF
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    val, dates = set(TF.load_splits()["val"]), {}
+    for p in glob.glob(os.path.join(root, "data", "*_S2.tif")):
+        m = re.match(r"(.+)_(\d{4}-\d{2}-\d{2})_S2\.tif$", os.path.basename(p))
+        if m and m[1] in val:
+            dates.setdefault(m[1], []).append(m[2])
+    if not dates:
+        pytest.skip("the scenes are not here")
+    for aoi, ds in dates.items():
+        for d in ds:
+            assert MD.other_dates(ds, d, min_gap=MD.SHARED_DAYS) == MD.other_dates(ds, d), aoi
+
+
+# ---------------------------------------------------------------- the regression
+def test_fill_uses_the_other_dates_and_beats_the_gaussian():
+    site = make_site()
+    s1, s2, valid = site["2022-02-01"]
+    hide = box(valid.shape)
+    fill, done = MD.multidate_fill((s1, s2, valid), [site["2020-02-01"], site["2018-02-01"]], hide)
+    assert done[hide].all() and np.isfinite(fill).all() and fill.min() >= 0
+    alone, none = MD.multidate_fill((s1, s2, valid), [], hide)
+    assert not none.any()
+    assert rmse(fill, s2, hide) < 0.25 * rmse(alone, s2, hide)
+
+
+def test_hidden_pixels_are_never_read():
+    site = make_site()
+    s1, s2, valid = site["2022-02-01"]
+    hide = box(valid.shape)
+    others = [site["2020-02-01"], site["2018-02-01"]]
+    poisoned = np.where(hide[..., None], 9.0, s2).astype(np.float32)
+    a, _ = MD.multidate_fill((s1, s2, valid), others, hide)
+    b, _ = MD.multidate_fill((s1, poisoned, valid), others, hide)
+    np.testing.assert_array_equal(a, b)
+
+
+def test_the_fill_foretells_its_own_psnr():
+    """The misfit on the ground that is still visible says how well the gap is filled, before anyone sees under the cloud."""
+    noisy, info = make_site(h=120, w=130), {}
+    rng = np.random.default_rng(1)
+    for d, spread in (("2022-02-01", 0.004), ("2020-02-01", 0.03)):  # an easy scene and a hard one
+        s1, s2, valid = noisy[d]
+        hide = box(valid.shape, 40, 80, 45, 95)
+        s2 = np.clip(s2 + rng.normal(0, spread, s2.shape), 0, 0.5).astype(np.float32)
+        others = [noisy[q] for q in noisy if q != d]
+        fill, _ = MD.multidate_fill((s1, s2, valid), others, hide, robust=True, info=info)
+        psnr = 20 * np.log10(MD.SCALE / rmse(fill, s2, hide))
+        assert abs(MD.expected_psnr(info["misfit"]) - psnr) < 1.5, d
+        poisoned = np.where(hide[..., None], 9.0, s2).astype(np.float32)
+        said = {}
+        MD.multidate_fill((s1, poisoned, valid), others, hide, robust=True, info=said)
+        assert said == info  # it is told without looking under the cloud
+    MD.multidate_fill((s1, s2, valid), [], hide, info=info)
+    assert info["misfit"] is None and MD.expected_psnr(None) is None  # no other date: nothing to say
+
+
+def test_holes_in_other_dates_are_covered_by_the_rest():
+    site = make_site()
+    s1, s2, valid = site["2022-02-01"]
+    hide = box(valid.shape)
+    o1, o2 = [list(site[d]) for d in ("2020-02-01", "2018-02-01")]
+    hole1, hole2 = box(valid.shape, 20, 35, 25, 60), box(valid.shape, 40, 50, 25, 60)
+    for o, hole in ((o1, hole1), (o2, hole2)):
+        o[1], o[2] = np.where(hole[..., None], -9999, o[1]).astype(np.float32), o[2] & ~hole
+        o[0] = np.where(hole[..., None], -9999, o[0]).astype(np.float32)
+    fill, done = MD.multidate_fill((s1, s2, valid), [tuple(o1), tuple(o2)], hide)
+    assert done[hide].all()  # every hidden pixel has at least one date
+    assert fill.max() < 1 and rmse(fill, s2, hide) < 0.02
+    both = box(valid.shape, 30, 34, 30, 40)  # a hole in both dates falls back to the Gaussian fill
+    for o in (o1, o2):
+        o[2] = o[2] & ~both
+    fill, done = MD.multidate_fill((s1, s2, valid), [tuple(o1), tuple(o2)], hide)
+    assert not done[both].any() and np.isfinite(fill).all()
+
+
+# ---------------------------------------------------------------- images from the same days
+def neighbour_site():
+    """Water rose over a strip of the ground: today's image and those of the same days show it, the old dates do not."""
+    site = make_site(h=120, w=130)
+    s1, s2, valid = site["2022-02-01"]
+    wet = box(valid.shape, 30, 60, 20, 110)
+    s2 = np.where(wet[..., None], 0.35 * s2, s2).astype(np.float32)
+    hide = box(valid.shape, 40, 80, 40, 90)
+    olds = [site["2020-02-01"], site["2018-02-01"]]
+    return s1, s2, valid, wet, hide, olds, np.clip(0.9 * s2 + 0.02, 0, 0.5).astype(np.float32)  # the last: the same ground in another light
+
+
+def test_an_image_of_the_same_days_shows_what_the_old_dates_cannot():
+    s1, s2, valid, wet, hide, olds, near = neighbour_site()
+    shown = ~box(valid.shape, 0, 120, 0, 60)  # its own cloud covers the left part
+    without, _ = MD.multidate_fill((s1, s2, valid), olds, hide)
+    fill, done = MD.multidate_fill((s1, s2, valid), olds, hide, near=[(near, shown)])
+    seen, unseen = hide & wet & shown, hide & ~shown
+    assert rmse(fill, s2, seen) < 0.3 * rmse(without, s2, seen)
+    np.testing.assert_array_equal(fill[unseen], without[unseen])  # where it is cloudy itself, nothing changes
+    assert done[hide].all()
+    alone, done = MD.multidate_fill((s1, s2, valid), [], hide, near=[(near, shown)])  # and it helps where no old date exists
+    assert done[hide & shown].all() and not done[unseen].any() and rmse(alone, s2, seen) < 0.02
+
+
+def test_each_pixel_takes_every_neighbour_that_shows_it():
+    s1, s2, valid, _, hide, olds, near = neighbour_site()
+    a, b = ~box(valid.shape, 0, 120, 0, 60), ~box(valid.shape, 60, 120, 0, 130)
+    rng = np.random.default_rng(3)
+    grainy = lambda: np.clip(near + rng.normal(0, 0.03, near.shape), 0, 0.5).astype(np.float32)  # noqa: E731
+    first, second = grainy(), grainy()
+    fill = lambda *n: MD.multidate_fill((s1, s2, valid), olds, hide, near=n)[0]  # noqa: E731
+    only_a, only_b, both = fill((first, a)), fill((second, b)), fill((first, a), (second, b))
+    np.testing.assert_array_equal(both[hide & a & ~b], only_a[hide & a & ~b])
+    np.testing.assert_array_equal(both[hide & ~a & b], only_b[hide & ~a & b])
+    assert rmse(both, s2, hide & a & b) < 0.95 * min(rmse(only_a, s2, hide & a & b), rmse(only_b, s2, hide & a & b))
+    under_its_cloud = np.where(a[..., None], first, 9.0).astype(np.float32)
+    np.testing.assert_array_equal(fill((under_its_cloud, a), (second, b)), both)  # what lies under a neighbour's own cloud is never read
+
+
+def test_a_neighbour_that_shares_too_little_ground_is_left_out():
+    s1, s2, valid, _, hide, olds, near = neighbour_site()
+    sliver, wide = box(valid.shape, 40, 80, 40, 95), ~box(valid.shape, 0, 120, 0, 60)  # the first: the gap and a thin edge of what is visible today
+    assert (sliver & ~hide).sum() < MD.MIN_SHARED
+    fill = lambda *n: MD.multidate_fill((s1, s2, valid), olds, hide, near=n)[0]  # noqa: E731
+    np.testing.assert_array_equal(fill((near, sliver)), fill())
+    np.testing.assert_array_equal(fill((near, wide), (near, sliver)), fill((near, wide)))  # the other one stays
+
+
+def test_almost_everything_hidden_falls_back():
+    site = make_site()
+    s1, s2, valid = site["2022-02-01"]
+    hide = np.ones_like(valid)
+    hide[:5, :5] = False
+    fill, done = MD.multidate_fill((s1, s2, valid), [site["2020-02-01"]], hide)
+    assert not done.any() and np.isfinite(fill).all()
+
+
+def test_radar_carries_a_change_the_other_dates_do_not_show():
+    site = make_site(change=True)
+    s1, s2, valid = site["2022-02-01"]
+    new = box(valid.shape, 20, 36, 20, 36)
+    hide = box(valid.shape, 24, 36, 16, 44)  # hides most of the new patch, leaves some of it to learn from
+    others = [site["2020-02-01"], site["2018-02-01"]]
+    with_sar, _ = MD.multidate_fill((s1, s2, valid), others, hide)
+    without, _ = MD.multidate_fill((s1, s2, valid), others, hide, use_sar=False)
+    m = hide & new
+    assert rmse(with_sar, s2, m) < rmse(without, s2, m)
+
+
+# ---------------------------------------------------------------- haze around a real cloud
+def hazy(s2, hide, strength=0.12, reach=9.0):
+    """Today's image as a camera sees it under a real cloud: a veil that is thickest at the cloud's edge."""
+    from scipy.ndimage import distance_transform_edt
+
+    veil = (strength * np.exp(-distance_transform_edt(~hide) / reach))[..., None]
+    return (s2 * (1 - veil) + 0.5 * veil).astype(np.float32)
+
+
+def test_robust_fit_keeps_the_haze_out_of_the_gap():
+    site = make_site(h=120, w=130)
+    s1, s2, valid = site["2022-02-01"]
+    hide = box(valid.shape, 40, 80, 45, 95)
+    others = [site["2020-02-01"], site["2018-02-01"]]
+    seen = hazy(s2, hide)
+    plain, _ = MD.multidate_fill((s1, seen, valid), others, hide)
+    robust, _ = MD.multidate_fill((s1, seen, valid), others, hide, robust=True)
+    assert rmse(robust, s2, hide) < 0.5 * rmse(plain, s2, hide)
+    # nothing to keep out: the two fits agree
+    plain, _ = MD.multidate_fill((s1, s2, valid), others, hide)
+    robust, _ = MD.multidate_fill((s1, s2, valid), others, hide, robust=True)
+    assert rmse(robust, s2, hide) < 1.05 * rmse(plain, s2, hide)
+
+
+def test_robust_fit_never_reads_hidden_pixels():
+    site = make_site()
+    s1, s2, valid = site["2022-02-01"]
+    hide = box(valid.shape)
+    junk = np.where(hide[..., None], 9.0, s2).astype(np.float32)
+    others = [site["2020-02-01"], site["2018-02-01"]]
+    a, _ = MD.multidate_fill((s1, s2, valid), others, hide, robust=True)
+    b, _ = MD.multidate_fill((s1, junk, valid), others, hide, robust=True)
+    assert np.array_equal(a, b)
+
+
+def test_clear_weights_drop_what_stands_out_and_nothing_else():
+    rng = np.random.default_rng(0)
+    fit = np.ones((60, 60), bool)
+    fit[:10] = False
+    misfit = rng.normal(0, 0.004, (60, 60, 4))
+    misfit[30:45, 30:45] += 0.05
+    w = MD.clear_weights(misfit, fit)
+    assert (w[:10] == 0).all() and w[33:42, 33:42].max() == 0
+    rest = fit.copy()
+    rest[24:51, 24:51] = False
+    assert np.median(w[rest]) > 0.7 and w.max() <= 1
+
+
+def test_spread_with_equal_weights_is_the_plain_spread():
+    rng = np.random.default_rng(1)
+    known = rng.random((50, 61)) > 0.4
+    f = rng.normal(0, 1, (50, 61, 4)).astype(np.float32)
+    assert np.allclose(MD.spread(f, known), MD.spread(f, known, weight=np.ones(known.shape)), atol=1e-5)
+    only = np.zeros(known.shape)
+    only[:, :20] = 1  # what has no weight is not read
+    g = f.copy()
+    g[:, 20:] = 99
+    assert np.allclose(MD.spread(f, known, weight=only), MD.spread(g, known, weight=only), atol=1e-5)
+
+
+def test_spread_matches_the_full_size_gaussian():
+    from scipy.ndimage import gaussian_filter
+
+    rng = np.random.default_rng(1)
+    f = np.stack([gaussian_filter(rng.standard_normal((90, 110)), 9) for _ in range(2)], -1).astype(np.float32)
+    known = ~box((90, 110), 30, 60, 40, 80)
+    w = gaussian_filter(known.astype(np.float32), 12)
+    full = np.stack([gaussian_filter(np.where(known, f[..., b], 0), 12) for b in range(2)], -1) / w[..., None]
+    got = MD.spread(f, known, 12)
+    assert np.abs(got - full).max() < 0.06 * np.abs(full).max()
+    assert MD.spread(f, np.zeros_like(known), 12).shape == f.shape  # nothing known: zeros, no crash
+
+
+# ---------------------------------------------------------------- the network
+NORM = {"s1_mean": [-12.0, -19.0], "s1_std": [4.0, 4.0], "s2_mean": [0.15] * 4, "s2_std": [0.05] * 4}
+
+
+def test_untrained_network_returns_the_regression_fill():
+    pytest.importorskip("torch")
+    from fusion.multidate_net import MultiDateNet, fill_scene
+
+    site = make_site(h=50, w=61)  # not a multiple of 8: padded inside
+    hide = box((50, 61), 10, 30, 10, 40)
+    others = [site["2020-02-01"], site["2018-02-01"]]
+    net = MultiDateNet(base=4, depth=4, norm=NORM).eval()
+    fill, prior, done = fill_scene(site["2022-02-01"], others, hide, net, NORM)
+    assert done[hide].all()
+    np.testing.assert_allclose(fill, prior, atol=1e-5)
+    fill2, prior2, _ = fill_scene(site["2022-02-01"], [], hide, net, NORM)  # no other date: no network either
+    np.testing.assert_array_equal(fill2, prior2)
+
+
+def test_network_input_layout_and_flips():
+    torch = pytest.importorskip("torch")
+    from fusion.multidate_net import IN_CH, MultiDateNet, net_fill, net_input
+
+    site = make_site(h=48, w=56)
+    s1, s2, valid = site["2022-02-01"]
+    hide = box(valid.shape, 10, 30, 10, 40)
+    refs = [MD.date_layers(*site[d]) for d in ("2020-02-01", "2018-02-01")]
+    raw = [site[d][0] for d in ("2020-02-01", "2018-02-01")]
+    prior, _ = MD.regression_fill(s2, ~hide, MD.date_layers(s1, s2, valid), refs)
+    x = net_input(s1, s2, valid, ~hide, prior, refs, raw, NORM)
+    assert x.shape == (48, 56, IN_CH) and x.dtype == np.float32
+    assert (x[..., :4][hide] == 0).all() and (x[..., 4][hide] == 0).all() and (x[..., 4][~hide] == 1).all()
+    np.testing.assert_allclose(x[..., 9:13], (site["2020-02-01"][1] - 0.15) / 0.05, atol=1e-4)
+    torch.manual_seed(0)
+    net = MultiDateNet(base=4, depth=3, norm=NORM).eval()
+    torch.nn.init.normal_(net.head.weight, std=0.05)
+    a = net_fill(net, NORM, s1, s2, valid, ~hide, prior, refs, raw)
+    b = net_fill(net, NORM, s1, s2, valid, ~hide, prior, refs, raw, flips=True)
+    assert a.shape == b.shape == s2.shape and np.abs(a - b).max() < 0.1 and np.abs(a - prior).max() > 0
+
+
+# ---------------------------------------------------------------- the trainer
+def _store(n_sites=2):
+    return {(f"site{i}", d): v for i in range(n_sites) for d, v in make_site(h=96, w=100, seed=i).items()}
+
+
+def test_training_batches_repeat_and_never_show_the_target(tmp_path):
+    pytest.importorskip("torch")
+    from fusion import train_multidate as T
+    from fusion.multidate_net import IN_CH
+
+    store = _store()
+    index = T.write_cache(store, str(tmp_path))
+    assert T.write_cache(store, str(tmp_path)) == index  # a second run finds the same files
+    mk = lambda: T.Examples(str(tmp_path), index, NORM, 48, 4, 2, 7, 0.5)  # noqa: E731
+    a, b = next(mk()(0)), next(mk()(0))
+    assert all((x == y).all() for x, y in zip(a, b))
+    x, p, t, hm, vm = a
+    assert x.shape == (4, IN_CH, 48, 48) and p.shape == t.shape == (4, 4, 48, 48) and hm.shape == vm.shape == (4, 48, 48)
+    assert (x[:, :4] * hm[:, None]).abs().max() == 0  # the hidden optical is not in the input
+    assert ((hm > 0) & (vm > 0)).sum() == 0
+    assert not (next(mk()(1))[0] == x).all()  # another worker draws other examples
+
+
+def test_near_dates_are_not_shown_in_training(tmp_path):
+    from fusion import train_multidate as T
+
+    near = {("a", d): v for d, v in make_site(h=96, w=100, dates=("2020-02-01", "2020-02-12", "2022-02-01")).items()}
+    ex = T.Examples(str(tmp_path), {k: "x" for k in near}, NORM, 48, 4, 2, 0, 0.0)
+    assert ex.dates(("a", "2020-02-01")) == ["2022-02-01"]
+    alone = T.Examples(str(tmp_path), {("a", "2020-02-01"): "x", ("a", "2020-02-12"): "y"}, NORM, 48, 4, 2, 0, 0.0)
+    assert alone.keys == []
+
+
+def test_cloud_masks_cover_the_asked_range():
+    from fusion import train_multidate as T
+
+    rng = np.random.default_rng(0)
+    f = [T.cloud_mask(96, 100, rng).mean() for _ in range(40)]
+    assert min(f) > 0.05 and max(f) < 0.85 and np.std(f) > 0.05
+
+
+# ---------------------------------------------------------------- the scoring
+def test_evaluation_never_opens_the_test_split():
+    import inspect
+
+    from evaluation import multidate_eval as E
+
+    src = inspect.getsource(E)
+    assert '["val"]' in src and '["test"]' not in src and "phase5" not in src.lower()
+
+
+def test_fills_of_leaves_out_what_it_is_told_to():
+    from evaluation import multidate_eval as E
+
+    site = make_site()
+    hide = box((72, 80))
+    a = E.fills_of(site, "2022-02-01", hide, which=("regression",))["regression"]
+    b = E.fills_of(site, "2022-02-01", hide, which=("regression",), exclude=("2020-02-01",), tag="_blind")
+    assert list(b) == ["regression_blind"] and np.abs(a - b["regression_blind"]).max() > 0
+    poisoned = {**site, "2020-02-01": (site["2020-02-01"][0] * 0, site["2020-02-01"][1] * 0 + 0.4, site["2020-02-01"][2])}
+    c = E.fills_of(poisoned, "2022-02-01", hide, which=("regression",), exclude=("2020-02-01",))["regression"]
+    np.testing.assert_array_equal(b["regression_blind"], c)
+    first = E.fills_of(site, "2018-02-01", hide)
+    assert "regression_past" not in first and "regression" in first
+
+
+def test_the_other_dates_can_be_cloudy_too(monkeypatch):
+    """--ref-cloud: a lower score, the same zero line, and not one pixel read from under the other dates' clouds."""
+    from evaluation import multidate_eval as E
+
+    monkeypatch.setattr(E, "_labels", lambda aoi, d, valid, *_: np.zeros(valid.shape, np.uint8))
+    site = make_site()
+    index = {d: i for i, d in enumerate(sorted(site))}
+    cfg = {"nets": [], "fills": ["gaussian", "regression"], "levels": ["headline_25"], "threads": 1, "robust": False}
+
+    def score(s, ref_cloud):
+        return {(r["date"], r["fill"]): r["psnr"] for r in E.fill_site(("a", s, index, {**cfg, "ref_cloud": ref_cloud}))}
+
+    clear, cloudy = score(site, None), score(site, "high_60")
+    assert all(clear[d, "gaussian"] == cloudy[d, "gaussian"] for d in site)
+    assert np.mean([clear[d, "regression"] - cloudy[d, "regression"] for d in site]) > 0.1
+    q = "2020-02-01"
+    s1, s2, valid = site[q]
+    under = E.stray_cloud(valid.shape, index[q], "high_60")
+    spoiled = {**site, q: (s1, np.where(under[..., None], 0.4, s2).astype(np.float32), valid)}
+    again = score(spoiled, "high_60")
+    assert all(again[k] == cloudy[k] for k in cloudy if k[0] != q)
+
+
+def test_map_part_scores_old_and_updated_maps(monkeypatch):
+    """evaluation part `map`: the old map alone, the classifier alone and both, on a site where one field changed."""
+    from evaluation import classifier_benchmark as CB
+    from evaluation import multidate_eval as E
+    from evaluation import real_cloud_eval as RC
+    from fusion import eval_fusion as EF
+    from semantics import train_classifier as TC
+    from semantics import updated_map as UM
+
+    site = make_site()
+    days = sorted(site)
+    shape = site[days[0]][2].shape
+    truth = {d: np.zeros(shape, np.uint8) for d in days}
+    truth[days[-1]][20:50, 20:50] = 2  # new built-up ground on the last date
+    soft = lambda lab, p: np.eye(5, dtype=np.float32)[lab] * (p - (1 - p) / 4) + (1 - p) / 4  # noqa: E731
+    monkeypatch.setattr(E, "_labels", lambda aoi, d, valid, *_: truth[d])
+    monkeypatch.setattr(UM, "known_probs", lambda aoi, d, valid, *_: soft(truth[d], 0.8))
+    monkeypatch.setattr(RC, "load_pair_items", lambda *a, **k: [])
+    monkeypatch.setattr(CB, "load_classifier", lambda p: {"model": None, "norm": None, "use_sar": True})
+    sure = {"p": 0.999999}  # a classifier that is right everywhere, and says so
+    monkeypatch.setattr(TC, "predict_logits", lambda *a, **k: np.log(soft(truth[days[-1]], sure["p"])))
+    cfg = {"clfs": ["x/c06_s0.pt"], "levels": ["headline_25"], "threads": 1, "robust": False}
+    monkeypatch.setattr(E.MD, "other_dates", lambda dates, d, past_only=False, **k: [q for q in sorted(dates, reverse=True) if q < d])
+    rows = [r for r in E.map_site(("a", site, {d: i for i, d in enumerate(days)}, cfg)) if r["date"] == days[-1]]
+    hm = EF.level_mask(shape, len(days) - 1, "headline_25")
+    new = int((hm & (truth[days[-1]] == 2)).sum())
+    by = {(r["scope"], r["map"]): r for r in rows}
+    assert new > 50 and by["all", "copied"]["changes"] == by["all", "old"]["changes"] == [new, 0, 0, 0]
+    assert by["all", "updated"]["changes"] == [new, new, new, new]  # two sure readings outweigh the old map
+    s = E.summary_map(rows)["headline_25"]["all"]["maps"]
+    assert s["updated"]["miou"] == 1 and s["updated"]["found"] == 1 and s["old"]["right"] is None and s["old"]["found"] == 0
+    assert s["old"]["updated_minus"]["mean_diff"] > 0
+
+
+def test_summary_of_the_expected_psnr_counts_the_misses():
+    from evaluation import multidate_eval as E
+
+    rows = [{"aoi": a, "date": d, "level": "headline_25", "scope": "all", "expected": p + miss, "psnr": p}
+            for a, p in (("a", 20.0), ("b", 25.0), ("c", 30.0)) for d, miss in (("2018-02-01", 1.0), ("2020-02-01", -3.0))]
+    rows.append({**rows[0], "expected": None})  # no other date there: not counted
+    s = E.summary_expect(rows)["headline_25"]["all"]
+    assert s["n"] == 6 and s["bias"]["mean"] == pytest.approx(-1) and s["miss"]["mean"] == pytest.approx(2)
+    assert s["within"] == pytest.approx(0.5) and s["margin"] == MD.MARGIN_DB  # 1 dB off counts, 3 dB off does not
+    assert s["guess"] == pytest.approx((7.5 + 0 + 7.5) / 3) and s["r"] > 0.8
+
+
+def test_neighbour_part_scores_a_day_that_is_known(monkeypatch):
+    """near: today is a clear image under a drawn cloud, and the cloudy image of the same days helps as far as it is open."""
+    from evaluation import multidate_eval as E
+    from evaluation import real_cloud_eval as RC
+
+    s1, s2, valid, _, _, _, near = neighbour_site()
+    site = {d: v for d, v in make_site(h=120, w=130).items() if d != "2022-02-01"}
+    cloudy = box(valid.shape, 0, 120, 0, 60)
+
+    def pair(t, ref, img):
+        return {"aoi": "a", "date": t, "s1": s1, "s2_in": np.where(cloudy[..., None], 0.45, img).astype(np.float32), "target": s2, "valid": valid,
+                "valid_in": valid, "hide": cloudy, "cloud": cloudy, "shadow": cloudy & False, "labels": None, "meta": {"t_ref": ref, "gap_days": -5}}
+
+    items = [pair("2022-02-06", "2022-02-01", near), pair("2022-05-02", "2022-04-27", near)]
+    monkeypatch.setattr(RC, "load_pair_items", lambda *a, **k: items)
+    cfg = {"levels": ["high_60"], "threads": 1, "robust": False, "frame": "kept", "across": True}
+    rows = E.near_site(("a", site, {"2018-02-01": 0, "2020-02-01": 1}, cfg))
+    first = {r["fill"]: r for r in rows if r["date"] == "2022-02-06"}
+    assert set(first) == {"gaussian", "far", "far_near", "near", "copied", "across"} and first["far"]["days"] == 5
+    assert first["far"]["dates"] == ["2020-02-01", "2018-02-01"] and 0 < first["far"]["shown"] < 1
+    assert first["far_near"]["psnr_shown"] > first["far"]["psnr_shown"] + 3 and first["far_near"]["psnr_not"] == first["far"]["psnr_not"]
+    assert first["copied"]["psnr_shown"] < first["far_near"]["psnr_shown"] and first["across"]["days"] == 90
+    t = E.summary_near(rows)["high_60"]
+    f = t["fills"]["far_near"]
+    assert f["lead_shown"]["mean"] > 3 and f["lead_not"]["mean"] == 0 and f["lead"]["better"] == f["lead"]["n"] == 2
+    assert [(b["from"], b["to"], b["n"]) for b in t["by_days"]] == [(0, 10, 2), (61, 200, 2)]
+    items[0]["s2_in"] = np.where(cloudy[..., None], 0.02, items[0]["s2_in"]).astype(np.float32)  # under its own cloud: never read
+    again = {r["fill"]: r for r in E.near_site(("a", site, {"2018-02-01": 0, "2020-02-01": 1}, cfg)) if r["date"] == "2022-02-06"}
+    assert again["far_near"]["psnr"] == first["far_near"]["psnr"]
+
+
+def test_several_part_compares_the_clearest_with_all_of_them(monkeypatch):
+    from evaluation import multidate_eval as E
+    from evaluation import real_cloud_eval as RC
+
+    s1, s2, valid, _, _, _, near = neighbour_site()
+    rng = np.random.default_rng(5)
+    grainy = lambda x: np.clip(x + rng.normal(0, 0.03, x.shape), 0, 0.5).astype(np.float32)  # noqa: E731
+    site = {d: v for d, v in make_site(h=120, w=130).items() if d != "2022-02-01"}
+    cloudy = box(valid.shape, 0, 120, 0, 30)
+    pair = lambda t, ref: {"aoi": "a", "date": t, "s1": s1, "s2_in": np.where(cloudy[..., None], 0.45, grainy(near)).astype(np.float32),  # noqa: E731
+                           "target": grainy(near), "valid": valid, "valid_in": valid, "hide": cloudy, "meta": {"t_ref": ref}}
+    monkeypatch.setattr(RC, "load_pair_items", lambda *a, **k: [pair("2022-02-06", "2022-02-01"), pair("2022-02-11", "2022-02-16"), pair("2023-02-06", "2023-02-01")])
+    cfg = {"levels": ["high_60"], "threads": 1, "robust": False, "frame": "kept"}
+    rows = [r for i in range(2) for r in E.several_site(("a", site, {}, {**cfg, "shard": (i, 2)}))]
+    assert {r["today"] for r in rows} == {"2022-02-01", "2022-02-06", "2022-02-11", "2022-02-16"}  # those of 2023 have one neighbour each
+    assert len(rows) == 4 * 3 * 3 and len({(r["today"], r["cloud"], r["fill"]) for r in rows}) == len(rows)
+    first = next(r for r in rows if r["today"] == "2022-02-06")
+    assert first["near"] == {"2022-02-01": 5, "2022-02-16": 10, "2022-02-11": 5}  # the clearest first, then the nearest
+    t = E.summary_several(rows)["high_60"]
+    assert len(t["images"]) == 4 and all(i["lead"] > 0 and i["better"] == i["clouds"] == 3 for i in t["images"])
+    assert t["fills"]["far"] < t["fills"]["one"] < t["fills"]["all"] and set(t["told_off_by"]) == {"far", "one", "all"}
+
+
+def test_claims_get_the_verdicts_of_the_studys_rule(monkeypatch, tmp_path):
+    from evaluation import multidate_claims as MC
+    from evaluation import multidate_eval as E
+
+    keys = [(f"s{i}", d) for i in range(6) for d in ("2020-02-01", "2022-02-01")]
+    rng = np.random.default_rng(0)
+    base = {k: 20 + rng.normal() for k in keys}
+    row = lambda k, fill, lead, **more: {"aoi": k[0], "date": k[1], "level": "headline_25", "fill": fill, "psnr": base[k] + lead + 0.05 * rng.normal(), **more}  # noqa: E731
+    fills = [r for k in keys for r in (row(k, "gaussian", 0), row(k, "regression", 6), row(k, "regression_nosar", 5.99))]
+    grid = lambda good: [[good, 100 - good], [100 - good, good]]  # noqa: E731
+    five = lambda good: np.pad(np.array(grid(good)), (0, 3)).tolist()  # noqa: E731
+    land = [{"aoi": a, "date": d, "level": "headline_25", "fill": f, "clf": f"c06_p2_balanced_s{s}", "cm": five(g)} for a, d in keys for s in (0, 1) for f, g in (("regression", 90), ("nofill", 60))]
+    for name, rows in (("fill_T2", fills), ("landcover_T2", land)):
+        (tmp_path / f"{name}_val.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    monkeypatch.setattr(E, "study_rows", lambda *a: {(*k, "headline_25"): (base[k] + 1, None, base[k]) for k in keys})
+    monkeypatch.setattr(E, "saved_real", dict)
+    got = MC.claims(str(tmp_path))
+    assert set(got) == {"drawn clouds, 25%", "land cover (mIoU against Dynamic World)"}  # nothing is claimed without its file
+    drawn = {r["name"]: (r["verdict"], round(r["mean_diff"], 1)) for r in got["drawn clouds, 25%"]}
+    assert drawn["multi-date fill vs Gaussian fill"] == ("real", 6.0) and drawn["multi-date fill vs the study's fill (mean of its 3 seeds)"] == ("real", 5.0)
+    assert drawn["multi-date fill with radar vs without"][0] != "real" and len(drawn) == 3
+    (after,) = got["land cover (mIoU against Dynamic World)"]
+    assert after["verdict"] == "real" and after["n"] == 12
+    MC.main(["--logs", str(tmp_path)])
+    saved = json.loads((tmp_path / "claims_val.json").read_text(encoding="utf-8"))
+    assert saved["split"] == "val" and saved["families"]["drawn clouds, 25%"][0]["verdict"] == "real"
+    assert "**real**" in (tmp_path / "claims_val.md").read_text(encoding="utf-8")
+
+
+def test_copied_map_closes_its_holes():
+    from evaluation import multidate_eval as E
+
+    a, b = np.array([[0, 255, 255, 1]], np.uint8), np.array([[3, 2, 255, 3]], np.uint8)
+    np.testing.assert_array_equal(E._copied([a, b]), [[0, 2, 0, 1]])  # the next date, then the most frequent class
+    assert E._changes(np.array([[2, 2, 2, 1]]), np.array([[2, 2, 0, 255]]), np.array([[0, 2, 0, 0]]), np.ones((1, 4), bool)) == [1, 1, 2, 1]
+
+
+def test_clouds_of_the_other_dates_lie_anywhere():
+    from evaluation import multidate_eval as E
+    from fusion import eval_fusion as EF
+
+    shape = (60, 60)
+    drawn = np.mean([EF.level_mask(shape, i, "headline_25") for i in range(150)], 0)
+    stray = np.mean([E.stray_cloud(shape, i, "headline_25") for i in range(150)], 0)
+    assert abs(drawn.mean() - stray.mean()) < 1e-6  # the same clouds, moved
+    ratio = lambda p: p[24:36, 24:36].mean() / p[:12, :12].mean()  # noqa: E731
+    assert ratio(drawn) > 5 and 0.6 < ratio(stray) < 1.6
+    np.testing.assert_array_equal(E.stray_cloud(shape, 7, "high_60"), E.stray_cloud(shape, 7, "high_60"))
+
+
+def test_summary_pairs_scenes_and_splits_changed_ground(monkeypatch):
+    from evaluation import multidate_eval as E
+
+    monkeypatch.setattr(E, "study_rows", lambda *_: {})
+    rows = []
+    for aoi in ("a", "b", "c"):
+        for d in ("2018-02-01", "2020-02-01"):
+            for fill, up in (("gaussian", 0.0), ("regression", 6.0)):
+                rows.append({"aoi": aoi, "date": d, "level": "headline_25", "fill": fill, "psnr": 20.0 + up, "ssim_composite": 0.5 + up / 20,
+                             "sam_deg": 5.0, "mse_changed": 0.01 / (2 if up else 1), "n_changed": 100, "mse_same": 0.01 / (4 if up else 1), "n_same": 900})
+    s = E.summary_fill(rows)["headline_25"]
+    r = s["fills"]["regression"]
+    assert s["n"] == 6 and abs(r["gain"]["mean"] - 6) < 1e-9 and set(r["gain"]["sites"]) == {"a", "b", "c"}
+    assert abs(r["gain_changed"] - 3.01) < 0.01 and abs(r["gain_same"] - 6.02) < 0.01

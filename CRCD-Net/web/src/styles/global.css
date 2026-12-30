@@ -6,7 +6,8 @@
    Small corners, hairlines, one soft shadow under a print. No glass, no gradients, nothing that moves on scroll.
 
    Order matters: later files win ties. Shared: tokens, base, shell, page, controls, imagery, tables, charts, maps.
-   One page each: home, explorer, change, provenance, results, live. Print and forced colours: responsive. */
+   One page each: home, explorer, change, provenance, results, live. Reduced motion and forced colours: responsive.
+   A printed page: paper. */
 @import './tokens.css';
 @import './base.css';
 @import './shell.css';
@@ -23,3 +24,4 @@
 @import './results.css';
 @import './live.css';
 @import './responsive.css';
+@import './paper.css';

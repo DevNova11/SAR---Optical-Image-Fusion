@@ -20,6 +20,8 @@
   .seg,
   .print,
   .tag,
+  .spot,
+  .map-blink,
   .callout {
     border: 1px solid CanvasText;
   }
@@ -35,21 +37,5 @@
   .swatch,
   .chart {
     forced-color-adjust: none;
-  }
-}
-
-@media print {
-  .topbar,
-  .skip,
-  .site-head-site,
-  .site-head-controls,
-  .map-buttons,
-  .swipe-knob {
-    display: none;
-  }
-
-  .print {
-    box-shadow: none;
-    outline: 1px solid #b1b3ab;
   }
 }

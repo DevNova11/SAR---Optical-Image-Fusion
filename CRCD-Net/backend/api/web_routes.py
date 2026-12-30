@@ -7,38 +7,46 @@
     POST /api/web/compare                            {aoi, date, cloud, seed, methods, fusion_ckpt?, classifier_ckpt?}
     GET  /api/web/compare/<key>/<file>.png           an image of a cached comparison
     GET  /api/web/compare/<key>/download.zip         that comparison: images, scores.csv, manifest.json, README.txt
+    GET  /api/web/cloudy/<aoi>/<date>.png            the scene under a drawn cloud (?cloud=0.25&seed=0), before a run
     GET  /api/web/realclouds                         real cloudy scenes per site (val sites, data/real_clouds/)
-    GET  /api/web/realclouds/<aoi>/<t>/<layer>.png   cloudy | clear | radar | mask | labels of one real pair
+    GET  /api/web/realclouds/<aoi>/<t>/<layer>.png   cloudy | clear | radar | mask | labels of one real pair; near-<date>:
+                                                     an image of the same days that helps to fill a newest image
     POST /api/web/realcompare                        {aoi, t, methods, fusion_ckpt?, classifier_ckpt?}: the methods on a
-                                                     REAL cloud + shadow, scored against the nearest clear date
+                                                     REAL cloud + shadow, scored against the nearest clear date (a newest
+                                                     image is not scored: every image of its days goes into the fill)
     GET  /api/web/change?aoi=&d1=&d2=&source=dw|classifier[&classifier_ckpt=]
     GET  /api/web/change/<key>/<file>.png            an image of a cached change view
     GET  /api/web/baseline?aoi=&d1=&d2=              the August 2-date baseline: radar+optical blends differenced
     GET  /api/web/baseline/<key>/<file>.png          an image of a cached baseline
-    GET  /api/web/ablation?aoi=&dates=               the August 7-stage ablation, on a cached provenance run
-    GET  /api/web/provenance?aoi=&dates=d1,d2,...    multi-date provenance screening (rule-based; real dates only;
-                                                     &peek=1: the cached run or 404, never a new run)
-    GET  /api/web/provenance/runs                    the cached provenance runs that open at once
-    GET  /api/web/provenance/<key>/<file>.png        an image of a cached provenance run
+    GET  /api/web/provenance?aoi=&dates=d1,d2,...    where a site changed over its dates, how likely, since when (swaps=0
+                                                     or 1: without or with those between farmland and forest;
+                                                     else with them on the study's sites, without anywhere else)
+    GET  /api/web/provenance/<key>/<file>            an image of a cached run; hotspots_<bar>.geojson, change.tif
+    GET  /api/web/ablation                           how often that reading is right, and what each of its steps adds
     GET  /api/web/results                            normalised logs/ results
     POST /api/web/live                               {bbox: [w, s, e, n], start, end, n_dates?}: pull a live area from
                                                      Earth Engine in the background (202 + the job; 409 while busy)
     POST /api/web/live/realclouds                    search a pulled live area for real cloudy dates
+    POST /api/web/live/newest                        {aoi}: fetch the newest cloudy image of a pulled live area, and the
+                                                     images of the ten days to either side of it
     GET  /api/web/live/jobs[/<id>]                   live pulls and their progress
 
 Test-split AOIs get 403 everywhere (see backend/web/catalog.py). Configuration: app.config["CRCD_WEB"] (a
 WebConfig; default from env vars), app.config["CRCD_WEB_BACKENDS"] (dashboard.methods.Backends; default the real
 models), app.config["CRCD_WEB_MASK_FN"] (cloud-mask generator; default the evaluation's own),
-app.config["CRCD_WEB_PROVENANCE_FN"] (the provenance engine; default run_provenance_pipeline),
 app.config["CRCD_WEB_REAL_LOADER"] (one real cloudy pair; default backend.web.realclouds.load_pair),
-app.config["CRCD_WEB_LIVE_PULL"] (one date's Earth Engine pull; default backend.web.live.pull_date) and
-app.config["CRCD_WEB_LIVE_SYNC"] (tests: run a pull inline instead of in a thread).
+app.config["CRCD_WEB_LIVE_PULL"] (one date's Earth Engine pull; default backend.web.live.pull_date),
+app.config["CRCD_WEB_LIVE_REAL"] and app.config["CRCD_WEB_LIVE_NEWEST"] (the two searches for cloudy images; default
+live.find_real_pairs and live.find_newest) and app.config["CRCD_WEB_LIVE_SYNC"] (tests: run a pull inline instead of
+in a thread).
 """
 from __future__ import annotations
 
 import gzip
+import io
 import os
 import threading
+import time
 
 from flask import Blueprint, current_app, jsonify, request, send_file, send_from_directory
 
@@ -68,6 +76,8 @@ def _gzip_json(resp):
     resp.headers["Content-Length"] = str(len(body))
     resp.vary.add("Accept-Encoding")
     return resp
+
+
 web_ui = Blueprint("web_ui", __name__, url_prefix="/app")
 
 _state_lock = threading.Lock()
@@ -81,6 +91,7 @@ class _State:
 
         self.results = ResultsCache()
         self.backends = None
+        self.warmed = False
         self.layer_lock = threading.Lock()
         from backend.web.live import Jobs
 
@@ -112,6 +123,28 @@ def _backends():
     return st.backends
 
 
+def _warm_models() -> None:
+    """Someone opened the app: load the default models in the background. Importing torch takes longer than a run does, and
+    this way the first run does not wait for it. Only with app.config["CRCD_WEB_WARM"] (app.py sets it), and once."""
+    st = _state()
+    if st.warmed or not current_app.config.get("CRCD_WEB_WARM"):
+        return
+    st.warmed = True
+    cfg, be = _cfg(), _backends()
+
+    def work():
+        from backend.web import compare as CMP
+        from backend.web import provenance as PV
+        from dashboard import methods as MT
+
+        time.sleep(3)  # the page first
+        for p in PV.networks(cfg, CMP.resolve_checkpoint("classifier", None, cfg)):
+            MT._cached_load(be, "classifier", be.load_classifier, p, cfg.root)
+        MT._cached_load(be, "fusion", be.load_fusion, CMP.resolve_checkpoint("fusion", None, cfg), cfg.root)
+
+    threading.Thread(target=work, name="warm-models", daemon=True).start()
+
+
 def _mask_fn():
     fn = current_app.config.get("CRCD_WEB_MASK_FN")
     if fn is not None:
@@ -137,7 +170,8 @@ def _unexpected(exc: Exception):
     return jsonify({"error": said[:400], "status": 500}), 500
 
 
-def _png(path: str):
+def _png(path):
+    """A PNG file, or one drawn in memory (io.BytesIO)."""
     resp = send_file(path, mimetype="image/png", max_age=3600, conditional=True)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
@@ -153,10 +187,12 @@ def meta():
 
     cfg = _cfg()
     items = _state().catalog.items(cfg)
+    _warm_models()
     return jsonify({
         "classes": [{"name": n, "color": c} for n, c in zip(CLASS_NAMES, CLASS_COLORS)],
         "methods": [{"id": m, "label": MT.METHOD_LABELS[m]} for m in MT.METHODS],
         "layers": [{"id": k, "label": v} for k, v in R.LAYERS.items()],
+        "doubt": [{"label": label, "color": "#%02x%02x%02x" % c} for _, label, c in R.DOUBT],
         "change_types": [{"type": t, "label": R.CHANGE_LABELS[t], "color": "#%02x%02x%02x" % R.CHANGE_COLORS[t]}
                          for t in (*R.CHANGE_TYPES, "other")],
         "counts": CAT.counts(cfg, items),
@@ -210,6 +246,20 @@ def layer(aoi, date, layer):
     return _png(path)
 
 
+@web_api.get("/cloudy/<aoi>/<date>.png")
+def cloudy(aoi, date):
+    """The scene under a drawn cloud, drawn again for every step of the slider: ?cloud=0.25&seed=0."""
+    from backend.web import compare as CMP
+
+    st = _state()
+    try:
+        seed = float(request.args.get("seed", 0))
+    except ValueError:
+        seed = None  # refused below, in the words of the comparison
+    data = CMP.cloudy_png(_cfg(), st.catalog, st.scenes, aoi, date, request.args.get("cloud", CMP.CLOUD_DEFAULT), seed, _mask_fn())
+    return _png(io.BytesIO(data))
+
+
 # ================================================================ compare
 @web_api.post("/compare")
 def compare():
@@ -248,7 +298,7 @@ def realcompare():
     cfg = _cfg()
     req = RC.parse_request(request.get_json(silent=True), cfg)
     loader = current_app.config.get("CRCD_WEB_REAL_LOADER") or RC.load_pair
-    man = RC.run_real(cfg, req, _state().catalog, _backends(), loader=loader)
+    man = RC.run_real(cfg, req, _state().catalog, _backends(), loader=loader, scenes=_state().scenes)
     return jsonify(_with_urls(man, "compare"))
 
 
@@ -264,10 +314,11 @@ def _with_urls(man: dict, kind: str) -> dict:
     return out
 
 
-def _cached_png(kind: str, key: str, filename: str):
+def _cached_file(kind: str, key: str, filename: str, allowed) -> tuple:
+    """(manifest, path) of a file in a cached result; `allowed` is the pattern its name must match."""
     cfg = _cfg()
-    if not C.KEY_RE.match(key) or not C.FILE_RE.match(filename):
-        raise CAT.NotFound("no such image")
+    if not C.KEY_RE.match(key) or not allowed.match(filename):
+        raise CAT.NotFound("no such file")
     d = os.path.join(cfg.cache_dir, kind, key)
     man = C.read_json(os.path.join(d, "manifest.json"))
     if not man:
@@ -276,8 +327,12 @@ def _cached_png(kind: str, key: str, filename: str):
         raise CAT.Refused(CAT.TEST_REFUSAL)
     path = os.path.join(d, filename)
     if not os.path.isfile(path):
-        raise CAT.NotFound("no such image")
-    return _png(path)
+        raise CAT.NotFound("no such file")
+    return man, path
+
+
+def _cached_png(kind: str, key: str, filename: str):
+    return _png(_cached_file(kind, key, filename, C.FILE_RE)[1])
 
 
 @web_api.get("/compare/<key>/<filename>")
@@ -312,15 +367,17 @@ def _compare_zip(key: str):
     rows = io.StringIO()
     w = csv.writer(rows)
     w.writerow(["method", "label", "status", "psnr_hidden_db", "rmse_hidden", "miou_hidden_vs_dw", "agreement_hidden_vs_dw",
-                "miou_whole_vs_dw", *[f"iou_hidden_{c.lower().replace(' ', '_')}" for c in CLASS_NAMES], "seconds"])
+                "miou_whole_vs_dw", *[f"iou_hidden_{c.lower().replace(' ', '_')}" for c in CLASS_NAMES], "seconds",
+                "psnr_expected_by_the_fill_db"])
     for m in man.get("methods") or []:
         s = m.get("scores") or {}
         iou = list(s.get("iou_hidden") or []) + [None] * len(CLASS_NAMES)
         w.writerow([m.get("method"), m.get("label"), m.get("status"), s.get("psnr_hidden"), s.get("rmse_hidden"),
                     s.get("miou_hidden"), s.get("agree_hidden"), s.get("miou_whole"), *iou[:len(CLASS_NAMES)],
-                    m.get("seconds")])
+                    m.get("seconds"), (m.get("expected") or {}).get("psnr")])
     real = st.get("mode") == "real"
     rinfo = man.get("real") or {}
+    unseen = real and not rinfo.get("t_ref")  # a newest image, filled with everything there is: nothing is scored
 
     def named(kind, path):  # "path (Final model, seed 0; the study's model)"
         if not path:
@@ -331,29 +388,45 @@ def _compare_zip(key: str):
             dsc["group"], "not the study's model" if kind == "fusion" else "not the study's classifier")
         return f"{path} ({dsc['label']}; {note})"
 
+    dates_of = {m.get("method"): m.get("refs") for m in man.get("methods") or [] if m.get("status") == "ok"}
+    refs, maps = dates_of.get("multidate"), dates_of.get("updated")
+    near = next((m.get("near") for m in man.get("methods") or [] if m.get("method") == "multidate"), None) or []
+    seen = ([f"the clear dates {', '.join(refs)}"] if refs else []) + ([f"the images of {', '.join(near)} (a few days from it)"] if near else [])
     readme = "\n".join([
         "CRCD-Net web app: one gap-filling comparison" + (" on a REAL cloud" if real else ""),
         "",
         f"site: {st.get('aoi')}   date: {st.get('date')}   split: {st.get('split')}",
-        (f"real cloud + shadow mask of {st.get('date')}; clear reference {rinfo.get('t_ref')} "
+        (f"real cloud + shadow mask of {st.get('date')}; no image is kept back to check the fills against" if unseen else
+         f"real cloud + shadow mask of {st.get('date')}; clear reference {rinfo.get('t_ref')} "
          f"({rinfo.get('gap_days')} days); visible-pixel PSNR between the two dates: {rinfo.get('visible_floor_psnr')}"
          if real else f"synthetic cloud cover: {st.get('cloud')}   mask seed: {st.get('seed')}"),
         f"fusion checkpoint: {named('fusion', st.get('fusion_ckpt'))}",
         f"classifier checkpoint: {named('classifier', st.get('classifier_ckpt'))}",
+        *([f"multi-date fill: from {', '.join(seen)} and the radar images (fusion/multidate.py; no trained weights; post hoc, "
+           "never scored on the test sites)"] if seen else []),
+        *([f"updated map: from Dynamic World's maps of {', '.join(maps)}, corrected by the classifier (semantics/updated_map.py; "
+           "post hoc, never scored on the test sites). It is checked against Dynamic World too, so its score counts the habits "
+           "both maps share as agreement"] if maps else []),
         "",
         str(man.get("disclaimer") or ""),
         "",
-        ("scores.csv: PSNR / RMSE on the hidden pixels against the nearest CLEAR acquisition (a different date);"
-         if real else
-         "scores.csv: PSNR / RMSE on the hidden pixels against the real cloud-free optical;")
-        + " mIoU and agreement against",
-        "Dynamic World weak labels (a pretrained model), not ground truth. One scene, one mask: an illustration.",
+        *(["scores.csv: nothing is scored, because every image of those days went into the fill. The last column is what the",
+           "multi-date fill expects of itself."] if unseen else
+          [("scores.csv: PSNR / RMSE on the hidden pixels against the nearest CLEAR acquisition (a different date);"
+            if real else
+            "scores.csv: PSNR / RMSE on the hidden pixels against the real cloud-free optical;")
+           + " mIoU and agreement against",
+           "Dynamic World weak labels (a pretrained model), not ground truth. One scene, one mask: an illustration. The last",
+           "column is the PSNR the multi-date fill expected of itself, told from its misfit on the visible ground."]),
         "",
         "geotiff/ (when the scene's source GeoTIFF was on disk): same grid and CRS as the input image.",
         "  <method>_filled.tif     the filled optical image, float32, the input's bands and units; only the hidden",
         "                          pixels are filled, the visible ones are the input; nodata -9999",
         "  <method>_landcover.tif  the land-cover map, uint8 class index ("
         + ", ".join(f"{i} {n}" for i, n in enumerate(CLASS_NAMES)) + "), 255 = no data",
+        *(["  <method>_landcover_sure.tif  uint8: how likely Dynamic World agrees with that class, in percent, on the hidden",
+           "                          pixels; 255 elsewhere. Only for the methods whose estimate held up on the validation sites"]
+          if any(f.endswith("_landcover_sure.tif") for f in man.get("geotiffs") or []) else []),
         "  hidden_mask.tif         1 = hidden by the " + ("real cloud, its shadow and margin" if real else "synthetic cloud")
         + " (filled), 0 = visible, 255 = no data",
         "",
@@ -504,19 +577,15 @@ def baseline_png(key, filename):
     return _cached_png("baseline", key, filename)
 
 
+# ================================================================ provenance (change over all dates of a site)
 @web_api.get("/ablation")
 def ablation():
+    """How often the change reading is right and what each of its steps adds, from the logs."""
     from backend.web import ablation as AB
 
-    cfg = _cfg()
-    st = _state()
-    a = request.args
-    if not a.get("aoi"):
-        raise CAT.BadRequest("aoi is required")
-    return jsonify(AB.run_ablation(cfg, a.get("aoi"), a.get("dates"), st.catalog, st.scenes))
+    return jsonify(AB.measured(_cfg()))
 
 
-# ================================================================ provenance (rule-based screening)
 @web_api.get("/provenance")
 def provenance():
     from backend.web import provenance as PRV
@@ -526,28 +595,23 @@ def provenance():
     a = request.args
     if not a.get("aoi"):
         raise CAT.BadRequest("aoi is required")
-    man = PRV.run_provenance(cfg, a.get("aoi"), a.get("dates"), st.catalog, st.scenes,
-                             pipeline=current_app.config.get("CRCD_WEB_PROVENANCE_FN"),
-                             peek=a.get("peek") in ("1", "true"))
+    man = PRV.run_provenance(cfg, a.get("aoi"), a.get("dates"), st.catalog, st.scenes, _backends(), swaps={"0": False, "1": True}.get(a.get("swaps")))
     base = f"/api/web/provenance/{man['key']}/"
-    out = dict(man)
-    out["frames"] = [{**f, "images": {k: base + v for k, v in (f.get("images") or {}).items()}}
-                     for f in man.get("frames") or []]
-    out["maps"] = {k: base + v for k, v in (man.get("maps") or {}).items()}
-    return jsonify(out)
-
-
-@web_api.get("/provenance/runs")
-def provenance_runs():
-    """The cached runs that open at once (added 2026-12-28), so the page can offer them before the slow engine."""
-    from backend.web import provenance as PRV
-
-    return jsonify({"runs": PRV.cached_runs(_cfg(), _state().catalog)})
+    url = lambda files: {k: base + v for k, v in files.items()}  # noqa: E731
+    return jsonify({**man, "frames": [{**f, "images": url(f["images"])} for f in man["frames"]],
+                    "bars": {k: {**b, "maps": url(b["maps"])} for k, b in man["bars"].items()}})
 
 
 @web_api.get("/provenance/<key>/<filename>")
-def provenance_png(key, filename):
-    return _cached_png("provenance", key, filename)
+def provenance_file(key, filename):
+    """An image of a run, or one of its files for a GIS: hotspots_<bar>.geojson, change.tif."""
+    from backend.web import provenance as PRV
+
+    if filename.endswith(".png"):
+        return _cached_png("provenance", key, filename)
+    man, path = _cached_file("provenance", key, filename, PRV.GIS_FILES)
+    kind = "image/tiff" if filename.endswith(".tif") else "application/geo+json"
+    return send_file(path, mimetype=kind, as_attachment=True, download_name=PRV.download_name(man, filename), max_age=0)
 
 
 # ================================================================ results
@@ -581,6 +645,19 @@ def live_realclouds():
     finder = current_app.config.get("CRCD_WEB_LIVE_REAL") or LIVE.find_real_pairs
     job = st.live_jobs.start(cfg, req, finder, background=not current_app.config.get("CRCD_WEB_LIVE_SYNC"),
                              kind="realclouds")
+    return jsonify(job), 202
+
+
+@web_api.post("/live/newest")
+def live_newest():
+    """Fetch the newest cloudy image of a pulled live area (added 2026-12-29)."""
+    from backend.web import live as LIVE
+
+    cfg = _cfg()
+    st = _state()
+    req = LIVE.parse_newest_request(request.get_json(silent=True), cfg, st.catalog)
+    finder = current_app.config.get("CRCD_WEB_LIVE_NEWEST") or LIVE.find_newest
+    job = st.live_jobs.start(cfg, req, finder, background=not current_app.config.get("CRCD_WEB_LIVE_SYNC"), kind="newest")
     return jsonify(job), 202
 
 

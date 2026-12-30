@@ -67,7 +67,9 @@
   line-height: 1.35;
 }
 
+/* a block of its own, so that a line can end after the name */
 .print-what b {
+  display: inline-block;
   margin-right: 9px;
   color: var(--ink);
   white-space: nowrap;

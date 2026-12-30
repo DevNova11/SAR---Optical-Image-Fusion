@@ -23,6 +23,12 @@ Sentinel-2 acquisitions and export cloudy/clear pairs with ``data_tools/real_clo
 the study's 24 validation pairs (20-80 % cloud + shadow over the area, a clear date within 15 days as the reference,
 Sentinel-1 within 6-12 days). They go to ``cfg.live_real`` and open in the Explorer's real-cloud mode. Same guards:
 live areas only, never near a test site, one Earth Engine job at a time.
+
+The newest image (added 2026-12-29): the same export for the newest acquisition with 5-80 % of the area under cloud or
+shadow. That is the case the fill is for: a cloudy image that has just arrived. The images of the ten days to either side
+come with it and go into the multi-date fill, which they bring about 3 dB closer where they show the ground
+(docs/experiments.md T.17). A clear one is used as well instead of being kept back as a check, so nothing on this image is
+scored, and the Explorer says so. To test the fills there is the search above.
 """
 from __future__ import annotations
 
@@ -46,6 +52,7 @@ EARLIEST = "2017-04-01"  # Sentinel-2 surface reflectance coverage is patchy bef
 MIN_DAYS_OLD = 10  # same as the August dashboard (dashboard/common.py)
 MIN_DATES, MAX_DATES, DEFAULT_DATES = 2, 6, 4
 MIN_GAP_DAYS = 30  # between consecutive spread dates
+SAME_DAY = 30  # two dates so close in the year count as the same day of it (spread_dates)
 TEST_MARGIN_DEG = 0.01  # ~1 km around every test footprint
 KEEP_JOBS = 20
 
@@ -57,6 +64,11 @@ TEST_OVERLAP = ("this box overlaps a site held out for testing; draw it somewher
                 "(the test sites are not shown in this app)")
 REAL_MIN_DAYS, REAL_MAX_DAYS = 30, 3 * 366  # the scan costs about 10 s per year of the window
 REAL_PAIRS = {"min": 1, "max": 4, "default": 2}
+NEWEST_DAYS = 90  # how far back the search for the newest cloudy image goes
+NEWEST_COVER = (0.05, 0.80)  # less needs no fill, more leaves too little ground to fit to
+NEAR_DAYS = 10  # the images this many days to either side come with it (= data_tools/real_cloud_export.py Config.near_days)
+NO_NEWEST = (f"no image of the last {NEWEST_DAYS} days has {NEWEST_COVER[0]:.0%} to {NEWEST_COVER[1]:.0%} of the area under cloud "
+             "and a radar image near it")
 NO_REAL_PAIR = ("no cloudy date with 20-80% cloud and shadow over the area, a clear date within 15 days and radar "
                 "near it was found in this window; try a longer window or the rainy season")
 
@@ -117,9 +129,23 @@ def latest_date(today: Optional[dt.date] = None) -> dt.date:
     return (today or dt.date.today()) - dt.timedelta(days=MIN_DAYS_OLD)
 
 
+def _years_on(day: dt.date, years: int) -> dt.date:
+    """The same day `years` later; 29 February becomes the 28th where there is none."""
+    try:
+        return day.replace(year=day.year + years)
+    except ValueError:
+        return day.replace(year=day.year + years, day=28)
+
+
 def spread_dates(start: dt.date, end: dt.date, n: int) -> List[str]:
-    """n dates from start to end inclusive, evenly spaced (the August dashboard spread 4 the same way)."""
+    """n dates from start to end inclusive. Where the two lie whole years apart, to within SAME_DAY days, and there are
+    enough years for it, the dates between fall on the same day of other years, as most of the study's do, so that no
+    season passes for a change. Otherwise they are evenly spaced (the August dashboard spread 4 that way)."""
     span = (end - start).days
+    years = round(span / 365.25)
+    if years >= n - 1 and abs((end - _years_on(start, years)).days) <= SAME_DAY:
+        between = [_years_on(start, round(i * years / (n - 1))) for i in range(n - 1)]
+        return [d.isoformat() for d in between + [end]]
     return [(start + dt.timedelta(days=round(i * span / (n - 1)))).isoformat() for i in range(n)]
 
 
@@ -199,11 +225,11 @@ def bbox_of(aoi: str) -> List[float]:
     return [w, s, e, n]
 
 
-def parse_real_request(body, cfg: WebConfig, catalog, today: Optional[dt.date] = None) -> Dict:
-    """{aoi, start, end, max_pairs?} for a live area that is already pulled -> the job request. Refused near a test
-    site (the box is re-checked: the test split may have grown since the pull)."""
+def _pulled_area(body, cfg: WebConfig, catalog, expects: str) -> Tuple[str, List[float]]:
+    """(aoi, bbox) of a request about a live area that is already pulled. Refused near a test site (the box is re-checked:
+    the test split may have grown since the pull)."""
     if not isinstance(body, dict):
-        raise CAT.BadRequest("send a JSON object: {aoi, start, end, max_pairs?}")
+        raise CAT.BadRequest(f"send a JSON object: {expects}")
     aoi = body.get("aoi")
     if not CAT.is_live(aoi):
         raise CAT.BadRequest("real clouds are searched for live areas only: pull the area first")
@@ -211,6 +237,21 @@ def parse_real_request(body, cfg: WebConfig, catalog, today: Optional[dt.date] =
     bbox = bbox_of(aoi)
     if overlaps_test(cfg, bbox):
         raise CAT.Refused(TEST_OVERLAP)
+    return aoi, bbox
+
+
+def parse_newest_request(body, cfg: WebConfig, catalog, today: Optional[dt.date] = None) -> Dict:
+    """{aoi} -> the job request: the last NEWEST_DAYS days up to today."""
+    aoi, bbox = _pulled_area(body, cfg, catalog, "{aoi}")
+    end = today or dt.date.today()
+    start = end - dt.timedelta(days=NEWEST_DAYS)
+    return {"aoi": aoi, "bbox": bbox, "start": start.isoformat(), "end": end.isoformat(),
+            "dates": [f"{start.isoformat()}..{end.isoformat()}"]}
+
+
+def parse_real_request(body, cfg: WebConfig, catalog, today: Optional[dt.date] = None) -> Dict:
+    """{aoi, start, end, max_pairs?} for a live area that is already pulled -> the job request."""
+    aoi, bbox = _pulled_area(body, cfg, catalog, "{aoi, start, end, max_pairs?}")
     start, end = _day(body.get("start"), "start"), _day(body.get("end"), "end")
     first, last = dt.date.fromisoformat(EARLIEST), latest_date(today)
     if start < first or end > last:
@@ -283,39 +324,77 @@ def pull_date(cfg: WebConfig, req: Dict, date: str, log: Callable[[str], None]) 
     shutil.rmtree(tmp, ignore_errors=True)  # only this pull's own scratch files
 
 
-def find_real_pairs(cfg: WebConfig, req: Dict, window: str, log: Callable[[str], None]) -> None:
-    """Scan req's window for real cloudy dates of a pulled live area and export up to max_pairs cloudy/clear pairs
-    (data_tools/real_cloud_export.py: its scan, its pair rules, its export). Sets req["result"] = {"pairs": [t, ...]}.
-    Never calls ee.Authenticate()."""
-    from dataclasses import asdict
-
+def _scan(cfg: WebConfig, req: Dict, log: Callable[[str], None], **rules):
+    """(grid, export settings, candidate dates, radar lookup) of req's window. Never calls ee.Authenticate()."""
     import gee_data_collection as gdc
     from data_tools import real_cloud_export as RCE
 
     gdc.init()
-    aoi = req["aoi"]
     live_dir(cfg)  # the live folder's .gitignore covers live_real too
-    grid = RCE.aoi_grid(aoi, data_dir=cfg.live)  # the grid of the area's own pulled S2 files
+    grid = RCE.aoi_grid(req["aoi"], data_dir=cfg.live)  # the grid of the area's own pulled S2 files
     region = RCE.region_of(grid)
     end_excl = (dt.date.fromisoformat(req["end"]) + dt.timedelta(days=1)).isoformat()
-    rcfg = RCE.Config(start=req["start"], end=end_excl)
+    rcfg = RCE.Config(start=req["start"], end=end_excl, **rules)
     log(f"scanning Sentinel-2 from {req['start']} to {req['end']} for real clouds over the area")
     cands, _ = RCE.scan_candidates(region, rcfg, log=log)
-    sel = RCE.plan_dates(cands, rcfg, req["max_pairs"], 0, RCE.s1_lookup_fn(region, rcfg))
+    return grid, rcfg, cands, RCE.s1_lookup_fn(region, rcfg)
+
+
+def _export(cfg: WebConfig, req: Dict, grid: Dict, rcfg, pairs: List[Dict], log: Callable[[str], None]) -> None:
+    """Export the chosen dates and set req["result"] = {"pairs": [t, ...]}."""
+    from dataclasses import asdict
+
+    from data_tools import real_cloud_export as RCE
+
+    aoi = req["aoi"]
+    plan = {"config": asdict(rcfg), "aois": [{"aoi": aoi, "split": "live", "grid": grid, "pairs": pairs, "masks": []}]}
+    os.makedirs(cfg.live_real, exist_ok=True)
+    man = RCE.run_export(plan, cfg.live_real, test_aois=CAT.read_splits(cfg)["test"], log=log)
+    done = man["aois"][aoi]["pairs"]
+    req["result"] = {"pairs": sorted(p["t"] for p in pairs if (done.get(p["t"]) or {}).get("status") == "ok")}
+    if not req["result"]["pairs"]:
+        raise RuntimeError("cloudy dates were found but none could be exported; try again later")
+
+
+def find_newest(cfg: WebConfig, req: Dict, window: str, log: Callable[[str], None]) -> None:
+    """The newest image of a pulled area with a cloud worth filling, exported with its radar image, its mask and the images of
+    the same days (data_tools/real_cloud_export.py plan_newest). req["result"] names those that came with it, and the newer
+    images with why each was left: the newest one may simply be clear."""
+    from data_tools import real_cloud_export as RCE
+
+    grid, rcfg, cands, radar = _scan(cfg, req, log, cover_lo=NEWEST_COVER[0], cover_hi=NEWEST_COVER[1], near_days=NEAR_DAYS)
+    sel = RCE.plan_newest(cands, rcfg, radar)
+    for d, why in sel["passed_over"]:
+        log(f"{d}: {why}, passed over")
+    if not sel["pairs"]:
+        raise RuntimeError(NO_NEWEST)
+    (pair,), t = sel["pairs"], sel["pairs"][0]["t"]
+    log(f"{t}: {pair['cloudy']['hide']:.0%} under cloud or shadow, and {len(pair['near'])} more of the {rcfg.near_days} days around it")
+    known = lambda: ((RCE.load_manifest(cfg.live_real)["aois"].get(req["aoi"]) or {}).get("pairs") or {}).get(t) or {}  # noqa: E731
+    dates = lambda p: {n["date"] for n in p.get("near") or ()}  # noqa: E731
+    if known().get("status") == "ok" and "near" in known() and dates(pair) <= dates(known()):  # nothing new to fetch
+        log(f"{t}: already here")
+        req["result"] = {"pairs": [t]}
+    else:
+        _export(cfg, req, grid, rcfg, sel["pairs"], log)
+    req["result"]["near"] = [{"t": n["date"], "hide": n["hide"]} for n in known().get("near") or ()]
+    req["result"]["passed_over"] = [{"t": d, "why": why} for d, why in sel["passed_over"]]
+
+
+def find_real_pairs(cfg: WebConfig, req: Dict, window: str, log: Callable[[str], None]) -> None:
+    """Scan req's window for real cloudy dates of a pulled live area and export up to max_pairs cloudy/clear pairs
+    (data_tools/real_cloud_export.py: its scan, its pair rules, its export)."""
+    from data_tools import real_cloud_export as RCE
+
+    grid, rcfg, cands, radar = _scan(cfg, req, log)
+    sel = RCE.plan_dates(cands, rcfg, req["max_pairs"], 0, radar)
     log(f"{sel['n_candidates']} acquisitions: {sel['n_cloudy']} cloudy enough, {sel['n_clear']} clear, "
         f"{sel['n_pair_options']} cloudy dates with a clear date within {rcfg.ref_window_days} days")
     if sel.get("pairs_without_s1"):
         log(f"no radar near {', '.join(sel['pairs_without_s1'])}: skipped")
     if not sel["pairs"]:
         raise RuntimeError(NO_REAL_PAIR)
-    plan = {"config": asdict(rcfg), "aois": [{"aoi": aoi, "split": "live", "grid": grid, "pairs": sel["pairs"],
-                                              "masks": []}]}
-    os.makedirs(cfg.live_real, exist_ok=True)
-    man = RCE.run_export(plan, cfg.live_real, test_aois=CAT.read_splits(cfg)["test"], log=log)
-    done = man["aois"][aoi]["pairs"]
-    req["result"] = {"pairs": sorted(p["t"] for p in sel["pairs"] if (done.get(p["t"]) or {}).get("status") == "ok")}
-    if not req["result"]["pairs"]:
-        raise RuntimeError("the cloudy/clear pairs were found but none could be exported; try again later")
+    _export(cfg, req, grid, rcfg, sel["pairs"], log)
 
 
 def _real_found(cfg: WebConfig, req: Dict, window: str) -> bool:
@@ -323,6 +402,9 @@ def _real_found(cfg: WebConfig, req: Dict, window: str) -> bool:
 
 
 # ================================================================ jobs
+SEARCHES = ("realclouds", "newest")  # kinds of job whose one "date" is a window to search
+
+
 def _now() -> str:
     return dt.datetime.now().isoformat(timespec="seconds")
 
@@ -351,8 +433,9 @@ class Jobs:
 
     def start(self, cfg: WebConfig, req: Dict, puller: Callable = pull_date, background: bool = True,
               kind: str = "pull") -> Dict:
-        """kind "pull": req["dates"] are dates to download (puller = pull_date); kind "realclouds": req["dates"] is
-        one window to search for real cloudy dates (puller = find_real_pairs), and job["result"] lists the pairs."""
+        """kind "pull": req["dates"] are dates to download (puller = pull_date); kind "realclouds" or "newest":
+        req["dates"] is one window to search for real cloudy dates (puller = find_real_pairs or find_newest), and
+        job["result"] lists what was found."""
         with self._lock:
             if any(j["state"] in ("queued", "running") for j in self._jobs.values()):
                 raise Busy("another area is downloading; wait for it to finish")
@@ -364,7 +447,7 @@ class Jobs:
             self._jobs[job["id"]] = job
             while len(self._jobs) > KEEP_JOBS:
                 self._jobs.popitem(last=False)
-        have = _real_found if kind == "realclouds" else (lambda c, r, d: have_date(c, r["aoi"], d))
+        have = _real_found if kind in SEARCHES else (lambda c, r, d: have_date(c, r["aoi"], d))
         if background:
             threading.Thread(target=self._run, args=(cfg, req, job, puller, have), daemon=True,
                              name=f"live-{job['id']}").start()
@@ -410,7 +493,7 @@ class Jobs:
                 job["result"] = req.get("result")
                 if not job["ok"]:
                     job["error"] = (next(iter(job["failed"].values()), NO_REAL_PAIR).removeprefix("RuntimeError: ")
-                                    if job["kind"] == "realclouds"
+                                    if job["kind"] in SEARCHES
                                     else "no date could be downloaded; try other dates or a box over land")
         except Exception as exc:
             with self._lock:
@@ -426,4 +509,5 @@ def limits(today: Optional[dt.date] = None) -> Dict:
     return {"min_side_km": MIN_SIDE_KM, "max_side_km": MAX_SIDE_KM, "max_area_km2": MAX_AREA_KM2,
             "earliest": EARLIEST, "latest": latest_date(today).isoformat(), "min_gap_days": MIN_GAP_DAYS,
             "n_dates": {"min": MIN_DATES, "max": MAX_DATES, "default": DEFAULT_DATES}, "disclaimer": DISCLAIMER,
-            "real": {"min_days": REAL_MIN_DAYS, "max_days": REAL_MAX_DAYS, "pairs": dict(REAL_PAIRS)}}
+            "real": {"min_days": REAL_MIN_DAYS, "max_days": REAL_MAX_DAYS, "pairs": dict(REAL_PAIRS)},
+            "newest": {"days": NEWEST_DAYS, "cover": list(NEWEST_COVER), "near_days": NEAR_DAYS}}

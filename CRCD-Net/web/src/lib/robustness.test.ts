@@ -102,14 +102,14 @@ describe('the harder checks read the saved numbers', () => {
 
   it("Home's findings follow the verdicts, and the two claims of record stay with their test scores", () => {
     const f = homeFindings(rb())
-    expect(f.map((x) => x.title)).toEqual(['The gain holds under real clouds', 'It is not established in new regions', 'Radar adds about 0.3 dB', 'The land-cover map does not clearly improve'])
+    expect(f.map((x) => x.title)).toEqual(['The gain holds under real clouds', 'The network is not established in new regions', 'Radar adds about 0.3 dB', 'The land-cover map does not clearly improve'])
     expect(f[1].text).toContain('+0.17 to +0.29 dB')
     expect(f[1].text).toContain('No run shows that this is more than chance.')
-    expect(f[2].text).toContain('+0.48 and +0.20')
+    expect(f[2].text).toContain('+0.48 and +0.20. So radar is not all that helps.')
     expect(f[3].text).toContain('−0.050 [−0.108, +0.033] on the test sites')
     const d = rb()
     d.rows = d.rows.map((x) => (x.group === 'loro' ? { ...x, verdict: 'real' } : x))
-    expect(homeFindings(d)[1].title).toBe('It carries over to new regions')
+    expect(homeFindings(d)[1].title).toBe('The network carries over to new regions')
     expect(homeFindings(null).map((x) => x.id)).toEqual(['radar', 'landcover'])
   })
 

@@ -75,6 +75,66 @@
   fill: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
+/* foretold against measured: the plot, and beside it what its marks stand for */
+.pair-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 60ch);
+  gap: 18px clamp(30px, 4vw, 60px);
+  align-items: start;
+  justify-content: start;
+}
+
+.pair-plot > .chart {
+  width: auto;
+}
+
+.pair-plot .legend {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 28px;
+}
+
+.pair-plot .legend li {
+  align-items: baseline;
+  line-height: 1.4;
+}
+
+.pair-plot .legend svg {
+  flex: none;
+  transform: translateY(2px);
+}
+
+.pair-band {
+  fill: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+/* what is gained against what it costs: the amber of the map's legend, in an outline that holds on either ground */
+.trade-mark {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.trade-line {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
+
+.trade-floor {
+  stroke: var(--ink-3);
+  stroke-dasharray: 4 4;
+}
+
+@media (max-width: 760px) {
+  .pair-plot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pair-plot .legend {
+    margin-top: 0;
+  }
+}
+
 /* a new cloud level or metric: the same mark goes to its new place */
 .chart .mv {
   transition:

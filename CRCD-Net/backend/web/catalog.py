@@ -277,7 +277,7 @@ def load_scene(cfg: WebConfig, aoi: str, date: str) -> MT.Scene:
 class SceneCache:
     """Small LRU of loaded scenes (a map view asks for three layers of the same scene at once)."""
 
-    def __init__(self, maxsize: int = 6, loader=load_scene):
+    def __init__(self, maxsize: int = 10, loader=load_scene):
         self.maxsize = maxsize
         self.loader = loader
         self._lock = threading.Lock()

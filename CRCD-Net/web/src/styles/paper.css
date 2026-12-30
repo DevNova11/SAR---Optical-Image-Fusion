@@ -1,0 +1,295 @@
+/* On paper: what a page found, without the controls that found it. The scene fills its frame, because the basemap is
+   drawn for the window's size and cannot follow; so the scale beside it is the one of the whole scene (map/SceneMap.tsx).
+   A choice stands as the words that were chosen; what is folded away on the screen stays away. The colours are the
+   light ones, on white. */
+.on-paper {
+  display: none;
+}
+
+@page {
+  margin: 15mm 13mm;
+}
+
+@media print {
+  :root {
+    /* browsers leave out coloured grounds unless told not to, and with them the squares of every key */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    --card: #ffffff;
+    --sheet: #ffffff;
+    --mount: #ffffff;
+    --shade: #f1f1ef; /* the empty cells of a shaded table, no darker than its lightest ones */
+    --page-x: 0px;
+    --h1: 27px;
+    --h2: 20px;
+    --claim: 18px;
+    --h3: 15px;
+    --body: 13.5px;
+    --small: 12.5px;
+    --fine: 11.5px;
+  }
+
+  .topbar,
+  .skip,
+  .site-head-site,
+  .site-head-controls,
+  .map,
+  .map-buttons,
+  .map-blink,
+  .spot,
+  .spot-mark,
+  .map-note,
+  .swipe-knob,
+  .scene .print-credit,
+  .scene .scale:not(.on-paper *),
+  .off-paper,
+  .btn,
+  .chip,
+  .opacity,
+  .jump,
+  .field-pair,
+  .field-cloud,
+  .field-label:has(+ .date-picks),
+  .field:has(> .date-picks):not(:has(> .field-hint)),
+  .bench-run,
+  .method > .check,
+  .methods .off,
+  .seg button:not([aria-checked='true']),
+  button.link:not(td *),
+  .fold:has(> .fold-toggle[aria-expanded='false']),
+  .section:has(> .fold):not(:has(> :not(.fold, .section-head)), :has(> .fold > [aria-expanded='true'])) {
+    display: none;
+  }
+
+  .on-paper {
+    display: block;
+  }
+
+  .shell {
+    display: block;
+    min-height: 0;
+  }
+
+  .shell > main,
+  .shell > main > .page {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+
+  .section {
+    padding-block: 20px 0;
+    margin-top: 20px;
+  }
+
+  h1,
+  h2,
+  h3,
+  .section-head,
+  .fold-toggle,
+  .claim,
+  .controls,
+  .eval-own > .note {
+    break-after: avoid;
+  }
+
+  .print,
+  .chart,
+  .field,
+  .section-head,
+  .tally,
+  .methods,
+  .readings > div,
+  .hot,
+  .callout,
+  .notice,
+  .site-foot,
+  .sheet-from,
+  .table-wrap:not(.tall),
+  tr,
+  li {
+    break-inside: avoid;
+  }
+
+  .legend,
+  .eval-note {
+    break-before: avoid;
+  }
+
+  .site-foot {
+    margin-top: 14px;
+    font-size: var(--fine);
+  }
+
+  .site-foot-in {
+    padding-block: 12px 0;
+  }
+
+  .bench-side {
+    gap: 10px;
+  }
+
+  /* two small tables fit beside each other on a sheet */
+  .measured {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px 34px;
+  }
+
+  /* ---- "Cloud cover: 25% hidden" */
+  .field:has(> .seg) {
+    display: block;
+  }
+
+  .field-label:has(+ .seg) {
+    display: inline;
+  }
+
+  .field-label:has(+ .seg)::after {
+    content: ': ';
+  }
+
+  .seg,
+  .seg.fill,
+  .seg button[aria-checked='true'] {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    animation: none;
+    mask-image: none;
+  }
+
+  /* ---- the picture, with its key beside it instead of on it */
+  .print {
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .print-img::before,
+  .print-img::after {
+    display: none;
+  }
+
+  .print-img:has(> .print-credit) {
+    margin-bottom: 0;
+  }
+
+  .scene {
+    width: 104mm; /* so that the table of a run stands under it on the same page */
+  }
+
+  .bench {
+    row-gap: 20px;
+  }
+
+  /* its line would stay behind at the foot of a page when the answer moves on to the next */
+  .answer {
+    padding-top: 4px;
+    border-top: 0;
+  }
+
+  .scene .print-frame {
+    height: auto;
+    aspect-ratio: var(--ratio, 1);
+    overflow: visible;
+  }
+
+  .scene-box {
+    width: 100% !important;
+    height: 100% !important;
+    transform: none !important;
+  }
+
+  .scene-box.edge::after {
+    display: none;
+  }
+
+  .map-key {
+    grid-area: 1 / 1;
+    width: max-content;
+    max-width: 48mm;
+    margin: 0 0 0 calc(100% + 16px);
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .map-key .legend {
+    display: grid;
+  }
+
+  .tag,
+  .thumb-img,
+  .tile-img {
+    box-shadow: none;
+  }
+
+  .tag.choose > :not(span) {
+    display: none;
+  }
+
+  .thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(30mm, 1fr));
+    height: auto !important;
+    margin: 12px 0 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  /* the sheet further down shows them all */
+  .bench:has(+ .section .sheet) .thumbs {
+    display: none;
+  }
+
+  .chart {
+    width: min(100%, var(--w));
+    height: auto;
+  }
+
+  /* the ways that were taken, without the boxes that took them */
+  .method {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .methods .method-note td {
+    padding-left: 20px;
+  }
+
+  /* ---- tables stand whole */
+  .table-wrap,
+  .table-wrap.tall {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .thumbs,
+  .table-wrap,
+  .table-wrap.tall {
+    animation: none;
+    mask-image: none;
+  }
+
+  .table,
+  .sheet-table {
+    font-size: 12.5px;
+  }
+
+  .sheet-table {
+    width: 100%;
+  }
+
+  .table th,
+  .table td {
+    padding-block: 5px;
+  }
+
+  .table-wrap thead th,
+  .table-wrap tbody th {
+    position: static !important;
+    box-shadow: none !important;
+  }
+
+  .table-wrap th::after {
+    display: none !important;
+  }
+}

@@ -2,13 +2,31 @@
 // baseline, 2px gaps between touching fills, dots of 11px with a 2px ring of the ground, hairline grid, text in ink
 // (never in a series colour), a legend for two series or more, a tooltip on every mark. The numbers are printed beside
 // the marks or in a table next to the chart.
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { fmtCI, fmtNum, fmtPct, fmtPp, fmtSigned, isNum } from '../lib/format'
 import { TipRows, useTooltip } from './Tooltip'
+import { TableWrap } from './ui'
+
+/** What an A4 sheet leaves between its margins, in px. A chart wider than that is drawn anew for paper, so that its words
+ *  stay as large as the text around it. */
+export const PAPER = 700
 
 export function useWidth<T extends HTMLElement>(initial = 600): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null)
   const [w, setW] = useState(initial)
+  const [onPaper, setOnPaper] = useState(false)
+  useEffect(() => {
+    // at once: the browser lays the pages out as soon as these return
+    const print = () => flushSync(() => setOnPaper(true))
+    const done = () => setOnPaper(false)
+    window.addEventListener('beforeprint', print)
+    window.addEventListener('afterprint', done)
+    return () => {
+      window.removeEventListener('beforeprint', print)
+      window.removeEventListener('afterprint', done)
+    }
+  }, [])
   useLayoutEffect(() => {
     if (ref.current) setW(ref.current.getBoundingClientRect().width || initial)
   }, [initial])
@@ -19,8 +37,17 @@ export function useWidth<T extends HTMLElement>(initial = 600): [React.RefObject
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  return [ref, w]
+  return [ref, onPaper ? Math.min(w, PAPER) : w]
 }
+
+/** A chart is drawn px for px, for the width it was given. On narrower paper it shrinks as a whole (paper.css). */
+const sized = (width: number, height: number) => ({
+  width,
+  height,
+  viewBox: `0 0 ${width} ${height}`,
+  preserveAspectRatio: 'xMinYMin meet',
+  style: { '--w': `${width}px` } as CSSProperties,
+})
 
 let pen: CanvasRenderingContext2D | null | undefined
 let space = '0px'
@@ -230,7 +257,7 @@ export function DotCIChart({
   const spans: [number, number][] = stacked ? lanes : [[top, h - bottom]]
   return (
     <div ref={ref} className="chart-box">
-      <svg className="chart" width={width} height={h} role="img" aria-label={ariaLabel}>
+      <svg className="chart" {...sized(width, h)} role="img" aria-label={ariaLabel}>
         <g className="grid">
           {spans.map(([a, b]) => ticks.map((t) => <line key={`${a} ${t}`} x1={sx(t)} x2={sx(t)} y1={a} y2={b} />))}
         </g>
@@ -358,6 +385,390 @@ export function DotCIChart({
   )
 }
 
+// ================================================================ foretold against measured (one dot per scene)
+export interface PairDot {
+  id: string
+  /** foretold and measured */
+  x: number
+  y: number
+  /** drawn as a ring instead of a disc */
+  ring?: boolean
+  name: string
+}
+
+/** The dot nearest to the pointer over a plot whose frame starts at `corner`, if one lies within 26 px. */
+function nearest<T>(e: React.PointerEvent<SVGRectElement>, corner: [number, number], dots: T[], at: (d: T) => [number, number]): T | null {
+  const box = e.currentTarget.getBoundingClientRect()
+  const [px, py] = [e.clientX - box.left + corner[0], e.clientY - box.top + corner[1]]
+  let best: T | null = null
+  let d = 26
+  for (const p of dots) {
+    const [x, y] = at(p)
+    const r = Math.hypot(x - px, y - py)
+    if (r < d) [best, d] = [p, r]
+  }
+  return best
+}
+
+/** What was foretold against what came out, on the same scale both ways: on the diagonal the two are equal, in the shaded
+ *  band they lie within `margin` of each other. The nearest dot answers the pointer; the numbers are in a table for
+ *  screen readers. */
+export function PairPlot({
+  dots,
+  domain: [lo, hi],
+  margin,
+  color,
+  names: [xName, yName],
+  unit,
+  legend,
+  ariaLabel,
+  children,
+}: {
+  dots: PairDot[]
+  domain: [number, number]
+  margin: number
+  color: string
+  names: [string, string]
+  unit: string
+  /** what a disc, a ring and the band stand for */
+  legend: { disc: string; ring: string; band: string }
+  ariaLabel: string
+  /** what the plot says, under its legend */
+  children?: ReactNode
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>(420)
+  const tip = useTooltip()
+  const [near, setNear] = useState<string | null>(null)
+  const [left, top, bottom] = [34, 30, 50]
+  const side = Math.min(width, 430) - left - 8
+  const sx = (v: number) => left + ((v - lo) / (hi - lo)) * side
+  const sy = (v: number) => top + side - ((v - lo) / (hi - lo)) * side
+  const ticks = niceTicks(lo, hi, 5)
+  // the band, cut off at the frame of the plot
+  const band = [
+    [lo, lo],
+    [lo + margin, lo],
+    [hi, hi - margin],
+    [hi, hi],
+    [hi - margin, hi],
+    [lo, lo + margin],
+  ]
+  const find = (e: React.PointerEvent<SVGRectElement>) => {
+    const best = nearest(e, [left, top], dots, (p) => [sx(p.x), sy(p.y)])
+    setNear(best?.id ?? null)
+    if (!best) return tip.hide()
+    tip.show(
+      e,
+      <TipRows
+        title={best.name}
+        rows={[
+          [xName, `${fmtNum(best.x, 1)} ${unit}`],
+          [yName, `${fmtNum(best.y, 1)} ${unit}`],
+          ['Difference', `${fmtSigned(best.y - best.x, 1)} ${unit}`],
+        ]}
+      />,
+    )
+  }
+  const mark = (p: PairDot, on: boolean) => (
+    <circle
+      key={p.id}
+      className="mv"
+      cx={sx(p.x)}
+      cy={sy(p.y)}
+      r={(p.ring ? 4.75 : 6.5) + (on ? 1.5 : 0)}
+      fill={p.ring ? 'var(--chart-surface)' : color}
+      stroke={p.ring ? color : 'var(--chart-surface)'}
+      strokeWidth={p.ring ? 2 : 1.5}
+    />
+  )
+  const rings = dots.filter((p) => p.ring)
+  const discs = dots.filter((p) => !p.ring)
+  return (
+    <div ref={ref} className="pair-plot">
+      <svg className="chart" {...sized(left + side + 8, top + side + bottom)} role="img" aria-label={ariaLabel}>
+        <polygon className="pair-band" points={band.map(([x, y]) => `${sx(x)},${sy(y)}`).join(' ')} />
+        <g className="grid">
+          {ticks.map((t) => (
+            <Fragment key={t}>
+              <line x1={sx(t)} x2={sx(t)} y1={top} y2={top + side} />
+              <line x1={left} x2={left + side} y1={sy(t)} y2={sy(t)} />
+            </Fragment>
+          ))}
+        </g>
+        <line className="zero" x1={sx(lo)} y1={sy(lo)} x2={sx(hi)} y2={sy(hi)} />
+        <g className="tick">
+          {ticks.map((t) => (
+            <Fragment key={t}>
+              <text x={sx(t)} y={top + side + 20} textAnchor="middle">
+                {fmtNum(t, 0)}
+              </text>
+              <text x={left - 9} y={sy(t) + 5} textAnchor="end">
+                {fmtNum(t, 0)}
+              </text>
+            </Fragment>
+          ))}
+        </g>
+        <g className="head">
+          <text x={0} y={14}>
+            {yName}, {unit}
+          </text>
+          <text x={left + side} y={top + side + 43} textAnchor="end">
+            {xName}, {unit}
+          </text>
+        </g>
+        {rings.map((p) => mark(p, p.id === near))}
+        {discs.map((p) => mark(p, p.id === near))}
+        <rect
+          className="hit"
+          x={left}
+          y={top}
+          width={side}
+          height={side}
+          onPointerMove={find}
+          onPointerLeave={() => {
+            setNear(null)
+            tip.hide()
+          }}
+        />
+      </svg>
+      <div>
+        <ul className="legend">
+          {discs.length > 0 && (
+            <li>
+              <svg width="14" height="14" aria-hidden>
+                <circle cx="7" cy="7" r="6" fill={color} />
+              </svg>
+              {legend.disc}
+            </li>
+          )}
+          {rings.length > 0 && (
+            <li>
+              <svg width="14" height="14" aria-hidden>
+                <circle cx="7" cy="7" r="5" fill="var(--chart-surface)" stroke={color} strokeWidth="2" />
+              </svg>
+              {legend.ring}
+            </li>
+          )}
+          <li>
+            <svg width="14" height="14" aria-hidden>
+              <rect className="pair-band" width="14" height="14" />
+              <line x1="0" y1="14" x2="14" y2="0" stroke="var(--ink)" strokeWidth="1.5" />
+            </svg>
+            {legend.band}
+          </li>
+        </ul>
+        {children}
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{ariaLabel}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Scene</th>
+              <th scope="col">
+                {xName}, {unit}
+              </th>
+              <th scope="col">
+                {yName}, {unit}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {dots.map((p) => (
+              <tr key={p.id}>
+                <th scope="row">{p.name}</th>
+                <td>{fmtNum(p.x, 1)}</td>
+                <td>{fmtNum(p.y, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+// ================================================================ what is gained against what it costs
+export interface TradeDot {
+  id: string
+  /** both a share, 0 to 1 */
+  x: number
+  y: number
+  name: string
+  /** the word beside it, and on which side it finds room */
+  label: string
+  side: 'left' | 'right'
+  color: string
+  shape: 'disc' | 'diamond'
+  tip?: [string, ReactNode][]
+}
+
+const diamond = (x: number, y: number, r: number) => `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`
+
+/** Two shares that pull against each other, one dot per setting; the settings of one method are joined. */
+/** How far the word beside a dot moves down or up so that no line runs through it. `lines`: their points on the page. */
+export function wordShift(word: { x: number; y: number; wide: number; side: 'left' | 'right' }, lines: [number, number][][]): number {
+  const x = word.side === 'left' ? word.x - word.wide : word.x
+  const crossed = (y: number) =>
+    lines.some((l) =>
+      l.slice(1).some(([bx, by], i) => {
+        const [ax, ay] = l[i]
+        return Array.from({ length: 41 }, (_, k) => k / 40).some((t) => {
+          const [px, py] = [ax + t * (bx - ax), ay + t * (by - ay)]
+          return px > x && px < x + word.wide && Math.abs(py - y) < 8
+        })
+      }),
+    )
+  return [0, 13, -13].find((dy) => !crossed(word.y + dy)) ?? 0
+}
+
+export function TradePlot({
+  methods,
+  names: [xName, yName],
+  max,
+  floor,
+  legend,
+  ariaLabel,
+  children,
+}: {
+  methods: TradeDot[][]
+  names: [string, string]
+  max: [number, number]
+  /** what a guess would reach on the upright scale */
+  floor: { y: number; label: string }
+  legend: { shape: 'disc' | 'diamond'; color: string; text: string }[]
+  ariaLabel: string
+  children?: ReactNode
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>(480)
+  const tip = useTooltip()
+  const [near, setNear] = useState<string | null>(null)
+  const [left, top, bottom] = [46, 30, 50]
+  const w = Math.min(width, 480) - left - 10
+  const h = Math.round(w * 0.78)
+  const sx = (v: number) => left + (v / max[0]) * w
+  const sy = (v: number) => top + h - (v / max[1]) * h
+  const dots = methods.flat()
+  const lines = methods.map((m) => m.map((p): [number, number] => [sx(p.x), sy(p.y)]))
+  const pct = (v: number) => fmtPct(v, 0)
+  const find = (e: React.PointerEvent<SVGRectElement>) => {
+    const best = nearest(e, [left, top], dots, (p) => [sx(p.x), sy(p.y)])
+    setNear(best?.id ?? null)
+    if (!best) return tip.hide()
+    tip.show(e, <TipRows title={best.name} rows={[[yName, pct(best.y)], [xName, pct(best.x)], ...(best.tip ?? [])]} />)
+  }
+  const mark = (p: Pick<TradeDot, 'shape' | 'color'>, x: number, y: number, r: number) =>
+    p.shape === 'disc' ? (
+      <circle className="trade-mark" cx={x} cy={y} r={r} fill={p.color} />
+    ) : (
+      <polygon className="trade-mark" points={diamond(x, y, r + 1.5)} fill={p.color} />
+    )
+  return (
+    <div ref={ref} className="pair-plot">
+      <svg className="chart" {...sized(left + w + 10, top + h + bottom)} role="img" aria-label={ariaLabel}>
+        <g className="grid">
+          {niceTicks(0, max[0], 4).map((t) => (
+            <line key={t} x1={sx(t)} x2={sx(t)} y1={top} y2={top + h} />
+          ))}
+          {niceTicks(0, max[1], 5).map((t) => (
+            <line key={t} x1={left} x2={left + w} y1={sy(t)} y2={sy(t)} />
+          ))}
+        </g>
+        <g className="tick">
+          {niceTicks(0, max[0], 4).map((t) => (
+            <text key={t} x={sx(t)} y={top + h + 20} textAnchor="middle">
+              {pct(t)}
+            </text>
+          ))}
+          {niceTicks(0, max[1], 5).map((t) => (
+            <text key={t} x={left - 9} y={sy(t) + 5} textAnchor="end">
+              {pct(t)}
+            </text>
+          ))}
+        </g>
+        <g className="head">
+          <text x={0} y={14}>
+            {yName}
+          </text>
+          <text x={left + w} y={top + h + 43} textAnchor="end">
+            {xName}
+          </text>
+        </g>
+        <line className="trade-floor" x1={left} x2={left + w} y1={sy(floor.y)} y2={sy(floor.y)} />
+        <text className="over" x={left + 6} y={sy(floor.y) - 7}>
+          {floor.label}
+        </text>
+        {methods.map((m, i) => (
+          <polyline key={m[0]?.id} className="trade-line" points={lines[i].map((p) => p.join(',')).join(' ')} />
+        ))}
+        {dots.map((p) => {
+          const x = sx(p.x) + (p.side === 'left' ? -13 : 13)
+          return (
+            <text
+              key={p.id}
+              className="over"
+              x={x}
+              y={sy(p.y) + 5 + wordShift({ x, y: sy(p.y), wide: 8 * p.label.length, side: p.side }, lines)}
+              textAnchor={p.side === 'left' ? 'end' : 'start'}
+            >
+              {p.label}
+            </text>
+          )
+        })}
+        {dots.map((p) => (
+          <Fragment key={p.id}>{mark(p, sx(p.x), sy(p.y), p.id === near ? 8 : 6.5)}</Fragment>
+        ))}
+        <rect
+          className="hit"
+          x={left}
+          y={top}
+          width={w}
+          height={h}
+          onPointerMove={find}
+          onPointerLeave={() => {
+            setNear(null)
+            tip.hide()
+          }}
+        />
+      </svg>
+      <div>
+        <ul className="legend">
+          {legend.map((l) => (
+            <li key={l.text}>
+              <svg width="16" height="16" aria-hidden>
+                {mark(l, 8, 8, 6)}
+              </svg>
+              {l.text}
+            </li>
+          ))}
+        </ul>
+        {children}
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{ariaLabel}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Way</th>
+              <th scope="col">{yName}</th>
+              <th scope="col">{xName}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dots.map((p) => (
+              <tr key={p.id}>
+                <th scope="row">{p.name}</th>
+                <td>{pct(p.y)}</td>
+                <td>{pct(p.x)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 // ================================================================ grouped bars (classes x series)
 export interface Series {
   name: string
@@ -405,7 +816,7 @@ export function GroupedBars({
           ))}
         </ul>
       )}
-      <svg className="chart" width={width} height={height} role="img" aria-label={ariaLabel}>
+      <svg className="chart" {...sized(width, height)} role="img" aria-label={ariaLabel}>
         <g className="grid">
           {ticks.map((t) => (
             <line key={t} x1={left} x2={width - 4} y1={sy(t)} y2={sy(t)} />
@@ -495,7 +906,7 @@ export function CompositionBars({
           </li>
         ))}
       </ul>
-      <svg className="chart" width={width} height={rows.length * rowH} role="img" aria-label={ariaLabel}>
+      <svg className="chart" {...sized(width, rows.length * rowH)} role="img" aria-label={ariaLabel}>
         {rows.map((r, ri) => {
           const y = ri * rowH + (rowH - barH) / 2
           const total = classes.reduce((s, _, i) => s + get(r, i), 0) || 1
@@ -575,7 +986,7 @@ export function BeforeAfter({
           {to}
         </li>
       </ul>
-      <svg className="chart" width={width} height={h} role="img" aria-label={ariaLabel}>
+      <svg className="chart" {...sized(width, h)} role="img" aria-label={ariaLabel}>
         <g className="grid">
           {ticks.map((t) => (
             <line key={t} x1={sx(t)} x2={sx(t)} y1={top - 4} y2={h} />
@@ -664,7 +1075,7 @@ export function TransitionMatrix({
     return k > 38 ? Math.round(62 + (k - 38) * 0.4) : k
   }
   return (
-    <div className="table-wrap">
+    <TableWrap label={`Where each class of ${from} went by ${to}, in percent of that class`}>
       <table className="matrix" aria-label={`Where each class of ${from} went by ${to}, in percent of that class`}>
         <thead>
           <tr>
@@ -716,7 +1127,7 @@ export function TransitionMatrix({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableWrap>
   )
 }
 

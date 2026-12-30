@@ -1,155 +1,178 @@
-"""The August "Research Evaluation & Ablation Suite" (``evaluation/benchmark_suite.py``,
-``dashboard/pages/3_Research_Ablation_Suite.py``) for the web app, cached under ``web_cache/ablation/<key>/``.
+"""What each step of the change reading adds, and how often it is right: the measured numbers of the Provenance page.
 
-It builds on a provenance run that is already cached (the Provenance page's run for the same dates) and on the
-2-date baseline (``backend/web/baseline.py``) for the first and last of those dates, then adds the cheap stages:
+Copied from logs/change_story/{val,val_two_dates,claims_val}_averaged*.json, which evaluation/change_story_eval.py wrote with
+the networks averaged as the page does it; nothing is recomputed. A site was read with all its dates, and once more with only
+the first and the last: the page quotes the one that fits what the visitor picked. `apart` holds the same for the reading that
+leaves out swaps between farmland and forest (the files that end in _apart). The files with _b0_s1 in their names belong to
+the two recipes read together, those without to the web app's classifier alone, which a page without the second file uses.
+Post hoc, on the validation sites, agreement with Dynamic World and not ground truth (docs/experiments.md sections V, X.3, AB).
 
-  1  optical only       the two dates' optical bands differenced, Otsu threshold
-  2  radar only         the two dates' radar bands differenced, Otsu threshold
-  3  50/50 blend        the baseline (August's Baselines A and B: one change map, B adds a direction label)
-  4  reliability blend  ``fuse_reliability_aware`` per date, differenced, Otsu threshold
-  5  + classes          the rule-based classifier at both dates; a pixel counts if its class differs
-  6  + persistence      the provenance run's persistence levels over all its dates
-  7  full system        the provenance run's changed pixels, hotspots and confidence
+`new_region` answers another question: how often is it right where the networks never saw the region? The 25 training sites
+were read by leave-one-region-out networks for that (training*.json), one run of each recipe. `kinds` splits those by the
+kind of change.
 
-Three changes from August, all so the stages can be read side by side: stages 1 and 2 use Otsu's threshold (August
-flagged the top 15% of differences, so both always read 15%); stages 1, 2 and 4 now report a changed share (August
-gave none for stage 4); and every share counts only pixels valid at the dates involved. August's prose verdicts
-("filters out X% of anomalies") are left out: nothing here was checked against a reference, so the table shows how
-much each stage flags, not which stage is right.
+Until 29 December 2026 this module ran the August console's seven stages on the site on show and told how much of it each
+stage flags. None of that was checked against anything. The console still has it (dashboard/pages/3_Research_Ablation_Suite.py).
 """
 from __future__ import annotations
 
-import datetime
 import os
-import threading
-import time
-from typing import Dict, Optional
+from typing import Callable, Dict, List, Optional
 
 import numpy as np
 
-from backend.web import baseline as BL
 from backend.web import cache as C
-from backend.web import provenance as PROV
-from backend.web.catalog import Catalog, NotFound, SceneCache
-from backend.web.compare import INFERENCE_LOCK, limited_threads
+from backend.web.catalog import NotFound
 from backend.web.config import WebConfig
 
-VERSION = 4  # 4 (2026-12-29): wording; the empty frame of an export is not ground
-PIXEL_KM2 = 1e-4  # one 10 m pixel
-DISCLAIMER = ("Each stage adds one piece, and the table shows how much of the site that stage flags. None of these maps "
-              "was checked against a reference, so a smaller or larger share is not better or worse; the classifier, "
-              "persistence, evidence and priority steps are hand-set rules that were never evaluated.")
+FAMILY = "c06_p2_balanced"  # the web app's classifier, its three runs averaged
+PAIR = "_b0_s1"  # the logs of the same read together with the second recipe (backend/web/provenance.py SECOND)
+BY_KIND = {PAIR: PAIR, "": "_b0"}  # the log whose networks have the recipes of a reading, each trained without one region
+APART = "_apart"  # the logs of the reading without swaps between farmland and forest
+STEPS = [  # id, what it does
+    ("rules", "Hand‑set rules", "The August engine: NDVI and radar thresholds, first date against last."),
+    ("maps", "Two trained maps", "The trained classifiers’ maps of the first and the last date, compared."),
+    ("story", "All dates together", "One class throughout, weighed against another class from some date on."),
+    ("near", "The neighbourhood", "The same evidence, averaged over 20 m."),
+    ("full", "The two images", "Plus how far the optical and the radar image moved: the likelihood on this page."),
+]
+MIN_CHANGED = 200  # the evaluation's: with fewer changed pixels a site has no meaningful share
+MIN_NAMED = 100  # the same for the pixels of one kind of change
+NOTE = ("Validation sites, first date against last, on pixels where Dynamic World is sure of both. Agreement with Dynamic "
+        "World, not ground truth. Made after the study’s one test run and never scored on its test sites.")
 
 
-def _share(mask: np.ndarray, valid: np.ndarray) -> Dict:
-    n = int(valid.sum())
-    px = int((mask & valid).sum())
-    return {"changed_pixels": px, "changed_fraction": px / n if n else None, "changed_area_km2": px * PIXEL_KM2,
-            "valid_pixels": n}
+def _log(cfg: WebConfig, name: str) -> Optional[Dict]:
+    return C.read_json(os.path.join(cfg.logs_dir, "change_story", name + ".json"))
 
 
-def _level(shares, *ids) -> Optional[float]:
-    vals = [s["fraction"] for s in shares or [] if s.get("id") in ids]
-    return float(sum(vals)) if vals else None
+def _new_region(cfg: WebConfig, tail: str) -> Optional[Dict]:
+    s = ((_log(cfg, "training" + tail) or {}).get("summary") or {}).get("loro_clf")
+    if not s:
+        return None
+    pick = lambda k: {x: v for x, v in _flags(s, k).items() if x in ("right", "found", "held")}  # noqa: E731
+    return {"sites": s["sites"], "sites_with_change": s["sites_with_change"], "rules": pick("rules"),
+            "bars": {k: pick(k) for k in ("more", "balanced", "surer")}}
 
 
-def run_ablation(cfg: WebConfig, aoi, raw_dates, catalog: Catalog, scenes: SceneCache,
-                 lock: threading.Lock = INFERENCE_LOCK) -> Dict:
-    from change_detection import compare
-    from fusion.reliability_fusion import fuse_reliability_aware
-    from semantics.land_cover_classifier import LandCoverClassifier
+def _ours(by_classifier: Optional[Dict]):
+    """The entry of the web app's classifier, whatever was read together with it."""
+    return next((v for k, v in (by_classifier or {}).items() if k.startswith(FAMILY)), None)
 
-    # the guard (test AOIs refused) and date parsing happen in run_provenance; peek: never start the slow engine here
-    try:
-        prov = PROV.run_provenance(cfg, aoi, raw_dates, catalog, scenes, peek=True)
-    except NotFound:
-        raise NotFound("run the screening for these dates first: the ablation builds on it") from None
-    dates = list(prov["settings"]["dates"])
-    d1, d2 = dates[0], dates[-1]
-    base = BL.run_baseline(cfg, aoi, d1, d2, catalog, scenes, lock=lock)
-    settings = {"aoi": aoi, "split": prov["settings"]["split"], "dates": dates}
-    key = C.key_of({"v": VERSION, "kind": "ablation", "prov": prov["key"], "base": base["key"]})
-    final = os.path.join(C.ensure_dir(cfg.cache_dir, "ablation"), key)
-    man = C.read_json(os.path.join(final, "manifest.json"))
-    if man:
-        return {**man, "cached": True}
 
-    t0 = time.time()
-    sa, sb = scenes.load(cfg, aoi, d1), scenes.load(cfg, aoi, d2)
-    valid = sa.valid & sb.valid
-    (s1a, s2a), (s1b, s2b) = BL._filled(sa), BL._filled(sb)
-    md = {"aoi": aoi, "date1": d1, "date2": d2, "pixel_size": 10.0}
-    timing = {}
-    with lock, limited_threads(cfg.threads):
-        t = time.time()
-        opt = np.asarray(compare(s2a, s2b, metadata=md).change_map, bool)
-        timing["optical"] = time.time() - t
-        t = time.time()
-        sar = np.asarray(compare(s1a, s1b, metadata=md).change_map, bool)
-        timing["sar"] = time.time() - t
-        t = time.time()
-        fa, wa, _, rel_a = fuse_reliability_aware(s1a, s2a)
-        fb, _, _, _ = fuse_reliability_aware(s1b, s2b)
-        rel = np.asarray(compare(np.asarray(fa, np.float32), np.asarray(fb, np.float32), metadata=md).change_map, bool)
-        timing["reliability"] = time.time() - t
-        t = time.time()
-        clf = LandCoverClassifier()
-        ca = np.asarray(clf.predict(s1a, s2a).class_map)
-        cb = np.asarray(clf.predict(s1b, s2b).class_map)
-        timing["semantic"] = time.time() - t
-    w_sar = float(np.mean(np.asarray(wa)[valid])) if valid.any() else None
+def _summary(res: Optional[Dict]) -> Optional[Dict]:
+    return _ours((res or {}).get("summary")) if (res or {}).get("split") == "val" else None
 
-    bs = base["stats"]
-    shares = prov.get("map_shares") or {}
-    pri = prov.get("priority_summary") or {}
-    conf = prov.get("confidence_breakdown") or {}
-    stages = [
-        {"stage": 1, "id": "optical", "name": "Optical only", "dates": 2,
-         "what": "The two dates' optical bands (B2, B3, B4, B8) differenced; Otsu's threshold.",
-         **_share(opt, valid), "seconds": round(timing["optical"], 2), "extra": []},
-        {"stage": 2, "id": "sar", "name": "Radar only", "dates": 2,
-         "what": "The two dates' radar bands (VV, VH) differenced; Otsu's threshold.",
-         **_share(sar, valid), "seconds": round(timing["sar"], 2), "extra": []},
-        {"stage": 3, "id": "blend", "name": "Radar and optical, blended 50/50", "dates": 2,
-         "what": "The Change page's 2-date baseline: fixed 50/50 blend per date, differenced; Otsu's threshold.",
-         "changed_pixels": bs["changed_pixels"], "changed_fraction": bs["changed_fraction"],
-         "changed_area_km2": bs["changed_area_km2"], "valid_pixels": bs["valid_pixels"],
-         "seconds": base.get("elapsed"),
-         "extra": [{"label": "Direction (rule of thumb)", "value": base["direction"].get("label")}]},
-        {"stage": 4, "id": "reliability", "name": "Reliability‑weighted blend", "dates": 2,
-         "what": "Hand-built per-pixel weights favour radar where optical looks unreliable; differenced, Otsu's threshold.",
-         **_share(rel, valid), "seconds": round(timing["reliability"], 2),
-         "extra": [{"label": f"Mean radar weight, {d1}", "value": w_sar},
-                   {"label": "Modality balance (entropy)", "value": (rel_a or {}).get("modality_balance_entropy")}]},
-        {"stage": 5, "id": "semantic", "name": "Plus land‑cover classes", "dates": 2,
-         "what": "The rule-based classifier (hand-set NDVI and radar thresholds) at both dates; a pixel counts when its class differs.",
-         **_share(ca != cb, valid), "seconds": round(timing["semantic"], 2), "extra": []},
-        {"stage": 6, "id": "persistence", "name": "Plus persistence over all dates", "dates": len(dates),
-         "what": "Of the pixels whose class moved at any date, how many the persistence rule calls lasting.",
-         "changed_pixels": None, "changed_fraction": _level(shares.get("persistence"), "Persistent", "Confirmed"),
-         "changed_area_km2": None, "valid_pixels": None, "seconds": None,
-         "extra": [{"label": "Moved at some date", "value": prov.get("moved_fraction"), "kind": "pct"},
-                   {"label": "Called temporary", "value": _level(shares.get("persistence"), "Temporary"), "kind": "pct"},
-                   {"label": "Confirmed", "value": _level(shares.get("persistence"), "Confirmed"), "kind": "pct"}]},
-        {"stage": 7, "id": "full", "name": "Full rule‑based system", "dates": len(dates),
-         "what": "Persistence plus sensor evidence, confidence and priority, grouped into ranked hotspots.",
-         "changed_pixels": None, "changed_fraction": prov.get("changed_fraction"), "changed_area_km2": None,
-         "valid_pixels": None, "seconds": prov.get("elapsed"),
-         "extra": [{"label": "Hotspots", "value": prov.get("hotspots_total")},
-                   {"label": "Critical or high priority",
-                    "value": (pri.get("critical_hotspots") or 0) + (pri.get("high_hotspots") or 0) if pri else None},
-                   {"label": "Mean confidence score, 0 to 1 (rule-based, not a probability)", "value": conf.get("mean_composite_confidence")}]},
-    ]
-    with C.ResultDir(final) as tmp:
-        man = {
-            "key": key, "version": VERSION,
-            "created": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-            "settings": settings, "pair": [d1, d2],
-            "provenance_key": prov["key"], "baseline_key": base["key"],
-            "stages": stages,
-            "elapsed": round(time.time() - t0, 2),
-            "disclaimer": DISCLAIMER,
-        }
-        C.write_json(os.path.join(tmp, "manifest.json"), man)
-    return {**C.jsonable(man), "cached": False}
+
+def _record(res: Dict, s: Dict) -> Dict:
+    from backend.web.provenance import LIKELIHOOD, LIKELIHOOD_FROM
+
+    color = {f: "#%02x%02x%02x" % c for f, (_, _, c) in zip(LIKELIHOOD_FROM, LIKELIHOOD)}  # a bar has the colour the map gives it
+    rows = [r for r in res["rows"] if r["clf"].startswith(FAMILY)]
+    return {"bars": {k: {"from": bar, "color": color.get(bar), **_flags(s, k)} for k, bar in res["bars"].items()},
+            "places": _places(rows, MIN_CHANGED), "beyond_swaps": _beyond_swaps(rows, list(res["bars"])),
+            "said_and_true": s["said_and_true"]}
+
+
+def _beyond_swaps(rows: List[Dict], bars: List[str]) -> Optional[Dict]:
+    """`swaps`: of all pixels that changed on Dynamic World's maps the share that only swapped between farmland and forest.
+    Per bar, the share shown of those (`found_swaps`) and of all the others (`found`): means over the sites with at least
+    MIN_CHANGED such pixels, `sites` of them for the others."""
+    from provenance.change_story import is_swap
+
+    if not rows or not all("on_dynamic_world" in r for r in rows):
+        return None
+    changed, swapped, shown = 0, 0, {True: {}, False: {}}
+    for r in rows:
+        there = np.array(r["on_dynamic_world"] or np.zeros((0, 3 + len(bars)))).reshape(-1, 3 + len(bars))
+        swap = is_swap(there[:, 0], there[:, 1])
+        changed, swapped = changed + there[:, 2].sum(), swapped + there[swap, 2].sum()
+        for which, v in shown.items():
+            n = there[swap == which, 2:].sum(0)
+            if n[0] >= MIN_CHANGED:
+                v.setdefault(r["aoi"], []).append(n[1:] / n[0])
+    mean = lambda v: dict(zip(bars, np.mean([np.mean(x, 0) for x in v.values()], 0).tolist() if v else [None] * len(bars)))  # noqa: E731
+    return {"swaps": float(swapped / changed) if changed else None, "sites": len(shown[False]),
+            "found": mean(shown[False]), "found_swaps": mean(shown[True])}
+
+
+def _flags(s: Dict, k: str) -> Dict:
+    f, h, d = s["flagged"][k], s["hotspots"].get(k) or {}, s["date"].get(k) or {}
+    return {"share_of_site": f["share_of_site"], "right": f["precision"], "found": f["recall"], "f1": f["f1"],
+            "hotspots": h.get("per_site"), "held": h.get("held"), "judged": h.get("judged"), "same_date": d.get("same") if d.get("judged") else None,
+            "class_right": s["class_right"].get(k)}
+
+
+def _places(rows: List[Dict], least: int) -> List[Dict]:
+    """Site by site, the mean over the classifier's runs: how much changed for Dynamic World, and what each bar shows of it."""
+    out = []
+    for aoi in sorted({r["aoi"] for r in rows}):
+        rs = [r for r in rows if r["aoi"] == aoi]
+        changed, labelled = rs[0]["changed"], max(rs[0]["labelled"], 1)
+
+        def share(k, whole):
+            v = [r["flagged"][k]["hit"] / whole(r) for r in rs if whole(r)]
+            return sum(v) / len(v) if v and changed >= least else None
+
+        out.append({"aoi": aoi, "changed": changed / labelled, **{
+            k: {"right": share(k, lambda r, k=k: r["flagged"][k]["judged"]), "found": share(k, lambda r: r["changed"])}
+            for k in rs[0]["flagged"] if k != "maps"}})
+    return out
+
+
+def _kinds(cfg: WebConfig, tail: str) -> Optional[Dict]:
+    """By kind of change, at the training sites read by networks that never saw their region: of the ground shown as that kind
+    the share that changed on Dynamic World's maps too, and of the ground that changed that way there the share shown,
+    whatever it is called. Means over the `sites` with at least MIN_NAMED such pixels."""
+    from backend.web.provenance import KINDS, kind_table
+
+    rows = (_log(cfg, "training" + BY_KIND[tail]) or {}).get("rows")
+    if not rows or not all("named" in r for r in rows):
+        return None
+    table, bars = kind_table(), list(rows[0]["named"])
+
+    def share(pairs: Callable[[Dict], List[List[int]]], kind: int, over: int, hit: int) -> Dict:
+        v = []
+        for r in rows:
+            got = np.sum([p[2:] for p in pairs(r) if table[p[0], p[1]] == kind] or [[0] * 4], 0)
+            if got[over] >= MIN_NAMED:
+                v.append(got[hit] / got[over])
+        return {"share": float(np.mean(v)) if v else None, "sites": len(v)}
+
+    return {"sites": len({r["aoi"] for r in rows}), "least": MIN_NAMED, "rows": [{"id": i, "label": name, "bars": {b: {
+        "right": share(lambda r, b=b: r["named"][b], k, 1, 2),
+        "found": share(lambda r: r["on_dynamic_world"], k, 0, 1 + j)} for j, b in enumerate(bars)}} for k, (i, name, _, _) in enumerate(KINDS)]}
+
+
+def _read(cfg: WebConfig, tail: str) -> Optional[Dict]:
+    """What was measured for one of the two readings; None where it was not."""
+    val, two = (_log(cfg, n + tail) for n in ("val_averaged", "val_two_dates_averaged"))
+    s, s2 = _summary(val), _summary(two)
+    if not s:
+        return None
+    return {**_record(val, s), "two_dates": _record(two, s2) if s2 else None, "new_region": _new_region(cfg, tail)}
+
+
+def measured(cfg: WebConfig) -> Dict:
+    """{classifier, second, sites, sites_with_change, steps, bars, rules, maps, places, said_and_true, beyond_swaps, two_dates,
+    new_region, apart, kinds, claims, note} of the reading the page makes here; NotFound without a scored run."""
+    from backend.web.compare import resolve_checkpoint
+    from backend.web.provenance import name_of, second_recipe
+
+    second = name_of(second_recipe(cfg, resolve_checkpoint("classifier", None, cfg)))
+    tail = PAIR if second else ""
+    val, verdicts = _log(cfg, "val_averaged" + tail), _log(cfg, "claims_val_averaged" + tail)
+    s = _summary(val)
+    if not s:
+        raise NotFound(f"the change reading has not been scored here (logs/change_story/val_averaged{tail}.json)")
+    keep = ("id", "name", "metric", "mean_diff", "verdict", "aoi_ci", "sites_ahead", "n_sites")
+    return C.jsonable({
+        "classifier": FAMILY, "second": second, "runs": val.get("runs_averaged", 1), "sites": s["sites"], "sites_with_change": s["sites_with_change"], "chance": s["changed_share"],
+        "steps": [{"id": k, "name": name, "what": what, "ap": s["steps"][k]["ap"], "right_at_a_quarter": s["steps"][k]["p_at_25"]} for k, name, what in STEPS],
+        "rules": _flags(s, "rules"), "maps": _flags(s, "maps"),
+        **_read(cfg, tail),
+        "apart": _read(cfg, tail + APART),
+        "kinds": _kinds(cfg, tail),
+        "claims": [{k: r.get(k) for k in keep} for r in _ours((verdicts or {}).get("claims")) or []],
+        "note": NOTE,
+    })

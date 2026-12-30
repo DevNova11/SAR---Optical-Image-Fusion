@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { DotCIChart, type DotRow } from '../components/charts'
-import { Disclosure, Empty, ErrorNote, JumpNav, Segmented, Spinner } from '../components/ui'
-import type { Benchmark, Robustness } from '../lib/api'
+import { Disclosure, Empty, ErrorNote, idBreaks, JumpNav, Segmented, Spinner } from '../components/ui'
+import { api, type Benchmark, type Robustness } from '../lib/api'
 import { REFERENCE, SLOTS } from '../lib/colors'
-import { useData } from '../lib/data'
-import { fmtCI, fmtP, fmtSigned, isNum, levelLabel } from '../lib/format'
+import { useAsync, useData } from '../lib/data'
+import { fmtCI, fmtP, fmtSigned, isNum, keepUnits, levelLabel } from '../lib/format'
+import { classifierFamily, otherClassifier } from '../lib/multidate'
 import {
   benchmarkSummary,
   borderNote,
@@ -29,6 +30,8 @@ import {
 } from '../lib/results'
 import { useTheme } from '../lib/theme'
 import { ClassifierGrid, LandcoverBenchmark, siteVerdicts, StudyMap } from './results/Benchmark'
+import { Finding } from './results/Finding'
+import { MultidateMap, MultidateSection, UpdatedMapSection } from './results/Multidate'
 import { DownstreamTable, FillTable, LaterSearch, RunsTable, StoryTable } from './results/Tables'
 
 export type Metric = 'psnr' | 'ssim' | 'ssim_composite'
@@ -49,6 +52,7 @@ const seedOf = (run: string) => Number(/_s(\d+)$/.exec(run)?.[1] ?? 0)
 
 export function Results() {
   const { results, meta } = useData()
+  const change = useAsync((s) => api.provenanceMeasured(s), [], 'prov-measured').data
   const theme = useTheme()
   const res = results.data
   const levels = useMemo(() => (res ? levelsOf(res) : []), [res])
@@ -61,8 +65,8 @@ export function Results() {
     <header className="page-head">
       <h1>Evaluation</h1>
       <p className="lede">
-        How well the gap filling works, from the saved scores on the {res?.study?.val ?? 6} validation sites. Clouds are drawn on
-        clear images, so every fill can be checked against the true one.
+        How well gaps are filled and changes are found, from the saved scores on the {res?.study?.val ?? 6} validation sites. Clouds are
+        drawn on clear images, so every fill can be checked against the true one.
       </p>
       <p className="note">
         The {res?.study?.test ?? 7} test sites were scored once, in December 2026. They are not shown; Home quotes their
@@ -89,6 +93,7 @@ export function Results() {
   const study = gains.filter((g) => fill && stem(g.run) === stem(fill)).sort((a, b) => seedOf(a.run) - seedOf(b.run))
   const pair = radarAblation(gains, evals)
   const primary = primaryBenchmark(res.landcover, res.study?.classifier)
+  const appClassifier = classifierFamily(meta.data?.checkpoints.classifier.default ?? res.study?.classifier)
 
   const point = (g: RunGain, label: string, sub?: string): DotRow => ({
     id: g.run,
@@ -139,7 +144,10 @@ export function Results() {
       <JumpNav
         items={[
           { id: 'eval-fill', label: 'Filling the gap' },
+          ...(res.multidate?.fill ? [{ id: 'eval-dates', label: 'With other clear dates' }] : []),
           { id: 'eval-map', label: 'The land‑cover map' },
+          ...(res.multidate?.map ? [{ id: 'eval-old', label: 'Starting from maps of other dates' }] : []),
+          ...(change ? [{ id: 'eval-change', label: 'Finding change' }] : []),
           ...(res.robustness?.rows.length ? [{ id: 'eval-hard', label: 'Harder checks' }] : []),
           { id: 'eval-more', label: 'All tables' },
         ]}
@@ -149,7 +157,7 @@ export function Results() {
         <div className="section-head">
           <div>
             <h2 id="eval-fill">Filling the gap</h2>
-            {answer && <p className="claim">{answer}</p>}
+            {answer && <p className="claim">{keepUnits(answer)}</p>}
             {border && <p>{border}</p>}
             {pair && <p>{radarAnswer(pair, m.unit, m.digits)}</p>}
           </div>
@@ -199,11 +207,13 @@ export function Results() {
         </Disclosure>
       </section>
 
+      {res.multidate?.fill && <MultidateSection md={res.multidate} level={lv} classifier={appClassifier} controls={levelSwitch} />}
+
       <section className="section ruled" aria-labelledby="eval-map">
         <div className="section-head">
           <div>
             <h2 id="eval-map">The land‑cover map</h2>
-            {maps.length > 0 && <p className="claim">{landcoverClaim(maps)}</p>}
+            {maps.length > 0 && <p className="claim">{keepUnits(landcoverClaim(maps) ?? '')}</p>}
             {verdicts && <p>{verdicts}</p>}
           </div>
         </div>
@@ -214,26 +224,35 @@ export function Results() {
           <Empty title={`The study’s fill has no land‑cover scores at ${levelLabel(lv)}`} />
         )}
         <p className="note eval-note">
-          The same classifier maps each version of the image; with no fill it reads only radar under the cloud. Agreement (mIoU, 0 to 1) is
-          with Dynamic World’s weak labels, not ground truth. Intervals are over scenes. The last row uses an earlier CRCD‑Net, the only
+          The study’s classifier maps each version of the image; with no fill it reads only radar under the cloud.{' '}
+          {otherClassifier(res.multidate, lv, appClassifier, classifierFamily(res.study?.classifier))} Agreement (mIoU, 0 to 1) is with
+          Dynamic World’s weak labels, not ground truth. Intervals are over scenes. The last row uses an earlier CRCD‑Net, the only
           fill with a saved interval against no fill, and one training run of the classifier. Over all three runs, and tested over sites,
-          the difference at 25% cloud is {fmtSigned(NO_FILL_CLAIM.val.diff, 3)} {fmtCI(NO_FILL_CLAIM.val.ci95, 3)}, the one Home quotes.
+          the difference at 25% cloud is {fmtSigned(NO_FILL_CLAIM.val.diff, 3)} {fmtCI(NO_FILL_CLAIM.val.ci95, 3)}.
         </p>
-        {res.landcover.map((b) => (
-          <Disclosure
-            key={b.file}
-            summary={b === primary ? 'The land‑cover test of the earlier fills' : 'A first land‑cover test'}
-            note={b === primary ? 'with a rule‑based classifier beside the trained one' : benchmarkSummary(b, primary)}
-          >
-            <LandcoverBenchmark bench={b} level={lv} />
+        {res.multidate?.landcover?.[lv] && (
+          <Disclosure summary="The map after the multi‑date fill" note="made after the study, with each saved classifier">
+            <MultidateMap md={res.multidate} level={lv} classifier={appClassifier} />
           </Disclosure>
-        ))}
+        )}
+        {res.landcover.map((b) => {
+          const name = b === primary ? 'The land‑cover test of the earlier fills' : 'A first land‑cover test'
+          return (
+            <Disclosure key={b.file} summary={name} note={b === primary ? 'with a rule‑based classifier beside the trained one' : benchmarkSummary(b, primary)}>
+              <LandcoverBenchmark bench={b} level={lv} name={name} />
+            </Disclosure>
+          )
+        })}
         {downstream && (
           <Disclosure summary="The map after each run’s fill" note={`${res.fusion_eval.filter((e) => e.levels[lv]).length} runs`}>
             <DownstreamTable evals={res.fusion_eval} level={lv} nameOf={nameOf} />
           </Disclosure>
         )}
       </section>
+
+      {res.multidate?.map && <UpdatedMapSection md={res.multidate} />}
+
+      {change && <Finding m={change} />}
 
       {res.robustness && res.robustness.rows.length > 0 && <Harder rb={res.robustness} color={SLOTS[theme][0]} />}
 
@@ -285,12 +304,12 @@ export function Results() {
             <ul className="files">
               {superseded.map((s) => (
                 <li key={s.file}>
-                  <span className="id">{s.file}</span> replaced by <span className="id">{s.by}</span>
+                  <span className="id">{idBreaks(s.file)}</span> replaced by <span className="id">{idBreaks(s.by)}</span>
                 </li>
               ))}
               {res.missing.map((x) => (
                 <li key={x}>
-                  <span className="id">{x}</span> not made yet
+                  <span className="id">{idBreaks(x)}</span> not made yet
                 </li>
               ))}
               {res.errors.map((e) => (
@@ -337,7 +356,7 @@ function Harder({ rb, color }: { rb: Robustness; color: string }) {
       <div className="section-head">
         <div>
           <h2 id="eval-hard">Harder checks</h2>
-          {claim && <p className="claim">{claim}</p>}
+          {claim && <p className="claim">{keepUnits(claim)}</p>}
         </div>
       </div>
       <div className="eval-hard">
@@ -354,7 +373,7 @@ function Harder({ rb, color }: { rb: Robustness; color: string }) {
             {robustnessReadings(rb).map((x) => (
               <div key={x.id}>
                 <dt>{x.title}</dt>
-                <dd>{x.text}</dd>
+                <dd>{keepUnits(x.text)}</dd>
               </div>
             ))}
           </dl>

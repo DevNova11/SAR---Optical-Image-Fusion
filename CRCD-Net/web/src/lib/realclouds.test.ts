@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Aoi, CompareResult, MethodResult } from './api'
 import { realLayerUrl } from './api'
-import { fmtGap } from './format'
-import { layerChoices, methodLayer, realLayerChoices } from './layers'
-import { fillClaim, rankByPsnr } from './takeaway'
+import { daysBetween, fmtFar, fmtGap, uncapital } from './format'
+import { besideOf, firstLayer, layerChoices, madeFrom, methodLayer, realLayerChoices, smallPrints } from './layers'
+import { expectedClaim, fillClaim, rankByPsnr, unscored } from './takeaway'
 
 const aoi: Aoi = {
   aoi: 'site',
@@ -44,31 +44,78 @@ const realResult = (t: string, methods: MethodResult[], labels = true): CompareR
 
 describe('real-cloud layers', () => {
   it('offers the five layers of the pair before a run', () => {
-    const c = realLayerChoices(aoi, '2019-05-29', null)
+    const c = realLayerChoices(aoi, { t: '2019-05-29', t_ref: '2019-05-24' }, null)
     expect(c.map((x) => x.id)).toEqual(['real:cloudy', 'real:clear', 'real:radar', 'real:mask', 'real:labels'])
     expect(c[0].url).toBe(realLayerUrl('site', '2019-05-29', 'cloudy'))
     expect(c[0].url).toBe('/api/web/realclouds/site/2019-05-29/cloudy.png')
   })
 
   it('has no labels layer for a pair whose clear date has no Dynamic World export', () => {
-    const c = realLayerChoices(aoi, '2023-11-17', null, false)
+    const c = realLayerChoices(aoi, { t: '2023-11-17', t_ref: '2023-11-12', labels: false }, null)
     expect(c.find((x) => x.id === 'real:labels')?.url).toBeNull()
     expect(c.find((x) => x.id === 'real:cloudy')?.url).not.toBeNull()
   })
 
   it('adds the comparison only for a real result of the same cloudy date', () => {
     const r = realResult('2019-05-29', [method('baseline', 17.1), method('fusion', 18.9), method('cloud_aware', null, 0.24)], false)
-    const here = realLayerChoices(aoi, '2019-05-29', r, false)
+    const here = realLayerChoices(aoi, { t: '2019-05-29', t_ref: '2019-05-24', labels: false }, r)
     expect(here.find((x) => x.id === 'cmp:true')?.label).toBe('Clear reference')
     expect(here.find((x) => x.id === 'cmp:cloud')?.label).toBe('Input, real cloud')
     expect(here.find((x) => x.id === 'real:labels')?.url).toBeNull()
     expect(methodLayer(here, 'fusion', 'fill')).toBe('cmp:fill:fusion')
-    expect(realLayerChoices(aoi, '2020-03-14', r).some((x) => x.group === 'comparison')).toBe(false)
+    expect(realLayerChoices(aoi, { t: '2020-03-14', t_ref: '2020-03-09' }, r).some((x) => x.group === 'comparison')).toBe(false)
   })
 
   it('never puts a real result on the synthetic map, even when the dates match', () => {
     const r = realResult('2024-02-01', [method('fusion', 18.9)])
     expect(layerChoices(aoi, '2024-02-01', r).some((x) => x.group === 'comparison')).toBe(false)
+  })
+})
+
+describe('a real cloud with no image kept back to check it', () => {
+  const pair = { t: '2026-12-19', t_ref: null, labels: false }
+  const base = realResult('2026-12-19', [{ ...method('multidate', null), images: { filled: 'fill.png' }, expected: { psnr: 27.76, margin: 2.5 } }, method('fusion', null)], false)
+  const r = { ...base, settings: { ...base.settings, t_ref: null }, reference: { input_cloudy: 'cloudy.png', cloud_mask: 'mask.png' } } as CompareResult
+
+  it('has no clear picture and no labels, before a run and after it', () => {
+    expect(realLayerChoices(aoi, pair, null).filter((c) => c.url).map((c) => c.id)).toEqual(['real:cloudy', 'real:radar', 'real:mask'])
+    const after = realLayerChoices(aoi, pair, r)
+    expect(after.some((c) => c.id === 'cmp:true')).toBe(false)
+    expect(methodLayer(after, 'multidate', 'fill')).toBe('cmp:fill:multidate')
+    expect(smallPrints(after, r, 'cmp:fill:multidate').map((p) => p.label)).toEqual(['Cloudy input', 'Multi‑date fill', 'Radar'])
+    expect(firstLayer(pair)).toBe('real:radar')
+  })
+
+  it('puts the images of the same days beside it, the clearest first', () => {
+    const helped = { ...pair, near: [{ t: '2026-12-24', hide: 0.01 }, { t: '2026-12-14', hide: 0.4 }] }
+    const before = realLayerChoices(aoi, helped, null).filter((c) => c.url)
+    expect(before.map((c) => c.id)).toEqual(['real:cloudy', 'real:near-2026-12-24', 'real:near-2026-12-14', 'real:radar', 'real:mask'])
+    expect(before[1].url).toMatch(/\/2026-12-19\/near-2026-12-24\.png$/)
+    expect(firstLayer(helped)).toBe('real:near-2026-12-24')
+    expect(besideOf(before, 'real:near-2026-12-24')?.id).toBe('real:cloudy')
+    const after = realLayerChoices(aoi, helped, r)
+    expect(smallPrints(after, r, 'cmp:fill:multidate').map((p) => p.label.replace(/\s/g, ' '))).toEqual(['Cloudy input', 'Multi‑date fill', '24 Dec 2026', '14 Dec 2026', 'Radar'])
+    expect(firstLayer({ t_ref: '2026-12-24' })).toBe('real:clear')
+    expect(firstLayer(null)).toBe('s1_false')
+  })
+
+  it('knows which images the multi-date fill was given, those of the same days apart from the older ones', () => {
+    const given = { ...r, methods: [{ ...r.methods[0], refs: ['2024-02-01', '2018-02-01'], near: ['2026-12-24'] }, r.methods[1]] } as CompareResult
+    expect(madeFrom(given)).toEqual({ near: ['2026-12-24'], far: ['2024-02-01', '2018-02-01'] })
+    expect(madeFrom(r)).toEqual({ near: [], far: [] })
+    const after = realLayerChoices(aoi, { ...pair, near: [{ t: '2026-12-24', hide: 0.01 }] }, given)
+    expect(after.find((c) => c.id === 'date:2018-02-01')?.url).toBe('/api/web/layer/site/2018-02-01/s2_rgb.png')
+    expect(besideOf(after, 'date:2018-02-01')?.id).toBe('cmp:fill:multidate') // what the fill took from it
+    const prints = smallPrints(after, given, 'date:2018-02-01').map((p) => p.label.replace(/\s/g, ' '))
+    expect(prints[prints.length - 1]).toBe('1 Feb 2018') // it joins the strip only while it is shown
+    expect(smallPrints(after, given, 'cmp:cloud').some((p) => p.id.startsWith('date:'))).toBe(false)
+  })
+
+  it('claims no score, only what the fill expects', () => {
+    expect(unscored(r)).toBe(true)
+    expect(unscored(base)).toBe(false)
+    expect(expectedClaim(r.methods)).toBe('The multi‑date fill expects to score about 27.8 dB here, give or take 2.5.')
+    expect(expectedClaim(r.methods.slice(1))).toBe('These fills are not scored: no image is kept back to check them against.')
   })
 })
 
@@ -78,6 +125,23 @@ describe('date gap wording', () => {
     expect(fmtGap(1)).toBe('1 day later')
     expect(fmtGap(0)).toBe('same day')
     expect(fmtGap(null)).toBe('date gap unknown')
+    expect(fmtGap(daysBetween('2024-06-26', '2024-06-16'))).toBe('10\u00a0days earlier')
+    expect(daysBetween('2024-02-28', '2024-03-01')).toBe(2)
+  })
+
+  it('counts in months and years where days say little', () => {
+    const far = (a: string, b: string) => fmtFar(daysBetween(a, b)).replace(/\u00a0/g, ' ')
+    expect(far('2024-02-01', '2018-02-01')).toBe('6 years earlier')
+    expect(far('2018-02-01', '2020-08-01')).toBe('2.5 years later')
+    expect(far('2024-06-26', '2023-10-26')).toBe('8 months earlier')
+    expect(far('2024-06-26', '2024-05-01')).toBe('56 days earlier')
+    expect(fmtFar(0)).toBe('same day')
+  })
+
+  it('keeps the month of a date inside a sentence', () => {
+    expect(uncapital('Cloudy image')).toBe('cloudy image')
+    expect(uncapital('16\u00a0Jun\u00a02024')).toBe('16\u00a0Jun\u00a02024')
+    expect(uncapital('')).toBe('')
   })
 })
 
@@ -95,5 +159,9 @@ describe('real-cloud takeaway', () => {
     )
     expect(fillClaim(rankByPsnr([method('fusion', 18.9)]), true)).toBe('Fusion fill scores 18.90 dB against the clear image.')
     expect(fillClaim([], true)).toBeNull()
+    // three fills: the closest one, and how far the next is behind
+    expect(fillClaim(rankByPsnr([method('baseline', 18.9), method('fusion', 19.4), method('multidate', 24.65)]), true)).toBe(
+      'Multi‑date fill comes closest to the clear image, 5.25 dB ahead of Fusion fill.',
+    )
   })
 })

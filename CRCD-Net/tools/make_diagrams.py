@@ -2,7 +2,8 @@
 
     python -I tools/make_diagrams.py --api http://127.0.0.1:5000
 
-docs/workflow.png      a scene with a gap, three ways to handle it, a land-cover map from each, the check
+docs/workflow.png      a scene with a gap, four ways to handle it, a land-cover map from each, the check. The first way,
+                       the fill from other clear dates, was added after the study (docs/experiments.md, section T)
 docs/architecture.png  the study's fill network (fusion/flex_model.py, the Stage A winner)
 
 The pictures in both are real. They come from the running web API, for one validation scene picked by rule, not by
@@ -28,7 +29,7 @@ CLASSIFIER = "semantics/weights/exp/c01_p2_saropt_s0.pt"
 SEEDS = (0, 1, 2)
 LEVEL = "headline_25"
 
-INK, INK2, LINE, MODEL = "#171815", "#55574f", "#8d8f86", "#1d5cae"
+INK, INK2, LINE, MODEL, DATES = "#171815", "#55574f", "#8d8f86", "#1d5cae", "#b23a78"
 BLOCK, BLOCK2 = "#e7e8e4", "#d3d5cd"
 
 
@@ -89,12 +90,15 @@ def fetch(api: str, aoi: str, date: str) -> dict:
         with urllib.request.urlopen(req, timeout=300) as r:
             return r.read()
 
-    m = json.loads(get("/api/web/compare", {"aoi": aoi, "date": date, "cloud": 0.25, "seed": 0, "methods": ["fusion", "baseline", "cloud_aware"],
+    m = json.loads(get("/api/web/compare", {"aoi": aoi, "date": date, "cloud": 0.25, "seed": 0, "methods": ["multidate", "fusion", "baseline", "cloud_aware"],
                                             "fusion_ckpt": CKPT, "classifier_ckpt": CLASSIFIER}))
     by = {x["method"]: x["images"] for x in m["methods"]}
     urls = {"radar": f"/api/web/layer/{aoi}/{date}/s1_false.png", "cloudy": m["reference"]["input_cloudy"], "clear": m["reference"]["true_optical"],
             "labels": m["reference"]["labels"], "mask": m["reference"]["cloud_mask"], "fusion": by["fusion"]["filled"], "gauss": by["baseline"]["filled"],
-            "map_fusion": by["fusion"]["landcover"], "map_gauss": by["baseline"]["landcover"], "map_none": by["cloud_aware"]["landcover"]}
+            "map_fusion": by["fusion"]["landcover"], "map_gauss": by["baseline"]["landcover"], "map_none": by["cloud_aware"]["landcover"],
+            "dates": by["multidate"]["filled"], "map_dates": by["multidate"]["landcover"]}
+    refs = next(x["refs"] for x in m["methods"] if x["method"] == "multidate")
+    urls.update({f"other {d}": f"/api/web/layer/{aoi}/{d}/s2_rgb.png" for d in refs})
     out = {}
     for k, u in urls.items():
         im = Image.open(io.BytesIO(get(u))).convert("RGBA")
@@ -104,6 +108,7 @@ def fetch(api: str, aoi: str, date: str) -> dict:
         paper = Image.new("RGBA", im.size, "white")
         paper.alpha_composite(im)
         out[k] = np.asarray(paper.convert("RGB"))
+    out["others"] = [out.pop(f"other {d}") for d in refs]  # nearest first
     out["classes"] = [(c["name"], c["color"]) for c in json.loads(get("/api/web/meta"))["classes"]]
     return out
 
@@ -138,11 +143,11 @@ class Sheet:
         for i, t in enumerate(s.split("\n")):
             self.text(x, y + i * step, t, size, color=color)
 
-    def picture(self, im, x, y, w, crisp=False):
+    def picture(self, im, x, y, w, crisp=False, z=2):
         h = w * im.shape[0] / im.shape[1]
-        self.ax.imshow(im, extent=(x, x + w, y + h, y), interpolation="nearest" if crisp else "lanczos", aspect="auto", zorder=2)
+        self.ax.imshow(im, extent=(x, x + w, y + h, y), interpolation="nearest" if crisp else "lanczos", aspect="auto", zorder=z)
         self._limits()
-        self.box(x, y, w, h, fill="none", edge=INK, lw=0.7, z=3)
+        self.box(x, y, w, h, fill="none", edge=INK, lw=0.7, z=z + 0.05)
         return h
 
     def box(self, x, y, w, h, fill=BLOCK, edge="none", lw=0.0, z=2):
@@ -150,7 +155,7 @@ class Sheet:
 
         self.ax.add_patch(Rectangle((x, y), w, h, facecolor=fill, edgecolor=edge, linewidth=lw, zorder=z))
 
-    def line(self, pts, color=INK, head=True, lw=1.1):
+    def line(self, pts, color=INK, head=True, lw=1.1, z=1):
         """A line through the points, with an arrow head at its end."""
         from matplotlib.patches import Polygon
 
@@ -162,7 +167,7 @@ class Sheet:
             bx, by = x1 - 8 * ux, y1 - 8 * uy
             self.ax.add_patch(Polygon([(x1, y1), (bx - 3.6 * uy, by + 3.6 * ux), (bx + 3.6 * uy, by - 3.6 * ux)], closed=True, facecolor=color, edgecolor="none", zorder=4))
             pts[-1] = (bx, by)
-        self.ax.plot([p[0] for p in pts], [p[1] for p in pts], color=color, linewidth=lw, solid_capstyle="butt", solid_joinstyle="miter", zorder=1)
+        self.ax.plot([p[0] for p in pts], [p[1] for p in pts], color=color, linewidth=lw, solid_capstyle="butt", solid_joinstyle="miter", zorder=z)
 
     def save(self, path: str, about: str):
         import matplotlib.pyplot as plt
@@ -173,12 +178,12 @@ class Sheet:
 
 # ---------------------------------------------------------------- the diagrams
 def workflow(p: dict, path: str, about: str) -> None:
-    s = Sheet(1000, 720)
-    A, B, C, D, W = 24, 318, 590, 824, 152
+    s = Sheet(1000, 890)
+    A, B, C, D, W = 24, 326, 598, 836, 140
     H = W * p["cloudy"].shape[0] / p["cloudy"].shape[1]
-    rows = [62 + i * (H + 58) for i in range(3)]
+    rows = [62 + i * (H + 60) for i in range(4)]
     mid = [y + H / 2 for y in rows]
-    for x, t in ((A, "1  A scene with a gap"), (B, "2  Three ways to handle it"), (C, "3  A land-cover map"), (D, "4  The check")):
+    for x, t in ((A, "1  A scene with a gap"), (B, "2  Four ways to handle it"), (C, "3  A land-cover map"), (D, "4  The check")):
         s.text(x, 38, t, 16, bold=True)
 
     def print_at(im, x, row, title="", note="", color=INK, crisp=False):
@@ -186,38 +191,50 @@ def workflow(p: dict, path: str, about: str) -> None:
         s.text(x, rows[row] + H + 18, title, 13, bold=True, color=color)
         s.lines(x, rows[row] + H + 34, note)
 
-    print_at(p["radar"], A, 0, "Sentinel-1 radar", "sees through cloud")
-    print_at(p["cloudy"], A, 1, "Sentinel-2 image", "a quarter hidden by a drawn cloud")
-    print_at(p["fusion"], B, 0, "Fusion fill", "our network: radar and visible ground", MODEL)
-    print_at(p["gauss"], B, 1, "Gaussian fill", "nearby pixels spread in, no radar")
-    print_at(p["cloudy"], B, 2, "No fill", "the classifier is told where the gap is")
-    for i, k in enumerate(("map_fusion", "map_gauss", "map_none")):
+    # the other dates as a small stack, the nearest one in front
+    step, back = 11, p["others"][:3][::-1]
+    w = W - step * (len(back) - 1)
+    for i, im in enumerate(back):
+        s.picture(im, A + step * (len(back) - 1 - i), rows[0] + step * i, w, z=2 + 0.1 * i)
+    s.text(A, rows[0] + H + 18, "The same place, other dates", 13, bold=True)
+    s.lines(A, rows[0] + H + 34, f"{len(p['others'])} clear Sentinel-2 images")
+    print_at(p["radar"], A, 1, "Sentinel-1 radar", "sees through cloud")
+    print_at(p["cloudy"], A, 2, "Sentinel-2 image", "a quarter hidden by a drawn cloud")
+    print_at(p["dates"], B, 0, "Multi-date fill", "other dates and radar, fitted to\nthe visible ground. Added after the study.", DATES)
+    print_at(p["fusion"], B, 1, "Fusion fill", "our network: radar and visible ground", MODEL)
+    print_at(p["gauss"], B, 2, "Gaussian fill", "nearby pixels spread in, no radar")
+    print_at(p["cloudy"], B, 3, "No fill", "the classifier is told where the gap is")
+    for i, k in enumerate(("map_dates", "map_fusion", "map_gauss", "map_none")):
         print_at(p[k], C, i, crisp=True)
-    print_at(p["clear"], D, 0, "Without the cloud", "How close is the fill? (PSNR)")
-    print_at(p["labels"], D, 1, "Dynamic World's map", "How well do the maps agree?\n(mIoU) Not ground truth.", crisp=True)
+    print_at(p["clear"], D, 0, "Without the cloud", "How close is the fill?\n(PSNR)")
+    print_at(p["labels"], D, 1, "Dynamic World's map", "How well do the maps\nagree? (mIoU)\nNot ground truth.", crisp=True)
 
-    # radar to the fusion fill; the cloudy image to all three
-    s.line([(A + W, mid[0] - 22), (B - 4, mid[0] - 22)], MODEL)
-    bus = A + W + 78
-    s.line([(A + W, mid[1]), (B - 4, mid[1])])
-    s.line([(bus, mid[1]), (bus, mid[0] + 22), (B - 4, mid[0] + 22)])
-    s.line([(bus, mid[1]), (bus, mid[2]), (B - 4, mid[2])])
+    # today's image goes to all four, the radar image to the two upper ones, the other dates to the first
+    bus, bus2 = A + W + 96, A + W + 48
+    s.line([(A + W, mid[2]), (B - 4, mid[2])])
+    s.line([(bus, mid[2]), (bus, mid[0] + 34), (B - 4, mid[0] + 34)])
+    s.line([(bus, mid[1] + 22), (B - 4, mid[1] + 22)])
+    s.line([(bus, mid[2]), (bus, mid[3]), (B - 4, mid[3])])
+    s.line([(A + W, mid[0] - 34), (B - 4, mid[0] - 34)], DATES)
+    s.line([(A + W, mid[1] - 40), (bus2, mid[1] - 40), (bus2, mid[0]), (B - 4, mid[0])], DATES)
+    s.box(bus - 5, mid[1] - 26, 10, 8, fill="white", z=1.5)  # the radar line passes over today's, it does not join it
+    s.line([(A + W, mid[1] - 22), (B - 4, mid[1] - 22)], MODEL, z=1.6)
     for y in mid:
         s.line([(B + W, y), (C - 4, y)])
         s.text((B + W + C - 4) / 2, y - 9, "classifier", 12, ha="center")
-    s.text((B + W + C - 4) / 2, mid[1] + 20, "the same one,\nit also reads\nthe radar", 11.5, color=INK2, ha="center", va="top")
+    s.text((B + W + C - 4) / 2, mid[2] + 20, "the same one,\nit also reads\nthe radar", 11.5, color=INK2, ha="center", va="top")
     # the maps to Dynamic World's
-    bus = C + W + 40
+    bus = C + W + 44
     s.line([(C + W, mid[1]), (D - 4, mid[1])])
-    s.line([(C + W, mid[0]), (bus, mid[0]), (bus, mid[1])], head=False)
-    s.line([(C + W, mid[2]), (bus, mid[2]), (bus, mid[1])], head=False)
+    for i in (0, 2, 3):
+        s.line([(C + W, mid[i]), (bus, mid[i]), (bus, mid[1])], head=False)
 
     for i, (name, color) in enumerate(p["classes"]):
-        y = rows[2] + 26 + i * 21
+        y = rows[2] + 40 + i * 21
         s.box(D, y - 10, 13, 13, fill=color)
         s.text(D + 21, y, name, 12.5)
-    s.text(A, rows[2] + 26, "Scores count the hidden pixels only.", 12.5)
-    s.text(A, rows[2] + 52, "Change between two dates comes\nfrom comparing their maps.", 12.5, va="top")
+    s.text(A, rows[3] + 26, "Scores count the hidden pixels only.", 12.5)
+    s.text(A, rows[3] + 52, "Change between two dates comes\nfrom comparing their maps.", 12.5, va="top")
     s.save(path, about)
 
 

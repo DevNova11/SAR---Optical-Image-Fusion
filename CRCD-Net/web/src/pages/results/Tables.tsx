@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import type { FusionEval, MCandidate, MCell, ProgramM, ResultsPayload, TrainingRun } from '../../lib/api'
+import { idBreaks, TableWrap } from '../../components/ui'
 import { classifierName } from '../../lib/checkpoints'
 import { useData } from '../../lib/data'
-import { fmtCI, fmtDate, fmtInt, fmtNum, fmtP, fmtPp, fmtSeconds, fmtSigned, isNum, prettyAoi } from '../../lib/format'
+import { capital, fmtCI, fmtDate, fmtInt, fmtNum, fmtP, fmtPp, fmtSeconds, fmtSigned, isNum, prettyAoi } from '../../lib/format'
 import { isP1Run, laterFillStory, lossName, mCellText, regionSpread, runInputs, runName, searchRunName, storyGrid, whyTurnedDown } from '../../lib/results'
 import type { Metric } from '../Results'
 
@@ -11,7 +12,7 @@ function RunCell({ run, name }: { run: string; name: string }) {
   return (
     <th scope="row">
       {name}
-      <small className="id">{run}</small>
+      <small className="id">{idBreaks(run)}</small>
     </th>
   )
 }
@@ -19,7 +20,7 @@ function RunCell({ run, name }: { run: string; name: string }) {
 export function FillTable({ evals, level, metric, digits, nameOf }: { evals: FusionEval[]; level: string; metric: Metric; digits: number; nameOf: (run: string) => string }) {
   const rows = evals.filter((e) => e.levels[level])
   return (
-    <div className="table-wrap tall">
+    <TableWrap tall label="Every run and measure">
       <table className="table">
         <thead>
           <tr>
@@ -61,7 +62,7 @@ export function FillTable({ evals, level, metric, digits, nameOf }: { evals: Fus
           })}
         </tbody>
       </table>
-    </div>
+    </TableWrap>
   )
 }
 
@@ -87,7 +88,7 @@ export function DownstreamTable({ evals, level, nameOf }: { evals: FusionEval[];
   }
   const early = have.filter((e) => isP1Run(e.run))
   return (
-    <div className="table-wrap tall">
+    <TableWrap tall>
       <table className="table">
         <caption>mIoU agreement with Dynamic World on the hidden pixels, one classifier run on each fill.</caption>
         <thead>
@@ -106,14 +107,14 @@ export function DownstreamTable({ evals, level, nameOf }: { evals: FusionEval[];
           <tbody>
             <tr className="group">
               <th colSpan={7} scope="rowgroup">
-                Early runs, replaced since: scored with a classifier chosen on validation, and not used in any claim
+                <span>Early runs, replaced since: scored with a classifier chosen on validation, and not used in any claim</span>
               </th>
             </tr>
             {early.map(row)}
           </tbody>
         )}
       </table>
-    </div>
+    </TableWrap>
   )
 }
 
@@ -149,7 +150,7 @@ export function RunsTable({ runs, byScore }: { runs: TrainingRun[]; byScore?: bo
       : []),
   ]
   return (
-    <div className="table-wrap tall">
+    <TableWrap tall label={byScore ? 'How the study’s network was chosen' : 'Other training runs'}>
       <table className="table">
         <thead>
           <tr>
@@ -174,7 +175,7 @@ export function RunsTable({ runs, byScore }: { runs: TrainingRun[]; byScore?: bo
           ))}
         </tbody>
       </table>
-    </div>
+    </TableWrap>
   )
 }
 
@@ -208,7 +209,7 @@ export function LaterSearch({ pm }: { pm: ProgramM }) {
   return (
     <div className="stack gap-16">
       <p className="note">{laterFillStory(pm)}</p>
-      <div className="table-wrap">
+      <TableWrap>
         <table className="table">
           <caption>Each new fill minus the study’s fill on the hidden pixels, with the 95% interval over sites or regions. One line per training run.</caption>
           <thead>
@@ -240,7 +241,7 @@ export function LaterSearch({ pm }: { pm: ProgramM }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       <p className="note">
         {spread && `${spread} `}
         {all.some((c) => c.verdict === 'negligible') && 'Negligible: there, but smaller than 0.1 dB. '}
@@ -256,7 +257,7 @@ export function StoryTable({ files }: { files: ResultsPayload['stories'] }) {
   const { results } = useData()
   const { sites, rows } = storyGrid(files)
   return (
-    <div className="table-wrap">
+    <TableWrap>
       <table className="table">
         <caption>Change in the class’s share, in percentage points. A classifier passes when its sign is the expected one.</caption>
         <thead>
@@ -282,8 +283,8 @@ export function StoryTable({ files }: { files: ResultsPayload['stories'] }) {
           {rows.map((r) => (
             <tr key={r.file}>
               <th scope="row">
-                {plain(classifierName(results.data?.study?.classifiers, r.run) ?? r.run)}
-                <small className="id">{r.run}</small>
+                {capital(classifierName(results.data?.study?.classifiers, r.run) ?? r.run)}
+                <small className="id">{idBreaks(r.run)}</small>
               </th>
               {r.cells.map((c, i) => (
                 <td key={sites[i].aoi}>
@@ -304,8 +305,7 @@ export function StoryTable({ files }: { files: ResultsPayload['stories'] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableWrap>
   )
 }
 
-const plain = (s: string) => s[0].toUpperCase() + s.slice(1)

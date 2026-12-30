@@ -8,7 +8,7 @@ const LATER = 'Trained after the study'
 export function fusionDefaultNote(g: {
   default: string | null
   options: CkptOption[]
-  default_source?: 'discovered' | 'program_m' | 'env' | null
+  default_source?: 'discovered' | 'program_m' | 'section_t' | 'env' | null
 }): string {
   const def = g.options.find((o) => o.path === g.default)
   const name = def?.label ?? g.default ?? ''
@@ -20,6 +20,13 @@ export function fusionDefaultNote(g: {
     return "The default was trained after the study: chosen on the validation sites, kept by a check in unseen regions, and never scored on the test sites. The Evaluation page scores the study's model."
   if (!def || def.group === STUDY) return "The default is the study's model."
   return `The default is ${name}; it is not the study's model.`
+}
+
+/** Which land-cover classifier a comparison starts with, and how it was picked. Null when it is the study's own. */
+export function classifierDefaultNote(g: { default_source?: string | null } | undefined): string | null {
+  return g?.default_source === 'section_t'
+    ? 'The default classifier agrees best after the multi‑date fill. That was picked on the validation sites. The Evaluation page uses the study’s classifier unless it says otherwise.'
+    : null
 }
 
 /** "Final model, seed 0" for a path the API offers, else the file name; a fusion model that is not the study's model

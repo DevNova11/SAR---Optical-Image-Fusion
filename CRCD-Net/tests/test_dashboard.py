@@ -47,6 +47,22 @@ def test_class_palette_matches_semantics_module():
     assert charts.CLASS_COLORS == V.CLASS_COLORS and charts.CLASS_NAMES == V.CLASS_NAMES
 
 
+def test_every_method_keeps_its_own_colour_under_its_long_name():
+    for theme in charts.THEMES:
+        long = charts.series_colors(list(MT.METHOD_LABELS.values()), theme)
+        assert len(set(long.values())) == len(MT.METHODS)
+        for m, label in MT.METHOD_LABELS.items():  # the same colour alone, by its id and in a chart with a run beside it
+            assert long[label] == charts.method_color(m, theme) == charts.series_colors([label, "some run"], theme)[label]
+
+
+def test_the_legend_of_all_methods_fits_the_figure():
+    fig = charts.per_class_iou_chart({label: [0.5] * 5 for label in MT.METHOD_LABELS.values()})
+    legend, = fig.legends
+    assert sorted(t.get_text() for t in legend.get_texts()) == sorted(MT.METHOD_LABELS.values())
+    box, page = legend.get_window_extent(fig.canvas.get_renderer()), fig.bbox
+    assert box.x1 <= page.x1 and box.y1 < fig.axes[0].get_window_extent().y0
+
+
 def test_shared_stretch_keeps_a_dark_fill_dark():
     _, s2, valid, _, _ = _synthetic()
     dark = s2 * 0.5
@@ -206,11 +222,133 @@ def fake_root(tmp_path):
     return str(tmp_path)
 
 
+ONE_DATE = ("baseline", "fusion", "cloud_aware")  # the study's three; the multi-date fill needs other dates
+
+
+def test_reference_dates_leave_out_whatever_could_hold_the_answer():
+    d = ["2018-02-01", "2020-02-01", "2020-04-20", "2022-02-01"]
+    assert MT.reference_dates(d, "2020-02-01") == ["2018-02-01", "2022-02-01"]  # 79 days apart: photos may be shared
+    assert MT.reference_dates(d, "2021-11-20", check="2021-11-25") == ["2020-04-20", "2020-02-01", "2018-02-01"]
+    assert MT.reference_dates(d, "2021-12-20", check="2022-01-02") == ["2020-04-20", "2020-02-01", "2018-02-01"]
+    assert MT.reference_dates(["2020-02-01"], "2020-02-01") == []
+
+
+def test_reference_dates_keep_more_where_nothing_is_scored():
+    d = ["2018-02-01", "2020-02-01", "2020-03-10", "2020-04-20", "2022-02-01"]
+    assert MT.reference_dates(d, "2020-02-01", scored=False) == ["2020-04-20", "2018-02-01", "2022-02-01"]  # 38 days: may hold today's own photo
+    assert MT.reference_dates(d, "2020-02-01") == ["2018-02-01", "2022-02-01"]
+
+
+def test_images_of_the_same_days_reach_the_multidate_fill(fake_root):
+    s1, s2, valid, hide, _ = _synthetic()
+    got = {}
+
+    def fill(s1_, s2_, valid_, hide_, others, near=None):
+        got.update(others=len(others), near=near)
+        return np.full_like(s2, 0.3), np.ones(valid.shape, bool), 27.0
+
+    be = _fake_backends(Recorder())
+    be.multidate_fill = fill
+    ground, others = ~hide, [("2018-02-01", s1, s2, valid)]
+    run = lambda **k: MT.run_methods(s1, s2, valid, hide, ["multidate"], None, "c.pt", be, root=fake_root, **k)["multidate"]  # noqa: E731
+    r = run(others=others, near=[("2020-02-06", np.full_like(s2, 0.09), ground)])
+    assert r["refs"] == ["2018-02-01"] and r["near"] == ["2020-02-06"] and r["expected"] == 27.0
+    assert got["others"] == 1 and len(got["near"]) == 1 and float(got["near"][0][0][0, 0, 0]) == pytest.approx(0.09) and got["near"][0][1] is ground
+    assert run(others=others)["near"] == [] and got["near"] is None  # a fill that knows no neighbours is still called as before
+    alone = run(near=[("2020-02-06", s2, ground)])  # a new place without any older date
+    assert alone["status"] == "ok" and alone["refs"] == [] and got["others"] == 0
+
+
+def test_multidate_fill_uses_the_other_dates_and_says_which(fake_root):
+    s1, s2, valid, hide, _ = _synthetic()
+    seen = {}
+
+    def fill(s1_, s2_, valid_, hide_, others):
+        seen.update(n=len(others), first=float(others[0][1][0, 0, 0]))
+        done = np.zeros(valid.shape, bool)
+        done[:, : valid.shape[1] // 2] = True
+        return np.full_like(s2, 0.3), done, 28.0
+
+    be = _fake_backends(Recorder())
+    be.multidate_fill = fill
+    others = [("2022-02-01", s1, np.full_like(s2, 0.07), valid), ("2018-02-01", s1, s2, valid)]
+    r = MT.run_methods(s1, s2, valid, hide, ["multidate"], None, "c.pt", be, root=fake_root, others=others)["multidate"]
+    hm = hide & valid
+    assert r["status"] == "ok" and r["refs"] == ["2022-02-01", "2018-02-01"] and seen == {"n": 2, "first": pytest.approx(0.07)}
+    assert np.allclose(r["filled"][hm], 0.3) and np.allclose(r["filled"][~hm], s2[~hm])  # pasted into the gap only
+    assert r["covered"] == pytest.approx(hm[:, : valid.shape[1] // 2].sum() / hm.sum()) and r["classifier"] == "trained"
+    assert r["expected"] is None  # half the gap is a smooth guess: its own estimate says nothing about that
+    be.multidate_fill = lambda *a: (np.full_like(s2, 0.3), np.ones(valid.shape, bool), 28.0)
+    assert MT.run_methods(s1, s2, valid, hide, ["multidate"], None, "c.pt", be, root=fake_root, others=others)["multidate"]["expected"] == 28.0
+    none = MT.run_methods(s1, s2, valid, hide, MT.METHODS, "f.pt", "c.pt", be, root=fake_root)
+    assert none["multidate"]["status"] == "unavailable" and "no other clear date" in none["multidate"]["message"]
+    assert all(none[m]["status"] == "ok" for m in ONE_DATE)
+
+
+def test_updated_map_starts_from_the_old_maps(fake_root):
+    """The classifier only corrects Dynamic World's old maps; both of its readings are reused when they were made already."""
+    s1, s2, valid, hide, _ = _synthetic()
+    be, calls = _fake_backends(Recorder()), []
+    says = lambda c: (np.eye(5, dtype=np.float32)[np.full(valid.shape, c)] * 0.96 + 0.008).astype(np.float32)  # noqa: E731
+    be.classify = lambda clf, a, b, v, vis=None: calls.append("gap" if vis is not None else "fill") or says(3)
+    be.multidate_fill = lambda *a: (np.full_like(s2, 0.3), np.ones(valid.shape, bool), None)
+    others = [("2022-02-01", s1, s2, valid), ("2018-02-01", s1, s2, valid)]
+    old = [("2022-02-01", 2.0, says(1)), ("2018-02-01", 2.0, says(1))]
+    run = lambda methods, **k: MT.run_methods(s1, s2, valid, hide, methods, None, "c.pt", be, root=fake_root, **k)["updated"]  # noqa: E731
+    r = run(["updated"], others=others, old=old)
+    assert r["status"] == "ok" and r["filled"] is None and r["refs"] == ["2022-02-01", "2018-02-01"] and r["classifier"] == "old maps"
+    assert (r["class_map"] == 1).all() and calls == ["fill", "gap"]  # two readings at a tenth each do not outvote two maps
+    calls.clear()
+    again = run(["cloud_aware", "multidate", "updated"], others=others, old=old)
+    assert sorted(calls) == ["fill", "gap"]
+    np.testing.assert_allclose(again["probs"], r["probs"], atol=1e-6)
+    unknown = [("2022-02-01", 2.0, np.full_like(says(1), np.nan))]
+    assert (run(["updated"], others=others, old=unknown)["class_map"] == 3).all()  # no old map there: the classifier decides
+    assert run(["updated"], others=others)["status"] == "unavailable"
+    be.load_classifier = lambda p: (_ for _ in ()).throw(ValueError("broken"))
+    be.cache.clear()
+    alone = run(["updated"], others=others, old=old)
+    assert (alone["class_map"] == 1).all() and "uncorrected" in alone["message"]
+
+
+def test_the_real_multidate_fill_needs_no_weights(fake_root):
+    s1, s2, valid, hide, _ = _synthetic()
+    rng = np.random.default_rng(3)
+    older = np.clip(s2 * 0.8 + 0.02 + rng.normal(0, 0.001, s2.shape), 0, 0.5).astype(np.float32)
+    r = MT.run_methods(s1, s2, valid, hide, ["baseline", "multidate"], None, "c.pt",
+                       MT.Backends(MT._real_gaussian_fill, load_classifier=lambda p: "CLF",
+                                   classify=_fake_backends(Recorder()).classify), root=fake_root, others=[("2018-02-01", s1, older, valid)])
+    rows = {x["method"]: x for x in MT.score(r, s2, valid, hide)}
+    assert rows["multidate"]["psnr_hidden"] > rows["baseline"]["psnr_hidden"] + 3
+    assert abs(r["multidate"]["expected"] - rows["multidate"]["psnr_hidden"]) < 2.5 and r["baseline"]["expected"] is None
+
+
+def test_the_real_multidate_fill_gains_from_an_image_of_the_same_days(fake_root):
+    s1, s2, valid, hide, _ = _synthetic()
+    rng = np.random.default_rng(4)
+    older = np.clip(s2 * 0.8 + 0.02 + rng.normal(0, 0.02, s2.shape), 0, 0.5).astype(np.float32)
+    days_ago = np.clip(s2 + rng.normal(0, 0.002, s2.shape), 0, 0.5).astype(np.float32)
+    be = MT.Backends(MT._real_gaussian_fill, load_classifier=lambda p: "CLF", classify=_fake_backends(Recorder()).classify)
+
+    def psnr(**k):
+        r = MT.run_methods(s1, s2, valid, hide, ["multidate"], None, "c.pt", be, root=fake_root, others=[("2018-02-01", s1, older, valid)], **k)
+        return MT.score(r, s2, valid, hide)[0]["psnr_hidden"]
+
+    assert psnr(near=[("2020-02-06", days_ago, np.ones(valid.shape, bool))]) > psnr() + 3
+
+
+def test_nothing_is_scored_without_a_clear_image(fake_root):
+    s1, s2, valid, hide, labels = _synthetic()
+    r = MT.run_methods(s1, s2, valid, hide, ONE_DATE, "f.pt", "c.pt", _fake_backends(Recorder()), root=fake_root)
+    assert all(x["psnr_hidden"] is None and x["rmse_hidden"] is None for x in MT.score(r, None, valid, hide))
+    assert MT.score(r, s2, valid, hide)[0]["psnr_hidden"] is not None
+
+
 def test_run_methods_all_three_side_by_side(fake_root):
     s1, s2, valid, hide, labels = _synthetic()
     rec = Recorder()
-    res = MT.run_methods(s1, s2, valid, hide, MT.METHODS, "f.pt", "c.pt", _fake_backends(rec), root=fake_root)
-    assert list(res) == list(MT.METHODS)
+    res = MT.run_methods(s1, s2, valid, hide, ONE_DATE, "f.pt", "c.pt", _fake_backends(rec), root=fake_root)
+    assert list(res) == list(ONE_DATE)
     assert all(r["status"] == "ok" for r in res.values())
     hm = hide & valid
     # fills are pasted into hidden pixels only
@@ -414,13 +552,14 @@ def test_method_comparison_page_runs_end_to_end(tmp_path, monkeypatch):
     pytest.importorskip("rasterio")
     from streamlit.testing.v1 import AppTest
 
-    _write_scene(str(tmp_path), "synthetic_aoi", "2020-01-01")
+    for date in ("2020-01-01", "2022-01-01"):  # the second is the other date the multi-date fill and the updated map start from
+        _write_scene(str(tmp_path), "synthetic_aoi", date)
     monkeypatch.setenv("CRCD_DASHBOARD_DATA_DIR", str(tmp_path))
     at = AppTest.from_file(os.path.join(ROOT, "dashboard", "pages", "4_Method_Comparison.py"), default_timeout=180)
     at.run()
     assert not at.exception, at.exception
     assert at.selectbox(key="mc_aoi").value == "synthetic_aoi"
-    methods = ["baseline", "cloud_aware"] + (["fusion"] if _real_ckpt("fusion") else [])
+    methods = ["baseline", "cloud_aware", "multidate", "updated"] + (["fusion"] if _real_ckpt("fusion") else [])
     at.multiselect(key="mc_methods").set_value(methods)
     at.button(key="mc_run").click()
     at.run()
@@ -428,6 +567,34 @@ def test_method_comparison_page_runs_end_to_end(tmp_path, monkeypatch):
     assert "mc_last" in at.session_state
     res = at.session_state["mc_last"]["results"]
     assert set(res) == set(methods)
-    want_ok = {"baseline"} | ({"cloud_aware", "fusion"} & set(methods) if _real_ckpt("classifier") else set())
+    want_ok = {"baseline", "multidate"} | ({"cloud_aware", "fusion"} & set(methods) if _real_ckpt("classifier") else set())
     assert {m for m, r in res.items() if r["status"] == "ok"} >= want_ok
+    assert [f"{res['multidate']['expected']:.1f} dB of itself" in c.value for c in at.caption].count(True) == 1
     assert len(at.dataframe) >= 1
+
+
+@pytest.mark.parametrize("page", ["Home.py", "pages/1_Results.py", "pages/3_Research_Ablation_Suite.py"])
+def test_the_console_says_how_often_its_rules_are_right(page):
+    """Every page that runs the hand-set rules, or shows their results, opens with their measured record."""
+    testing = pytest.importorskip("streamlit.testing.v1")
+    pytest.importorskip("streamlit_folium")
+    path = os.path.join(ROOT, "logs", "change_story", "val_averaged.json")  # what the web app quotes
+    if not os.path.exists(path):
+        pytest.skip("not scored here")
+    at = testing.AppTest.from_file(os.path.join(ROOT, "dashboard", page), default_timeout=120).run()
+    assert not at.exception
+    s = json.load(open(path, encoding="utf-8"))["summary"]["c06_p2_balanced"]
+    (said,) = [w.value for w in at.warning if "hand-set rules" in w.value]
+    assert f"{s['flagged']['rules']['precision']:.0%} of the pixels" in said and f"{s['hotspots']['rules']['held']:.0%} of their hotspots" in said
+    assert f"reaches {s['flagged']['balanced']['precision']:.0%} and {s['hotspots']['balanced']['held']:.0%}" in said
+    assert "not ground truth" in said
+
+
+def test_the_console_admits_when_its_rules_were_not_measured(tmp_path):
+    pytest.importorskip("streamlit")
+    pytest.importorskip("pyproj")
+    from dashboard import common
+
+    assert "has not been measured" in common.rules_record(str(tmp_path / "none.json"))
+    (tmp_path / "bad.json").write_text("{}")
+    assert "has not been measured" in common.rules_record(str(tmp_path / "bad.json"))

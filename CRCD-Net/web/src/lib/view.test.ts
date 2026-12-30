@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fmtSides } from './format'
-import { goTo, reveal, shareInView } from './view'
+import { goTo, printPage, reveal, shareInView } from './view'
 
 const at = (top: number, bottom: number) => {
   const el = document.createElement('div')
@@ -29,6 +29,36 @@ describe('moving the page for the visitor', () => {
     reveal(shown)
     expect(shown.scrollIntoView).not.toHaveBeenCalled()
     expect(() => reveal(null)).not.toThrow()
+  })
+
+  it('fetches the pictures further down before it prints, and does not wait for one that never comes', async () => {
+    vi.useFakeTimers()
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    const [far, broken, stuck] = [new Image(), new Image(), new Image()]
+    let arrive = () => {}
+    far.decode = () => new Promise<void>((r) => (arrive = r))
+    broken.decode = () => Promise.reject(new Error('no such file'))
+    for (const i of [far, broken]) {
+      i.loading = 'lazy'
+      document.body.append(i)
+    }
+    const done = printPage()
+    expect([far.loading, broken.loading]).toEqual(['eager', 'eager'])
+    await vi.advanceTimersByTimeAsync(50)
+    expect(print).not.toHaveBeenCalled()
+    arrive()
+    await done
+    expect(print).toHaveBeenCalledTimes(1)
+
+    stuck.decode = () => new Promise<void>(() => {})
+    document.body.append(stuck)
+    const late = printPage(3000)
+    await vi.advanceTimersByTimeAsync(3000)
+    await late
+    expect(print).toHaveBeenCalledTimes(2)
+    document.body.replaceChildren()
+    vi.useRealTimers()
   })
 
   it('jumps instead of gliding for a visitor who asked for less motion', () => {

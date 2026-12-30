@@ -147,7 +147,7 @@ python -I make_figures.py --allow-test
   - `semantics/train_classifier.py --eval-only --split test` has no `--phase5-confirmed` guard of its own. `run_all.py` still refuses it as a Phase 5 job.
 
 ## 8. After Phase 5: post hoc analyses (not pre-registered)
-These came after the one test run and are reported as post hoc in `docs/claims.md` (sections P.1, Q, Q.1 and Q.2). None of them is a clean test estimate.
+These came after the one test run and are reported as post hoc in `docs/claims.md` (sections P.1, Q to S, and U). None of them is a clean test estimate.
 
 **Describing the test split** (user-approved, 2026-12-05). Reads test GeoTIFF headers and Dynamic World labels only; no model:
 ```
@@ -185,6 +185,104 @@ python -I -u fusion/train_flex.py --name lolo_fus_<t>_s<seed> --depth 5 --base 6
 python -I -u evaluation/loro.py eval --kind fusion --ckpt fusion/weights/postP5/lolo_fus_<t>_s<seed>.pt --region <r> --name lolo_<t>_s<seed> --clf-ckpt semantics/weights/stageD/loro_clf_<r>.pt --out-dir logs/postP5
 python -I evaluation/lolo.py gap                       # -> logs/postP5/lolo_gap.{json,md}; full, LORO and LOLO are each a seed mean
 python -I make_figures.py --only lolo_gap              # figures/lolo_gap.png, figures/lolo_gap_by_aoi.png
+```
+
+**A fill from other dates** (val only, 2026-12-29; `docs/experiments.md` section T, `docs/claims.md` section U). Nothing is trained: `fusion/multidate.py` fits each scene by itself. `real`, `map`, `expect` and `near` need `data/real_clouds/`, the parts with a map need the classifier weights. Each writes `logs/multidate/<part>_<name>_val.json`; with these names the files are the ones the web app reads:
+```
+python -I -u evaluation/multidate_eval.py fill --name T2 --robust --levels low_10 headline_25 medium_30 high_60   # and --name T2_noframe --frame missing
+python -I -u evaluation/multidate_eval.py fill --name T2_stray25 --robust --ref-cloud headline_25       # the other dates cloudy too; T2_stray60 with high_60
+python -I -u evaluation/multidate_eval.py landcover --name T2 --robust
+python -I -u evaluation/multidate_eval.py real --name T2 --robust --clf <the three seeds of c01_p2_saropt and of c06_p2_balanced>
+python -I -u evaluation/multidate_eval.py change --name T2 --robust --clf <the same six>
+python -I -u evaluation/multidate_eval.py map --name T2 --robust --levels headline_25 high_60 --clf <the three seeds of c06_p2_balanced>
+python -I -u evaluation/multidate_eval.py expect --name T3 --robust --frame missing --levels low_10 headline_25 medium_30 high_60
+python -I -u evaluation/multidate_eval.py near --name T4 --robust --frame missing --levels headline_25 high_60   # and --name T4_across --across
+python -I -u evaluation/multidate_eval.py several --name T4 --robust --frame missing --levels headline_25 high_60 --jobs 8
+python -I evaluation/multidate_claims.py                                                 # verdicts -> logs/multidate/claims_val.{json,md}
+```
+`several` also reads the areas pulled in the web app (`data/live/`), which are not in the repository: without them it has one place instead of two.
+
+**Change over many dates** (2026-12-29; `docs/experiments.md` section V, `docs/claims.md` section V). About two minutes each on the laptop CPU; needs the scenes, the leave-one-region-out classifiers and the seeds of c06 and c01.
+```
+python -I -u evaluation/change_story_eval.py fit                        # 25 training sites -> logs/change_story/training.json with the four numbers
+python -I -u evaluation/change_story_eval.py score --split selection    # the 4 selection sites, with numbers fitted without them
+python -I -u evaluation/change_story_eval.py score --split val          # the 6 validation sites
+python -I evaluation/change_story_eval.py claims                        # verdicts -> logs/change_story/claims_val.{json,md}
+```
+The same with the classifier's three runs averaged (section W). The web app read a site this way until 2026-12-30, and its page still does, and quotes these numbers, where the weights of the second recipe are missing (`<c06>` stands for the three files `semantics/weights/exp/c06_p2_balanced_s*.pt`):
+```
+python -I -u evaluation/change_story_eval.py score --split val --together --clf <c06>          # all dates -> logs/change_story/val_averaged.json
+python -I -u evaluation/change_story_eval.py score --split val --together --two --clf <c06>    # the first and the last date -> val_two_dates_averaged.json
+python -I evaluation/change_story_eval.py claims --together                                    # -> claims_val_averaged.{json,md}
+```
+Without swaps between farmland and forest, as the page reads a site once a visitor leaves them out (2026-12-30; section AB). The four numbers stay those of `training.json`, nothing is fitted:
+```
+python -I -u evaluation/change_story_eval.py score --apart --numbers training --split val --together --clf <c06>          # -> val_averaged_apart.json
+python -I -u evaluation/change_story_eval.py score --apart --numbers training --split val --together --two --clf <c06>    # -> val_two_dates_averaged_apart.json
+python -I -u evaluation/change_story_eval.py fit --apart --numbers training                                               # the training sites -> training_apart.json
+```
+
+The experiment before that, with numbers fitted for each way on networks with the web app's recipe that never saw the region (the `b0` trainings of section X). Without `--apart` the same commands count the swaps:
+```
+python -I -u evaluation/change_story_eval.py fit --tag b0 --loro "semantics/weights/soft/b0_{region}_s0.pt"                 # -> training_b0.json
+python -I -u evaluation/change_story_eval.py fit --apart --tag b0 --loro "semantics/weights/soft/b0_{region}_s0.pt"         # -> training_b0_apart.json
+python -I -u evaluation/change_story_eval.py score --apart --split val --together --tag b0 --clf <c06>                      # -> val_averaged_b0_apart.json
+python -I -u evaluation/change_story_eval.py score --apart --split val --together --two --tag b0 --clf <c06>                # -> val_two_dates_averaged_b0_apart.json
+python -I evaluation/change_story_eval.py claims --apart --together --tag b0                                                # -> claims_val_averaged_b0_apart.{json,md}
+```
+
+**Looking more than once** (2026-12-29; `docs/experiments.md` section W, `docs/claims.md` section W). Nothing is trained; two to five minutes each:
+```
+python -I -u evaluation/looks_eval.py score --split train        # 25 sites, each read by the classifier that never saw its region
+python -I -u evaluation/looks_eval.py score --split selection
+python -I -u evaluation/looks_eval.py score --split val --prior 0.25
+python -I evaluation/looks_eval.py claims                        # verdicts -> logs/looks/claims_val.{json,md}
+```
+
+**Other recipes for the classifier** (2026-12-29 and 30; `docs/experiments.md` section X). Six networks a recipe, each without one region `<r>` (deccan_south, east_coast, gulf, northwest, tn_coast, western_ghats); about 45 minutes each with five at a time on four threads. The weights go to `semantics/weights/soft/` (not in the repository), the logs to `logs/soft/`:
+```
+python -I -u semantics/train_soft.py --name b0_<r>_s0 --region <r> --iters 3000 --targets hard --ema 0 --jitter 0   # the web app's recipe
+python -I -u semantics/train_soft.py --name x1_<r>_s0 --region <r> --iters 3000                                     # soft targets, averaged weights, jitter
+python -I -u semantics/train_soft.py --name h1_<r>_s0 --region <r> --iters 3000 --targets hard                      # the web app's targets, averaged weights, jitter
+python -I -u semantics/train_soft.py --name s1_<r>_s0 --region <r> --iters 3000 --sharpen 2                         # soft targets, sharpened, and both
+python -I -u semantics/train_soft.py --name p1_<r>_s0 --region <r> --iters 3000 --targets hard --ema 0 --jitter 0 --pairs 1   # the web app's recipe on two dates at once; not trained for northwest and western_ghats
+```
+Side by side, with `W` for `semantics/weights/soft`; patterns joined by `&` are read together:
+```
+python -I -u evaluation/recipe_eval.py score --split train --recipes "b0=W/b0_{region}_s0.pt" "study=semantics/weights/stageD/loro_clf_{region}.pt" "x1=W/x1_{region}_s0.pt"
+python -I -u evaluation/recipe_eval.py score --split train --name b0_h1_s1 --recipes "b0=W/b0_{region}_s0.pt" "h1=W/h1_{region}_s0.pt" "s1=W/s1_{region}_s0.pt" "b0+x1=W/b0_{region}_s0.pt&W/x1_{region}_s0.pt" "b0+h1=W/b0_{region}_s0.pt&W/h1_{region}_s0.pt" "b0+s1=W/b0_{region}_s0.pt&W/s1_{region}_s0.pt" "all=W/b0_{region}_s0.pt&W/x1_{region}_s0.pt&W/h1_{region}_s0.pt&W/s1_{region}_s0.pt"
+python -I -u evaluation/recipe_eval.py score --split train --name b0_p1_four_regions --sites <the 15 sites of the other four regions> --recipes "b0=W/b0_{region}_s0.pt" "p1=W/p1_{region}_s0.pt" "b0+p1=W/b0_{region}_s0.pt&W/p1_{region}_s0.pt"
+```
+**The change page as it is** (2026-12-30; section X.3). Two recipes read each date, the three runs of c06 as one half and *s1*, trained once more on all 25 sites, as the other, with four numbers of their own. These are the files its page quotes; the ones that end in `_apart` leave out the swaps:
+```
+python -I -u semantics/train_soft.py --name s1_s0 --iters 3000 --sharpen 2                              # 25 minutes on the laptop CPU
+
+L="--loro semantics/weights/soft/b0_{region}_s0.pt --second semantics/weights/soft/s1_{region}_s0.pt --tag b0_s1"
+python -I -u evaluation/change_story_eval.py fit $L                                                     # -> training_b0_s1.json, with the four numbers
+python -I -u evaluation/change_story_eval.py fit $L --apart --numbers training_b0_s1                    # -> training_b0_s1_apart.json
+
+V="--split val --together --clf <c06> --second semantics/weights/soft/s1_s0.pt --tag b0_s1"
+python -I -u evaluation/change_story_eval.py score $V                                                   # -> val_averaged_b0_s1.json
+python -I -u evaluation/change_story_eval.py score $V --two                                             # -> val_two_dates_averaged_b0_s1.json
+python -I -u evaluation/change_story_eval.py score $V --apart --numbers training_b0_s1                  # -> val_averaged_b0_s1_apart.json
+python -I -u evaluation/change_story_eval.py score $V --two --apart --numbers training_b0_s1            # -> val_two_dates_averaged_b0_s1_apart.json
+python -I evaluation/change_story_eval.py claims --together --tag b0_s1                                 # -> claims_val_averaged_b0_s1.{json,md}
+```
+Two more for the comparison in section X.3: the pair with the four numbers of c06 alone, and c06's recipe alone in new regions without the swaps:
+```
+python -I -u evaluation/change_story_eval.py score --split val --together --clf <c06> --second semantics/weights/soft/s1_s0.pt --tag with_s1 --numbers training    # -> val_averaged_with_s1.json
+python -I -u evaluation/change_story_eval.py fit --loro "semantics/weights/soft/b0_{region}_s0.pt" --tag b0_no_swaps --apart --numbers training_b0                # -> training_b0_no_swaps_apart.json
+```
+
+**The classifier fitted to the scene it reads** (2026-12-29; section Y). Nothing is trained:
+```
+python -I -u evaluation/adapt_eval.py score --split train        # -> logs/looks/
+```
+
+**Does the land-cover map know where it is wrong?** (2026-12-29 and 30; section Z). Needs the *b0* networks above and the three seeds of c06:
+```
+python -I -u evaluation/sure_eval.py fit --loro "semantics/weights/soft/b0_{region}_s0.pt"                  # 25 training sites -> logs/sure/training.json with two numbers a way
+python -I -u evaluation/sure_eval.py score --clf "semantics/weights/exp/c06_p2_balanced_s{run}.pt"          # the 6 validation sites -> logs/sure/val.json
 ```
 
 **The report.** `python -I tools/build_report.py` assembles `paper/report.md` from the drafts in `paper/`, and refuses if a citation is not verified or a TODO is left.

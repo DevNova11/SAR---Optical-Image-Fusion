@@ -181,10 +181,10 @@ describe('the sentence over the land-cover chart', () => {
 
   it('holds the gain over the Gaussian fill next to leaving the gap open', () => {
     expect(landcoverClaim([m(0, 0.052, [0.02, 0.09], 0.41, 0.441), m(1, 0.064, [0.03, 0.11], 0.422, 0.441)])).toBe(
-      'The study’s fill gives a better land‑cover map than a Gaussian fill, by 0.05 to 0.06 mIoU, but no better than leaving the gap.',
+      'The study’s fill gives a better land‑cover map than a Gaussian fill, by 0.05 to 0.06 mIoU, but no better than leaving the gap open.',
     )
-    expect(landcoverClaim([m(0, 0.052, [0.02, 0.09], 0.46, 0.441)])).toBe('The study’s fill gives a better land‑cover map than a Gaussian fill, by 0.05 mIoU, and a better one than leaving the gap.')
-    expect(landcoverClaim([m(0, 0.052, [0.02, 0.09], 0.46, 0.441), m(1, 0.05, [0.01, 0.09], 0.43, 0.441)])).toContain('Against leaving the gap, the training runs disagree.')
+    expect(landcoverClaim([m(0, 0.052, [0.02, 0.09], 0.46, 0.441)])).toBe('The study’s fill gives a better land‑cover map than a Gaussian fill, by 0.05 mIoU, and a better one than leaving the gap open.')
+    expect(landcoverClaim([m(0, 0.052, [0.02, 0.09], 0.46, 0.441), m(1, 0.05, [0.01, 0.09], 0.43, 0.441)])).toContain('Against leaving the gap open, the training runs disagree.')
   })
 
   it('does not call a lead clear when an interval reaches zero', () => {

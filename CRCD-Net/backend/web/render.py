@@ -26,12 +26,18 @@ LAYERS = {
     "dw_labels": "Dynamic World labels, merged to 5 classes (weak labels)",
 }
 
-# Change map colours: chosen to stay distinct from the five class colours and from each other.
+# Change map colours: chosen to stay distinct from the five class colours, from each other (for the colour-blind as well)
+# and from the greyed image they lie on. "Other" is nearly half of all change, so it must not be a grey.
 CHANGE_TYPES = ("urban_gain", "forest_loss", "water_change")
 CHANGE_COLORS = {"urban_gain": (255, 55, 95), "forest_loss": (255, 159, 10), "water_change": (100, 210, 255),
-                 "other": (200, 200, 210)}
+                 "other": (165, 92, 255)}
 CHANGE_LABELS = {"urban_gain": "Urban gain", "forest_loss": "Forest loss", "water_change": "Water change",
-                 "other": "Other class change"}
+                 "other": "Other change"}
+
+
+# How likely the class put down under a cloud is wrong (semantics/sureness.py): paper where the map is sure, ink where it is not.
+DOUBT = [("0", "under 10%", (243, 243, 239)), ("10", "10 to 25%", (196, 198, 191)), ("25", "25 to 50%", (124, 127, 120)), ("50", "over 50%", (30, 31, 28))]
+DOUBT_FROM = (0.10, 0.25, 0.50)
 
 
 def to_png(rgb: np.ndarray, alpha: Optional[np.ndarray] = None) -> bytes:
@@ -80,6 +86,11 @@ def layer_png(scene, layer: str) -> Optional[bytes]:
     raise KeyError(layer)
 
 
+def doubt_png(sure: np.ndarray, mask: np.ndarray) -> bytes:
+    colours = np.array([c for _, _, c in DOUBT], np.uint8)
+    return to_png(colours[np.digitize(1 - sure, DOUBT_FROM)], mask)
+
+
 def class_png(class_map: np.ndarray, mask: np.ndarray) -> bytes:
     return to_png(V.class_map_to_rgb(class_map, mask=mask), labelled(np.asarray(class_map), mask))
 
@@ -102,12 +113,22 @@ def change_png(ca: np.ndarray, cb: np.ndarray, mask: np.ndarray, typed: Dict[str
         painted |= m
     m = other & ~painted
     rgb[m] = CHANGE_COLORS["other"]
-    alpha[m] = 200
+    alpha[m] = 255
     from PIL import Image
 
     buf = io.BytesIO()
     Image.fromarray(np.dstack([rgb, alpha])).save(buf, format="PNG", compress_level=6)
     return buf.getvalue()
+
+
+def _with_cloud(true_rgb: np.ndarray, hm: np.ndarray) -> np.ndarray:
+    return V.overlay_mask(np.where(hm[..., None], 0.85, true_rgb), hm, alpha=0.0)
+
+
+def cloudy_png(scene, hide: np.ndarray) -> bytes:
+    """The "input_cloudy" panel of a comparison on its own: what the cloud hides, shown before anything is filled."""
+    true_rgb = V.s2_to_rgb(scene.s2, V.stretch_limits(scene.s2, scene.valid), scene.valid)
+    return to_png(_with_cloud(true_rgb, hide & scene.valid), scene.valid)
 
 
 def comparison_panels(scene, hide: np.ndarray) -> Tuple[Tuple[np.ndarray, np.ndarray], Dict[str, bytes]]:
@@ -116,10 +137,9 @@ def comparison_panels(scene, hide: np.ndarray) -> Tuple[Tuple[np.ndarray, np.nda
     hm = hide & scene.valid
     limits = V.stretch_limits(scene.s2, scene.valid)
     true_rgb = V.s2_to_rgb(scene.s2, limits, scene.valid)
-    cloudy = V.overlay_mask(np.where(hm[..., None], 0.85, true_rgb), hm, alpha=0.0)
     out = {
         "true_optical": to_png(true_rgb, scene.valid),
-        "input_cloudy": to_png(cloudy, scene.valid),
+        "input_cloudy": to_png(_with_cloud(true_rgb, hm), scene.valid),
         "cloud_mask": to_png(np.ones(hm.shape + (3,)), hm),
     }
     if scene.labels is not None:
@@ -137,4 +157,6 @@ def method_panels(result: Dict, scene, hide: np.ndarray, limits) -> Dict[str, by
         out["landcover"] = class_png(result["class_map"], scene.valid)
         if scene.labels is not None:
             out["agreement"] = to_png(V.disagreement_map(result["class_map"], scene.labels, hm), scene.valid)
+    if result.get("sure") is not None:
+        out["doubt"] = doubt_png(result["sure"], hm)
     return out

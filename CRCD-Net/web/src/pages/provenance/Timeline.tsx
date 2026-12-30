@@ -8,11 +8,9 @@ import type { ProvFrameImage } from '../../lib/api'
 import { fmtDate } from '../../lib/format'
 
 export const KINDS: { id: ProvFrameImage; label: string; what: string }[] = [
-  { id: 'optical', label: 'True colour', what: 'Sentinel‑2. After a run every date has the same stretch, so they can be compared.' },
+  { id: 'optical', label: 'True colour', what: 'Sentinel‑2, with the same stretch on every date, so that they can be compared.' },
   { id: 'sar', label: 'Radar', what: 'Sentinel‑1, VV and VH in false colour. It sees through cloud.' },
-  { id: 'landcover', label: 'Land cover', what: 'From hand‑set rules on NDVI and radar, not from the trained classifier.' },
-  { id: 'fused', label: 'Blend', what: 'Radar and optical as the rules read them. It is not a cloud fill.' },
-  { id: 'w_sar', label: 'Radar weight', what: 'Bright where the rules lean on radar, dark where they trust the optical image.' },
+  { id: 'landcover', label: 'Land cover', what: 'The trained classifier’s most likely class for each pixel.' },
 ]
 
 export interface Frame {

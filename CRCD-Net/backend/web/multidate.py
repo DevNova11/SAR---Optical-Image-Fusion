@@ -1,0 +1,208 @@
+"""The multi-date fill on the Evaluation page (added 2026-12-29; docs/experiments.md section T).
+
+Every number is copied from the `summary` that evaluation/multidate_eval.py wrote to logs/multidate/; nothing is
+recomputed, only the scenes and sites that gain are counted. Post hoc: made after the study's one test run, scored on
+the validation sites only, never on the test sites.
+
+    fill       fill_<NAME>_val.json        reconstruction under the study's drawn clouds, per level (and, as
+               fill_<NAME>_noframe_val.json, with the empty borders of the exports treated as missing data)
+    real       real_<NAME>_val.json        the 24 real cloudy scenes, checked against a clear date
+    landcover  landcover_<NAME>_val.json   a classifier on the filled image against Dynamic World
+    change     change_<NAME>_val.json      Dynamic World change between two dates, the later one 25% cloudy
+    map        map_<NAME>_val.json         the map under the cloud: older Dynamic World maps, a classifier, and both
+                                           together (semantics/updated_map.py)
+    cloudy     fill_<NAME>_stray<25|60>_val.json  the fill at 25% cloud when every other date is that cloudy as well
+    expect     expect_T3_val.json          the PSNR the fill foretells itself, against the measured one
+    near       near_T4_val.json            the fill with one more image, taken a few days from the day itself, and
+               near_T4_across_val.json     what such an image is worth the further away it was taken
+    several    several_T4_val.json         all images of the same days at once, against the clearest of them alone
+    claims     claims_val.json             the verdicts of the study's rule (evaluation/multidate_claims.py)
+
+An absent file is listed under ``missing`` and a broken one under ``errors``; the page never fails on either.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+from typing import Any, Dict, List, Optional
+
+from backend.web.config import WebConfig
+
+NAME = "T2"  # the scored set the page shows: the fill as the apps run it, with the haze step
+PARTS = ("fill", "real", "landcover", "change", "map")
+NO_FRAME = "fill_no_frame"  # fill_T_noframe_val.json: the empty borders of the exports as missing data
+CLOUDY = {"headline_25": "stray25", "high_60": "stray60"}  # cloud of the other dates -> the run it was scored in
+CHANGE_KIND = "first_last"  # the study's main pairing: a site's first and last date
+NOTE = ("Post hoc: made after the study's one test run and scored on the validation sites only, never on the test sites. "
+        "The study's fill sees one date only; this one sees every other clear date of the site.")
+FILES = {**{p: f"{p}_{{}}" for p in PARTS}, NO_FRAME: "fill_{}_noframe", **{f"cloudy_{lv}": f"fill_{{}}_{run}" for lv, run in CLOUDY.items()},
+         "expect": "expect_T3", "near": "near_T4", "near_across": "near_T4_across", "several": "several_T4", "claims": "claims"}
+
+
+def _path(cfg: WebConfig, part: str) -> str:
+    return os.path.join(cfg.logs_dir, "multidate", f"{FILES[part].format(NAME)}_val.json")
+
+
+def sources(cfg: WebConfig) -> List[str]:
+    """Every file this module may read (for the results cache signature)."""
+    return [_path(cfg, p) for p in FILES]
+
+
+def _num(x) -> Optional[float]:
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else None
+
+
+def _gain(g: Optional[Dict]) -> Dict:
+    """A `_sites` record -> value, interval over sites, scenes, and how many sites gain."""
+    g = g if isinstance(g, dict) else {}
+    ci = g.get("ci_sites")
+    sites = g.get("sites") if isinstance(g.get("sites"), dict) else {}
+    return {"value": _num(g.get("mean")), "ci": [_num(ci[0]), _num(ci[1])] if isinstance(ci, list) and len(ci) == 2 else None,
+            "n": g.get("n"), "n_sites": len(sites), "sites_ahead": sum((_num(v) or 0) > 0 for v in sites.values())}
+
+
+def _ahead(rows: List[Dict], level: str, fill: str) -> Optional[int]:
+    """Scenes on which `fill` comes closer than the Gaussian fill."""
+    by = {(r["aoi"], r["date"], r["fill"]): r["psnr"] for r in rows if r.get("level") == level and r.get("fill") in (fill, "gaussian")}
+    got = [v > by[(a, d, "gaussian")] for (a, d, f), v in by.items() if f == fill and (a, d, "gaussian") in by]
+    return sum(got) if got else None
+
+
+def _fill(d: Dict) -> Dict:
+    out = {}
+    for level, t in d["summary"].items():
+        out[level] = {"n": t.get("n"), "gaussian_psnr": _num(t.get("gaussian_psnr")), "gaussian_ssim": _num(t.get("gaussian_ssim")),
+                      "rows": [{"id": k, "psnr": _num(v.get("psnr")), "ssim": _num(v.get("ssim")), "gain": _gain(v.get("gain")),
+                                "over_study": _gain(v["over_study"]) if v.get("over_study") else None,
+                                "changed": _num(v.get("gain_changed")), "same": _num(v.get("gain_same")),
+                                "scenes_ahead": _ahead(d.get("rows") or [], level, k)}
+                               for k, v in t["fills"].items() if k != "gaussian"]}
+    return out
+
+
+def _real(d: Dict) -> Dict:
+    s = d["summary"]
+    rows = [{"id": k, "psnr": _num(v.get("psnr")), "gaussian_psnr": _num(v.get("gaussian")), "gain": _gain(v.get("gain")),
+             "over_study": _gain(v["over_study"]) if v.get("over_study") else None, "study_psnr": _num(v.get("study")),
+             "scenes_ahead": v.get("scenes_better")} for k, v in s.items() if k != "miou"]
+    # "fusion:regression|trained:c01_p2_saropt_s0" -> {"regression": {"c01_p2_saropt": mean over its seeds}}
+    acc: Dict[str, Dict[str, List[float]]] = {}
+    for key, v in (s.get("miou") or {}).items():
+        pipe, _, clf = key.partition("|trained:")
+        if clf and _num(v) is not None:
+            acc.setdefault(pipe.replace("fusion:", ""), {}).setdefault(clf.rsplit("_s", 1)[0], []).append(float(v))
+    return {"rows": rows, "miou": {p: {c: sum(x) / len(x) for c, x in m.items()} for p, m in acc.items()}}
+
+
+def _landcover(d: Dict) -> Dict:
+    def row(k: str, v: Dict) -> Dict:
+        m = v.get("minus_nofill") if isinstance(v.get("minus_nofill"), dict) else None
+        ci = ((m or {}).get("aoi") or {}).get("ci")
+        return {"id": k, "miou": _num(v.get("miou")), "std": _num(v.get("std")), "agree": _num(v.get("agree")),
+                "minus_nofill": {"value": _num(m.get("mean_diff")), "ci": ci} if m else None}
+
+    return {lv: {fam: [row(k, v) for k, v in t.items()] for fam, t in fams.items()} for lv, fams in d["summary"].items()}
+
+
+def _change(d: Dict) -> Dict:
+    """{level: {classifier: {fill: {kind of change: precision, recall, f1}}}} for the study's main pairing of dates."""
+    score = lambda v: {k: _num(v.get(k)) for k in ("precision", "recall", "f1")}  # noqa: E731
+    return {lv: {clf: {f: {ty: score(v) for ty, v in t.items()} for f, t in fills.items()}
+                 for clf, fills in (kinds.get(CHANGE_KIND) or {}).items()} for lv, kinds in d["summary"].items()}
+
+
+def _map(d: Dict) -> Dict:
+    """{level: {scope: {n, maps: {map: scores}}}}; scope 'all' may use later dates too, 'past' only earlier ones."""
+    def one(v: Dict) -> Dict:
+        m = v.get("updated_minus") if isinstance(v.get("updated_minus"), dict) else None
+        return {**{k: _num(v.get(k)) for k in ("miou", "std", "agree", "changed_share", "found", "right")},
+                "updated_minus": {"value": _num(m.get("mean_diff")), "ci": (m.get("aoi") or {}).get("ci")} if m else None}
+
+    return {lv: {scope: {"n": t.get("n"), "maps": {k: one(v) for k, v in t["maps"].items()}} for scope, t in scopes.items()}
+            for lv, scopes in d["summary"].items()}
+
+
+def _cloudy(d: Dict) -> Dict:
+    """The gain of the fill over the Gaussian fill at the study's 25% cloud, for one share of cloud on the other dates."""
+    return {"level": "headline_25", "gain": _gain(d["summary"]["headline_25"]["fills"]["regression"]["gain"])}
+
+
+def _expect(d: Dict) -> Dict:
+    """{level: {scope: how far the foretold PSNR lies from the measured one}}; scopes as in _map. `lower` is by how much the
+    measured value falls short on average, `guess` the miss of guessing the mean of the other sites. Under `scenes`, for
+    the plot: both values of every scene, filled from all its other dates."""
+    def one(v: Dict) -> Dict:
+        return {"n": v.get("n"), "measured": _num(v.get("measured")), "miss": _num(v["miss"].get("mean")), "lower": _num(v["bias"].get("mean")),
+                "n_within": round(v["within"] * v["n"]), "margin": _num(v.get("margin")), "guess": _num(v.get("guess"))}
+
+    out = {lv: {scope: one(v) for scope, v in scopes.items()} for lv, scopes in d["summary"].items()}
+    for r in d.get("rows") or []:
+        if r.get("scope") == "all" and "all" in out.get(r.get("level"), {}) and _num(r.get("expected")) is not None and _num(r.get("psnr")) is not None:
+            out[r["level"]]["all"].setdefault("scenes", []).append({"aoi": r["aoi"], "date": r["date"], "expected": r["expected"], "measured": r["psnr"]})
+    return out
+
+
+def _near(d: Dict) -> Dict:
+    """{level: what an image of the same days adds to the fill from the other dates}: over the whole gap (`gain`), where that
+    image shows the ground (`gain_shown`), and there if it is only pasted in (`copied`). `n_within` of the scenes the fill
+    foretold within the margin, `miss` dB off on average."""
+    from fusion.multidate import MARGIN_DB
+
+    out = {}
+    for lv, t in d["summary"].items():
+        f, rows = t["fills"]["far_near"], [r for r in d.get("rows") or [] if r.get("level") == lv and r.get("fill") == "far_near"]
+        told = [abs(r["expected"] - r["psnr"]) for r in rows if _num(r.get("expected")) is not None and _num(r.get("psnr")) is not None]
+        out[lv] = {"n": t.get("n"), "shown": _num(t.get("shown")), "scenes_ahead": f["lead"].get("better"), "gain": _gain(f["lead"]),
+                   "gain_shown": _gain(f["lead_shown"]), "copied": _gain(t["fills"]["copied"]["lead_shown"]), "measured": _num(f.get("psnr")),
+                   "miss": _num(f.get("told_off_by")), "margin": MARGIN_DB, "n_within": sum(x <= MARGIN_DB for x in told) if told else None}
+    return out
+
+
+def _across(d: Dict) -> Dict:
+    """{level: [{from, to, gain, scenes_ahead}]}, by the days between the two images (the least and the most of each group)."""
+    return {lv: [{"from": min(b["days"]), "to": max(b["days"]), "gain": _gain(b), "scenes_ahead": b.get("better")} for b in t.get("by_days") or []]
+            for lv, t in d["summary"].items()}
+
+
+def _several(d: Dict) -> Dict:
+    """{level: by how much the fill from all images of the same days leads the one from the clearest alone}; `images_ahead`
+    counts the images that gain, on average over their clouds."""
+    return {lv: {"images": len(t["images"]), "places": len({i["aoi"] for i in t["images"]}), "lead": _num(t.get("lead")),
+                 "images_ahead": sum((_num(i.get("lead")) or 0) > 0 for i in t["images"])} for lv, t in d["summary"].items()}
+
+
+def _claims(d: Dict) -> Dict:
+    """{id: difference, interval over sites, verdict}"""
+    return {r["id"]: {"value": _num(r.get("mean_diff")), "ci": [_num(x) for x in r["aoi_ci"]], "verdict": r["verdict"], "n": r.get("n"),
+                      "n_sites": r.get("n_sites"), "sites_ahead": r.get("sites_ahead")} for v in d["families"].values() for r in v}
+
+
+PARSE = {"fill": _fill, NO_FRAME: _fill, "real": _real, "landcover": _landcover, "change": _change, "map": _map, "expect": _expect,
+         "near": _near, "near_across": _across, "several": _several, "claims": _claims,
+         **{f"cloudy_{lv}": _cloudy for lv in CLOUDY}}
+
+
+def collect(cfg: WebConfig) -> Optional[Dict[str, Any]]:
+    """The multi-date block, or None when nothing has been scored yet."""
+    parts = tuple(FILES)
+    out: Dict[str, Any] = {p: None for p in parts}
+    errors, missing = [], []
+    for p in parts:
+        path = _path(cfg, p)
+        rel = os.path.relpath(path, cfg.root).replace(os.sep, "/")
+        if not os.path.isfile(path):
+            missing.append(rel)
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+            if d.get("split") != "val":
+                raise ValueError("not a validation file")
+            out[p] = PARSE[p](d)
+        except Exception as exc:  # a broken file drops its part, never the page
+            errors.append({"file": rel, "error": f"{type(exc).__name__}: {exc}"[:200]})
+    if all(out[p] is None for p in parts) and not errors:
+        return None
+    cloudy = {lv: out.pop(f"cloudy_{lv}") for lv in CLOUDY}
+    return {**out, "cloudy": {lv: x for lv, x in cloudy.items() if x} or None, "note": NOTE, "errors": errors, "missing": missing}

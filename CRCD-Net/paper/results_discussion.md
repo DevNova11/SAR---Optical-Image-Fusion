@@ -1,7 +1,7 @@
 # Results and discussion (draft)
 
 > Written 2026-12-05, after the one Phase 5 test run. Every number is copied from `docs/claims.md`: sections A–D (val
-> and LORO), P (test, pre-registered), P.1 (test, post hoc), Q (LORO vs val, post hoc), Q.1 (exploratory), Q.2 (LORO seed, post hoc), Q.3 (landscape-type folds, post hoc) and S (a post-hoc search for a better fill). Verdict words (real, suggestive, noise, negligible) follow
+> and LORO), P (test, pre-registered), P.1 (test, post hoc), Q (LORO vs val, post hoc), Q.1 (exploratory), Q.2 (LORO seed, post hoc), Q.3 (landscape-type folds, post hoc), S (a post-hoc search for a better fill), U (a fill from other dates, post hoc), V and X (where a place changed, post hoc). Verdict words (real, suggestive, noise, negligible) follow
 > the rule in `docs/claims.md`. Land-cover and change scores are agreement with Dynamic World (DW), not accuracy.
 > Reconstruction is scored on synthetic clouds over cloud-free scenes. Setting unless stated: 25 % cloud, hidden pixels.
 
@@ -17,7 +17,9 @@ difference. A better fill transfers only partly to land cover: about +0.05 mIoU 
 of region. Change-detection F1 rises by 0.01 to 0.03, but no change claim is real over all AOIs of either split. SAR is what keeps
 cloudy land cover usable (removing it costs a classifier 0.25 to 0.28 mIoU), and losing the current SAR image is the
 worst failure we found. Nine of eleven pre-registered predictions held on test. The two that failed predicted that the
-fill gain would vanish without SAR and that the land-cover gain would be real for at most one seed.
+fill gain would vanish without SAR and that the land-cover gain would be real for at most one seed. After the test run
+we also tried what a single-date network cannot do: a regression on other dates of the same place, with no trained
+weights, comes 5.9 dB closer than the network on validation (4.1 dB under real clouds). It was never scored on test.
 
 ## 1. Results
 
@@ -141,6 +143,62 @@ fill gain would vanish without SAR and that the land-cover gain would be real fo
   only. Both recipes are well below the Gaussian fill on those dunes when the region is held out (−1.8 dB for v2,
   −2.9 dB for Stage A): neither should be used on dunes it was not trained on.
 
+### 1.8 Post hoc: a fill from other dates (val only; never scored on test)
+Everything above fills a gap from one date. Reviews of the field list methods that borrow from other dates as a class of
+their own [Shen2015], and multitemporal cloud removal has its own benchmark [Ebel2022]; we had left them out. After the
+test run we added a simple one. Inside each scene, a ridge regression learns on the visible ground how the image follows
+from the other dates of the place and from the current radar image, and is then applied under the cloud. It has no
+trained weights and nothing carries over between sites. It uses more information than the network, so this is not a
+comparison of models on equal terms. All rows are claims U: 24 val scenes, 6 AOIs, families formed after the results
+were known.
+- **It is far ahead.** Against the Gaussian fill it gains +6.60 dB [+4.51, +8.66], and against the Stage A model
+  +5.92 dB [+3.81, +7.79] (both real; U1, U2). With earlier dates only, as on the day itself, the gain over the Gaussian
+  fill is +5.95 dB (real, 18 scenes; U3).
+- **It holds under real clouds:** +4.81 dB over the Gaussian fill and +4.11 dB over the Stage A model on the 24 real
+  cloudy scenes (both real; U7).
+- **It lives on the other dates.** If they are cloudy too, +5.55 dB remain with 25 % of each hidden and +3.27 dB with
+  60 % (real; U4). Current radar adds only +0.16 dB (real; U5), so with other dates at hand the radar image matters far
+  less than it does to the network.
+- **An image of the same days is worth most.** One taken 2 to 10 days away brings the fill +3.04 dB closer where it
+  shows the ground, though it is partly cloudy itself (real; U9). Pasted in as it is, it is 4.39 dB worse than the
+  fill without it (U10): light, haze and water change within days. From 75 days on, one more image adds 0.1 to 0.2 dB.
+- **It can say how good it is.** From its misfit on the visible ground it tells its own PSNR to 1.0 dB on average under
+  a drawn 25 % cloud. Under real clouds this cannot be checked.
+- **Land cover gains with it.** The map after this fill beats the map with the gap left open by +0.244 mIoU with a
+  class-balanced classifier and by +0.191 with the classifier used above (both real; U12). Under real clouds the leads
+  are +0.277 and +0.161, but on 4 of 6 AOIs only (suggestive; U13).
+- **For a map, old maps are the better start.** Dynamic World's maps of the other dates, corrected by today's radar and
+  the filled image, agree better with Dynamic World's map of the day than the map after the fill does: +0.110 mIoU, and
+  +0.193 under real clouds (both real; U14). Against the old maps alone the correction helps only where no later date
+  exists (+0.070, real; U16); otherwise it is negligible (U15). Input and reference are the same product here, so part
+  of this lead is Dynamic World agreeing with itself.
+- **It is no tool for finding change.** Only 24 % of the new built-up pixels under a cloud are found, against 62 % on the
+  true image; the other dates show the ground as it was.
+
+### 1.9 Post hoc: where a place changed, and since when (val and held-out regions; never scored on test)
+Section 1.4 compares two dates under cloud. For cloud-free series the web app also names the places that changed, until
+December by hand-set thresholds on NDVI and radar that nobody had checked. We measured those, and put a statistical
+reading in their place. For every pixel it weighs "one class on all dates" against "another class from some date on",
+using the classifier's probabilities on every date, averages that over 20 m, adds how far the optical and the radar image
+moved, and turns the sum into a likelihood with four numbers fitted on the 25 training AOIs. It is compared with Dynamic
+World: did its class change too between the first and the last date, on pixels where it is sure of both? Numbers are
+those of the reading in use since 30 December (claims V and X); 6 val AOIs, 5 of them with change.
+- **The hand-set rules were mostly wrong.** Of the ground they marked, 15 % had changed, and 13 % of their hotspots
+  hold up.
+- **The new reading is right far more often, and shows less.** At a likelihood of 30 % or more, 74 % of the pixels shown
+  had changed and 78 % of the hotspots hold up. Average precision rises by +0.268 [+0.121, +0.472] over the rules (real).
+  It finds 27 % of all change; the rules found 42 %, by marking 15 % of every AOI. Against simply comparing two trained
+  class maps the gain is noise (+0.029).
+- **More dates tell when, not where.** Reading all dates does not rank change better than the first and the last alone
+  (−0.010, noise). They give the date: 90 % of the pixels shown agree with Dynamic World on the first date with the new
+  class.
+- **In a new region it is right less often:** 45 % on the training AOIs, each read by networks trained without its region.
+  New built-up ground is right in 63 % of the pixels, swaps between farmland and forest in 28 %; without the swaps it is
+  61 %.
+- **Two training recipes averaged read change better than one** on val (74 % right against 64 %; average precision +0.028
+  [+0.012, +0.041]), by terms written down before. Most of the ten points come from one AOI with few pixels to judge, and
+  in held-out regions it is a draw.
+
 ## 2. Discussion
 
 **What the evidence supports.** A small SAR–optical fusion network gives a consistent reconstruction gain over a
@@ -209,10 +267,15 @@ comes to depend on them (−0.139 on val and −0.165 on test without a fill; B6
 classifier trained for it.
 
 **Practical reading.** For mapping under cloud with these models:
-- use a fusion fill rather than a Gaussian fill when the current SAR image is available;
+- where other clear images of the place exist, use them first: on val that is worth 6.6 dB over the Gaussian fill, where
+  the fusion fill is worth 0.7 dB, and it is the only fill after which land cover was clearly better than with the gap
+  left open (section 1.8; post hoc, val only);
+- without them, use a fusion fill rather than a Gaussian fill when the current SAR image is available;
 - prefer SAR-aware classifiers and multi-date context, which move land cover more than the choice of fill;
-- fall back to a Gaussian fill when the current SAR image is missing. A model trained with radar dropout (v2, 1.7)
-  stays above the Gaussian fill there on val (+0.29 and +0.25 dB), but that is post hoc, two seeds, val only.
+- to find change in clear images, weigh the class probabilities of all dates rather than thresholds on an index, and take
+  the result as places to look at, not as an amount of change (section 1.9; post hoc);
+- fall back to a Gaussian fill when the current SAR image is missing. A model trained with radar dropout (v2, section
+  1.7) stays above the Gaussian fill there on val (+0.29 and +0.25 dB), but that is post hoc, two seeds, val only.
 
 **Threats to validity** are listed in the Limitations section:
 - weak DW labels (especially bare vs built in desert cities, and `kutch_flats`, where 55 % of test pixels fall below DW's
@@ -228,7 +291,10 @@ PSNR, confirmed on a pre-registered test split and, post hoc, on real clouds ove
 that gain does not reach land-cover maps or change
 detection. SAR availability, not reconstruction quality, decides how usable cloudy scenes are. The out-of-region gap
 (+0.19 dB in LORO vs +0.7 dB on val and test) is a training-coverage effect: on identical pixels, a model that saw no
-AOI from the target region gains about 0.2 dB less (post hoc; averaged over three LORO seeds). Which regions or
+AOI from the target region gains about 0.2 dB less (post hoc; averaged over three LORO seeds). The larger lesson came
+after the test run: a plain regression on other dates of the same place, which needs no training, fills the same gaps
+5.9 dB better than the network on validation, so a single-date network is mainly of use where such dates are missing.
+This still needs a clean test. Which regions or
 landscape types close that gap is the main question for follow-up work. A first exploratory check leaned towards
 landscape similarity, and folds held out by landscape type do not settle it: on 7 unseen AOIs, losing the landscape
 type and losing the region cost about the same (difference +0.17 dB, noise; water alone +0.39 dB on 3 AOIs).

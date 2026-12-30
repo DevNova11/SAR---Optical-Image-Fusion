@@ -2,7 +2,7 @@
 // served by Flask next to the built app in production.
 
 export type Split = 'train' | 'val' | 'unassigned' | 'live'
-export type MethodId = 'baseline' | 'fusion' | 'cloud_aware'
+export type MethodId = 'multidate' | 'baseline' | 'fusion' | 'cloud_aware' | 'updated'
 export type LayerId = 's2_rgb' | 's2_nir' | 's1_false' | 'dw_labels'
 export type Bounds = [number, number, number, number] // south, west, north, east
 
@@ -37,6 +37,9 @@ export interface LiveLimits {
   disclaimer: string
   /** Real-cloud search of a pulled area (added 2026-12-21): window length in days, pairs per search. */
   real?: { min_days: number; max_days: number; pairs: { min: number; max: number; default: number } }
+  /** The newest cloudy image of a pulled area: how many days back it looks, the share under cloud it accepts, and how many
+   *  days to either side the images lie that come with it. */
+  newest?: { days: number; cover: [number, number]; near_days?: number }
 }
 
 /** [west, south, east, north] in degrees */
@@ -58,10 +61,12 @@ export interface LiveRealRequest {
 
 export interface LiveJob {
   id: string
-  /** 'pull': dates downloaded; 'realclouds': one window searched for real cloudy dates (absent before 2026-12-21). */
-  kind?: 'pull' | 'realclouds'
-  /** realclouds: the cloudy dates exported, each with a clear reference (open them in the Explorer's real mode). */
-  result?: { pairs: string[] } | null
+  /** 'pull': dates downloaded; 'realclouds': one window searched for real cloudy dates (absent before 2026-12-21);
+   *  'newest': the newest image with a cloud worth filling. */
+  kind?: 'pull' | 'realclouds' | 'newest'
+  /** The searches: the cloudy dates exported (they open in the Explorer's real mode); newest: the images of the same days
+   *  that came with it, and the newer images left out. */
+  result?: { pairs: string[]; near?: NearImage[]; passed_over?: { t: string; why: string }[] } | null
   aoi: string
   bbox: BBox
   dates: string[]
@@ -92,8 +97,9 @@ export interface CkptGroup {
   default: string | null
   options: CkptOption[]
   env_var: string
-  /** Why this is the default: the preference order, program M's kept v2, or an env var on this machine. */
-  default_source?: 'discovered' | 'program_m' | 'env' | null
+  /** Why this is the default: the preference order, program M's kept v2, the classifier that agrees best after the
+   *  multi-date fill (section T), or an env var on this machine. */
+  default_source?: 'discovered' | 'program_m' | 'section_t' | 'env' | null
 }
 
 export interface Meta {
@@ -101,6 +107,8 @@ export interface Meta {
   methods: { id: MethodId; label: string }[]
   layers: { id: LayerId; label: string }[]
   change_types: { type: string; label: string; color: string }[]
+  /** The steps of the doubt pictures: how likely the class put down is wrong. */
+  doubt?: { label: string; color: string }[]
   counts: Counts
   checkpoints: { fusion: CkptGroup; classifier: CkptGroup }
   cloud: { min: number; max: number; default: number; step: number }
@@ -125,11 +133,22 @@ export interface MethodResult {
   label: string
   status: 'ok' | 'unavailable' | 'error'
   message: string
-  classifier: 'trained' | 'rule' | null
+  classifier: 'trained' | 'rule' | 'old maps' | null
   ckpt: string | null
   seconds: number | null
-  images: { filled?: string; landcover?: string; agreement?: string }
+  images: { filled?: string; landcover?: string; agreement?: string; doubt?: string }
   scores: MethodScores
+  /** The part of the hidden ground the land-cover map is sure of (likelihood of `from` or more that Dynamic World agrees),
+   *  and how often Dynamic World did agree there and on the rest. Absent where it was not measured or did not hold up. */
+  sure?: { from: number; share: number; agrees: number | null; rest_agrees: number | null } | null
+  /** Multi-date fill and updated map: the other dates they were built from, nearest first. */
+  refs?: string[] | null
+  /** Multi-date fill only: the images of the same days it was given, the clearest first. */
+  near?: string[] | null
+  /** Multi-date fill only: the share of the hidden pixels that at least one of them shows. */
+  covered?: number | null
+  /** Multi-date fill only: the PSNR it expects, told from the visible ground alone, and how far off nine in ten are. */
+  expected?: { psnr: number; margin: number } | null
 }
 
 export interface CompareRequest {
@@ -156,7 +175,7 @@ export interface CompareResult {
     cloud?: number
     seed?: number
     mode?: 'real'
-    /** Real comparisons: the clear acquisition the fill is scored against. */
+    /** Real comparisons: the clear acquisition the fill is scored against; null when none was taken near the cloudy date. */
     t_ref?: string | null
     methods: MethodId[]
     fusion_ckpt: string | null
@@ -170,7 +189,8 @@ export interface CompareResult {
     valid_fraction: number
     has_labels: boolean
   }
-  reference: { true_optical: string; input_cloudy: string; cloud_mask: string; labels?: string }
+  /** true_optical is absent for a real cloud without a clear image near it. */
+  reference: { true_optical?: string; input_cloudy: string; cloud_mask: string; labels?: string }
   methods: MethodResult[]
   label_fractions_hidden: Record<string, number> | null
   /** Real comparisons only. */
@@ -180,10 +200,19 @@ export interface CompareResult {
   cached: boolean
 }
 
-/** One real cloudy acquisition with an exported clear reference (data/real_clouds/, validation sites). */
+/** An image taken a few days from a cloudy one, and the share of it under cloud or shadow. */
+export interface NearImage {
+  t: string
+  hide: number
+}
+
+/** One real cloudy acquisition, with an exported clear reference (the study's 24 always have one). */
 export interface RealPair {
   t: string
+  /** null: a live area's newest image. Every image of its days goes into the fill, so there is none to score it against. */
   t_ref: string | null
+  /** Those images, the clearest first; empty for a scene with a reference. */
+  near?: NearImage[]
   /** t_ref - t in days (negative: the clear image is earlier). */
   gap_days: number | null
   /** Share of the scene under cloud or shadow, and its two parts. */
@@ -204,6 +233,9 @@ export interface RealInfo {
   margin_share_hidden?: number
   /** PSNR between the two dates on the pixels the cloud left visible: how far apart the dates are anyway. */
   visible_floor_psnr: number | null
+  /** The images of the same days, with the share of the hidden ground each shows, and what they show together. */
+  near?: (NearImage & { shows: number })[]
+  near_shown?: number | null
 }
 
 export interface RealCompareRequest {
@@ -235,7 +267,8 @@ export interface ChangeResult {
   fractions: { t1: (number | null)[]; t2: (number | null)[] }
   transitions: number[][]
   changed_fraction: number
-  by_type: Record<ChangeType, number>
+  /** share of the ground; a forest that became urban counts twice, `other` is what is none of the three */
+  by_type: Record<ChangeType | 'other', number>
   top_changes: { from: string; to: string; fraction: number }[]
   /** From the source GeoTIFF's grid (null for a geographic CRS); absent for results cached before 2026-12-21. */
   pixel_area_m2?: number | null
@@ -273,45 +306,11 @@ export interface BaselineResult {
   cached: boolean
 }
 
-// ---------------------------------------------------------------- the August 7-stage ablation (on a cached screening)
-export interface AblationStage {
-  stage: number
-  id: string
-  name: string
-  what: string
-  dates: number
-  changed_pixels: number | null
-  changed_fraction: number | null
-  changed_area_km2: number | null
-  valid_pixels: number | null
-  seconds: number | null
-  extra: { label: string; value: number | string | null; kind?: 'pct' }[]
-}
-
-export interface AblationResult {
-  key: string
-  version: number
-  settings: { aoi: string; split: Split; dates: string[] }
-  pair: [string, string]
-  provenance_key: string
-  baseline_key: string
-  stages: AblationStage[]
-  elapsed: number
-  disclaimer: string
-  cached: boolean
-}
-
-// ---------------------------------------------------------------- provenance (rule-based screening, not evaluated)
-export type ProvMapId = 'transition' | 'persistence' | 'evidence' | 'confidence' | 'priority'
-export type ProvFrameImage = 'optical' | 'sar' | 'fused' | 'w_sar' | 'landcover'
-
-/** A cached run that opens at once (GET /provenance/runs, newest first). */
-export interface SavedProvRun {
-  aoi: string
-  split: Split
-  dates: string[]
-  created: string | null
-}
+// ---------------------------------------------------------------- provenance: where a site changed over its dates
+/** From which likelihood on a pixel is shown: 15%, 30% or 50%. */
+export type ProvBarId = 'more' | 'balanced' | 'surer'
+export type ProvMapId = 'likelihood' | 'kind' | 'since'
+export type ProvFrameImage = 'optical' | 'sar' | 'landcover'
 
 export interface LegendEntry {
   id: string
@@ -323,74 +322,137 @@ export interface ProvFrame {
   index: number
   date: string
   images: Record<ProvFrameImage, string>
-  w_sar_mean: number | null
-  w_opt_mean: number | null
   class_fractions: number[]
 }
 
 export interface Hotspot {
   rank: number
-  hotspot_id: string
-  centroid_rc: [number, number]
   /** min row, min col, max row, max col (inclusive), in pixels of the site grid. */
   bounding_box: [number, number, number, number]
+  centre: [number, number]
+  /** longitude, latitude of the centre; null without a georeferenced file */
+  lonlat: [number, number] | null
   area_pixels: number
   area_hectares: number
-  area_km2: number
+  /** mean over its pixels, 0 to 1 */
+  likelihood: number
+  /** the sum over its pixels: how much of it probably changed */
+  expected_hectares: number
+  /** an id of `legends.kind` */
+  kind: string
   previous_class: string
   current_class: string
-  transition: string
-  transition_category: string
-  first_detected: string
-  last_confirmed: string
-  observations: number
-  persistence_score: number
-  persistence_level: string
-  change_magnitude: number
-  sar_evidence: number
-  optical_evidence: number
-  sensor_agreement: number
-  sensor_attribution: string
-  confidence: number
-  confidence_level: string
-  priority_score: number
-  priority_level: string
-  trajectory: string[]
-  first_detected_interpolated: boolean
+  /** of its pixels that switched class, the share with exactly this change */
+  same_kind: number
+  first_seen: string
+  last_before: string
+  /** how far the image moved here, in units of what is usual for the scene */
+  optical: number
+  radar: number
+  /** Dynamic World's word on it: of its pixels the share it is sure of on both dates, and of those the share that changed
+   *  there too; null without its labels */
+  dw: { sure: number; changed: number | null } | null
+  /** per date the class with the highest mean probability over the hotspot */
+  trajectory: { class: string; probability: number }[]
+}
+
+export interface ProvBar {
+  from: number
+  maps: Record<ProvMapId, string>
+  map_shares: Record<ProvMapId, { id: string; pixels: number; fraction: number }[]>
+  shown_fraction: number
+  shown_hectares: number
+  /** ground left out as a swap between farmland and forest that would be shown if those counted; null where they do */
+  aside_fraction: number | null
+  /** on this site: of the pixels shown the share that changed for Dynamic World too, of all that changed there the share
+   *  shown, and the same without swaps between farmland and forest; null without its labels, or with too few pixels to tell */
+  agreement: { right: number | null; found: number | null; found_rest: number | null } | null
+  hotspots: Hotspot[]
+  hotspots_total: number
 }
 
 export interface ProvenanceResult {
   key: string
   version: number
   created: string
-  settings: { aoi: string; split: Split; dates: string[] }
+  settings: { aoi: string; split: Split; dates: string[]; /** false: without those between farmland and forest */ swaps: boolean; classifier_ckpt: string | null }
   shape: [number, number]
   pixel_size_m: number
   classes: string[]
   frames: ProvFrame[]
-  maps: Record<ProvMapId, string>
-  map_shares: Record<ProvMapId, { id: string; pixels: number; fraction: number }[]>
-  changed_fraction: number
-  moved_fraction: number
+  bars: Record<ProvBarId, ProvBar>
   legends: Record<ProvMapId, LegendEntry[]>
-  metrics: {
-    total_observations?: number
-    real_observation_dates?: string[]
-    interpolated_observation_dates?: string[]
-    total_area_hectares?: number
-    changed_area_hectares?: number
-    change_percentage?: number
-    total_hotspots?: number
-  }
-  transition_groups: Record<string, { pixels: number; fraction: number }>
-  confidence_breakdown: Record<string, number>
-  priority_summary: Record<string, number>
-  hotspots: Hotspot[]
-  hotspots_total: number
-  engine: { classifier: string; fusion: string; evaluated: false }
+  files: { geotiff: boolean; geojson: boolean }
+  classifier: string
+  /** a second recipe read together with it, each counting half */
+  second?: string | null
+  /** how many networks were averaged */
+  runs: number
   elapsed: number
-  disclaimer: string
+  note: string
   cached: boolean
+}
+
+/** How often a way of flagging change is right, against Dynamic World on the validation sites. */
+export interface ProvScore {
+  share_of_site: number | null
+  /** of the flagged pixels, the share that changed for Dynamic World too */
+  right: number | null
+  /** of all pixels that changed for Dynamic World, the share that is flagged */
+  found: number | null
+  f1: number | null
+  hotspots: number | null
+  held: number | null
+  judged: number | null
+  same_date: number | null
+  class_right: number | null
+}
+
+export type ProvElsewhere = Pick<ProvScore, 'right' | 'found' | 'held'>
+
+/** What was measured for one way of reading: with or without the swaps between farmland and forest. */
+export interface ProvRecord {
+  bars: Record<ProvBarId, ProvScore & { from: number; color: string }>
+  /** site by site: the share that changed for Dynamic World, then what each setting (and the rules) made of it */
+  places: ({ aoi: string; changed: number } & Record<ProvBarId | 'rules', { right: number | null; found: number | null }>)[]
+  said_and_true: { from: number; pixels: number; changed: number | null }[]
+  /** of what changed for Dynamic World, the share that only swapped between farmland and forest; and at each setting the
+   *  share shown of all the rest, a mean of `sites`, and of those swaps */
+  beyond_swaps: { swaps: number | null; sites: number; found: Record<ProvBarId, number | null>; found_swaps: Record<ProvBarId, number | null> } | null
+  /** the same sites read with only their first and last date */
+  two_dates: Pick<ProvRecord, 'bars' | 'places' | 'said_and_true' | 'beyond_swaps'> | null
+  /** the training sites, each read by a network that never saw its region */
+  new_region: { sites: number; sites_with_change: number; bars: Record<ProvBarId, ProvElsewhere>; rules: ProvElsewhere } | null
+}
+
+type KindShare = { share: number | null; /** with enough such pixels to tell */ sites: number }
+
+/** By kind of change, at the training sites read by networks that never saw their region. */
+export interface ProvKinds {
+  sites: number
+  /** labelled pixels of a kind a site needs */
+  least: number
+  rows: { id: string; label: string; bars: Record<ProvBarId, { right: KindShare; found: KindShare }> }[]
+}
+
+/** GET /ablation: the measured numbers behind the Provenance page (docs/experiments.md sections V, X.3 and AB). */
+export interface ProvMeasured extends ProvRecord {
+  classifier: string
+  second?: string | null
+  runs: number
+  sites: number
+  sites_with_change: number
+  /** the average precision of a guess: the share that changed */
+  chance: number
+  steps: { id: string; name: string; what: string; ap: number | null; right_at_a_quarter: number | null }[]
+  rules: ProvScore
+  /** the classifier's maps of the first and the last date, simply compared */
+  maps: ProvScore
+  /** the reading that leaves out swaps between farmland and forest */
+  apart: ProvRecord | null
+  kinds: ProvKinds | null
+  claims: { id: string; name: string; metric: string; mean_diff: number; verdict: Verdict; aoi_ci: [number, number]; sites_ahead: number; n_sites: number }[]
+  note: string
 }
 
 export interface FillMetrics {
@@ -522,6 +584,8 @@ export interface ResultsPayload {
   robustness?: Robustness | null
   /** Program M, the post-hoc search for a better fill recipe (backend/web/program_m.py); null before it decided. */
   program_m?: ProgramM | null
+  /** The multi-date fill, made after the study (backend/web/multidate.py); null before it was scored. */
+  multidate?: Multidate | null
   levels: string[]
   disclaimer: string
 }
@@ -581,6 +645,105 @@ export interface ProgramM {
   errors: { file: string; error: string }[]
   missing: string[]
   note?: string
+}
+
+/** A mean gain in dB with its 95% interval over sites, and how many sites gain. */
+export interface SiteGain {
+  value: number | null
+  ci: [number | null, number | null] | null
+  n: number | null
+  n_sites: number
+  sites_ahead: number
+}
+
+/** One way of filling, scored against the Gaussian fill on the same scenes and clouds. */
+export interface MultidateRow {
+  id: string
+  psnr: number | null
+  ssim: number | null
+  gain: SiteGain
+  over_study: SiteGain | null
+  /** gain on hidden pixels whose Dynamic World class differs from the nearest other date, and on the others */
+  changed: number | null
+  same: number | null
+  scenes_ahead: number | null
+}
+
+/** One way to a land-cover map under the cloud, scored on the hidden pixels against Dynamic World. */
+export interface MapScore {
+  miou: number | null
+  std: number | null
+  agree: number | null
+  /** share of the scored pixels whose class differs from the nearest other date, how much of that the map finds, and how
+   *  much of what it calls changed is right */
+  changed_share: number | null
+  found: number | null
+  right: number | null
+  /** the updated map's lead over this one, with the interval over sites */
+  updated_minus: { value: number | null; ci: [number, number] | null } | null
+}
+
+/** The multi-date fill's saved scores: post hoc, validation sites only. A part that was not scored is null. */
+export interface ExpectScore {
+  n: number
+  /** mean measured PSNR, and how far below the foretold one it lies on average (negative: above) */
+  measured: number | null
+  lower: number | null
+  /** mean distance between the two, how many scenes lie within `margin`, and the distance when guessing the other sites' mean */
+  miss: number | null
+  n_within: number
+  margin: number | null
+  guess: number | null
+  /** both values of every scene (only where every other date was used) */
+  scenes?: { aoi: string; date: string; expected: number; measured: number }[]
+}
+
+/** The multi-date fill with an image of the same days, against the same fill without it. */
+export interface NearScore {
+  n: number | null
+  /** share of the hidden ground that image shows on average; the gain over the whole gap, and there */
+  shown: number | null
+  gain: SiteGain
+  gain_shown: SiteGain
+  scenes_ahead: number | null
+  /** the same ground when the image is only pasted in */
+  copied: SiteGain
+  /** mean PSNR over the whole gap, how far off the foretold one is, and on how many scenes it lies within the margin */
+  measured: number | null
+  miss: number | null
+  margin: number | null
+  n_within: number | null
+}
+
+export interface Multidate {
+  fill: Record<string, { n: number | null; gaussian_psnr: number | null; gaussian_ssim: number | null; rows: MultidateRow[] }> | null
+  /** the same scores with the empty borders of the exported scenes marked as missing data */
+  fill_no_frame?: Multidate['fill']
+  real: {
+    rows: (Omit<MultidateRow, 'ssim' | 'changed' | 'same'> & { gaussian_psnr: number | null; study_psnr: number | null })[]
+    /** way of filling -> classifier -> mIoU on the hidden pixels, mean over the classifier's training runs */
+    miou: Record<string, Record<string, number>>
+  } | null
+  landcover: Record<string, Record<string, { id: string; miou: number | null; std: number | null; agree: number | null; minus_nofill: { value: number | null; ci: [number, number] | null } | null }[]>> | null
+  /** level -> classifier -> way of filling -> kind of change -> scores against Dynamic World's change, first and last date */
+  change: Record<string, Record<string, Record<string, Record<string, { precision: number | null; recall: number | null; f1: number | null }>>>> | null
+  /** level (or 'real') -> which other dates it may use -> map -> scores: older maps, the classifier's maps, and both together */
+  map?: Record<string, Partial<Record<'all' | 'past', { n: number | null; maps: Record<string, MapScore> }>>> | null
+  /** cloud on every other date -> the fill's gain at `level` cloud today */
+  cloudy?: Record<string, { level: string; gain: SiteGain }> | null
+  /** level (or 'real') -> which other dates it may use -> how far the PSNR the fill foretells lies from the measured one */
+  expect?: Record<string, Partial<Record<'all' | 'past', ExpectScore>>> | null
+  /** level -> what one more image adds, taken a few days from the day itself */
+  near?: Record<string, NearScore> | null
+  /** level -> that gain, where the added image shows the ground, by the days between the two */
+  near_across?: Record<string, { from: number; to: number; gain: SiteGain; scenes_ahead: number | null }[]> | null
+  /** level -> the lead of the fill from all images of the same days over the one from the clearest of them alone */
+  several?: Record<string, { images: number; places: number; lead: number | null; images_ahead: number }> | null
+  /** claim -> difference, interval over sites and the verdict of the study's rule */
+  claims?: Record<string, { value: number | null; ci: [number | null, number | null]; verdict: Verdict; n: number; n_sites: number; sites_ahead: number }> | null
+  note: string
+  errors: { file: string; error: string }[]
+  missing: string[]
 }
 
 /** One saved stats claim, copied as written (mean difference, cluster 95% CI, verdict). */
@@ -689,17 +852,10 @@ export const api = {
     getJSON<ChangeResult>(`/api/web/change?${new URLSearchParams(q).toString()}`, s),
   baseline: (q: { aoi: string; d1: string; d2: string }, s?: AbortSignal) =>
     getJSON<BaselineResult>(`/api/web/baseline?${new URLSearchParams(q).toString()}`, s),
-  /** 404 until the screening has run for these dates (it never starts the slow engine itself). */
-  ablation: (q: { aoi: string; dates: string[] }, s?: AbortSignal) =>
-    getJSON<AblationResult>(`/api/web/ablation?${new URLSearchParams({ aoi: q.aoi, dates: q.dates.join(',') }).toString()}`, s),
-  /** peek: the cached run, or a 404 ApiError when these dates were never run (never starts the engine). */
-  provenance: (q: { aoi: string; dates?: string[]; peek?: boolean }, s?: AbortSignal) => {
-    const p = new URLSearchParams({ aoi: q.aoi })
-    if (q.dates?.length) p.set('dates', q.dates.join(','))
-    if (q.peek) p.set('peek', '1')
-    return getJSON<ProvenanceResult>(`/api/web/provenance?${p.toString()}`, s)
-  },
-  provenanceRuns: (s?: AbortSignal) => getJSON<{ runs: SavedProvRun[] }>('/api/web/provenance/runs', s),
+  /** How often the change reading is right, and what each of its steps adds; 404 when nothing was scored. */
+  provenanceMeasured: (s?: AbortSignal) => getJSON<ProvMeasured>('/api/web/ablation', s),
+  provenance: (q: { aoi: string; dates: string[]; swaps?: boolean }, s?: AbortSignal) =>
+    getJSON<ProvenanceResult>(`/api/web/provenance?${new URLSearchParams({ aoi: q.aoi, dates: q.dates.join(','), ...(q.swaps !== undefined && { swaps: q.swaps ? '1' : '0' }) }).toString()}`, s),
   health: (s?: AbortSignal) => getJSON<{ status: string }>('/api/health', s),
   /** Start a live pull from Earth Engine (202 with the job; 409 while another pull runs). */
   liveStart: (req: LiveRequest, s?: AbortSignal) => postJSON<LiveJob>('/api/web/live', req, s),
@@ -707,9 +863,16 @@ export const api = {
   liveJobs: (s?: AbortSignal) => getJSON<{ jobs: LiveJob[] }>('/api/web/live/jobs', s),
   /** Search a pulled live area for real cloudy dates (202 with the job; 409 while another Earth Engine job runs). */
   liveRealClouds: (req: LiveRealRequest, s?: AbortSignal) => postJSON<LiveJob>('/api/web/live/realclouds', req, s),
+  /** Fetch the newest cloudy image of a pulled live area (202 with the job; 409 while another one runs). */
+  liveNewest: (aoi: string, s?: AbortSignal) => postJSON<LiveJob>('/api/web/live/newest', { aoi }, s),
 }
 
-export type RealLayerId = 'cloudy' | 'clear' | 'radar' | 'mask' | 'labels'
+export type RealLayerId = 'cloudy' | 'clear' | 'radar' | 'mask' | 'labels' | `near-${string}`
+
+/** The scene under a drawn cloud, before anything is filled. */
+export function cloudyUrl(aoi: string, date: string, cloud: number, seed: number): string {
+  return `/api/web/cloudy/${encodeURIComponent(aoi)}/${encodeURIComponent(date)}.png?cloud=${cloud}&seed=${seed}`
+}
 
 export function realLayerUrl(aoi: string, t: string, layer: RealLayerId): string {
   return `/api/web/realclouds/${encodeURIComponent(aoi)}/${encodeURIComponent(t)}/${layer}.png`

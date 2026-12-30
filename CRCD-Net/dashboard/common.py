@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import os
 import sys
 
@@ -442,6 +443,25 @@ iframe.stCustomComponentV1 {
 # --------------------------------------------------
 def render_status_pill(text: str = "System Ready") -> None:
     st.markdown(f'<div class="status-pill">{text}</div>', unsafe_allow_html=True)
+
+
+def rules_record(path: str = os.path.join(CRCD_NET_ROOT, "logs", "change_story", "val_averaged.json")) -> str:
+    """How often the hand-set rules of this console are right, and the web app's reading (three runs averaged), from the
+    saved scores (evaluation/change_story_eval.py)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            s = json.load(f)["summary"]["c06_p2_balanced"]
+        rules, now = ((s["flagged"][k]["precision"], s["hotspots"][k]["held"]) for k in ("rules", "balanced"))
+    except (OSError, KeyError, ValueError):
+        return "This console runs hand-set rules. How often they are right has not been measured here."
+    return (f"This console runs hand-set rules. On the {s['sites']} validation sites {rules[0]:.0%} of the pixels they flag and "
+            f"{rules[1]:.0%} of their hotspots changed on Dynamic World's maps too. The reading that replaced them in the web app "
+            f"reaches {now[0]:.0%} and {now[1]:.0%}. That is agreement with Dynamic World, not ground truth "
+            "(docs/experiments.md, section V).")
+
+
+def render_rules_record() -> None:
+    st.warning(rules_record(), icon=":material/rule:")
 
 
 def render_workflow_stepper(labels: list[str], current_index: int) -> None:

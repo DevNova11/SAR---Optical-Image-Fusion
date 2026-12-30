@@ -75,4 +75,9 @@ describe('WithIds', () => {
     expect([...ids].map((n) => n.textContent)).toEqual(['e01_crcdnet_v2'])
     expect(container.textContent).toBe('No fill − Fusion e01_crcdnet_v2')
   })
+  it('lets an ID break after an underscore, and leaves it as it was', () => {
+    const { container } = render(<WithIds text="c04_p2_temporal" />)
+    expect(container.querySelector('.id')!.innerHTML).toBe('c04_<wbr>p2_<wbr>temporal')
+    expect(container.textContent).toBe('c04_p2_temporal')
+  })
 })

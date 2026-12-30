@@ -11,5 +11,6 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': { target: api } } },
   preview: { host: '127.0.0.1', port: 4173, proxy: { '/api': { target: api } } },
   build: { chunkSizeWarningLimit: 1600, sourcemap: false },
-  test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
+  // style files are blank in tests, except the one that a test reads (src/styles/paper.test.ts)
+  test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], css: { include: [/paper\.css/] } },
 })

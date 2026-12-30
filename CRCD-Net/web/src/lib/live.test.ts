@@ -78,6 +78,18 @@ describe('live areas', () => {
     expect(boxProblem([10, 45, 10.03, 45.02], LIM)).toBeNull()
   })
 
+  it('keeps to one day of the year where the two dates lie whole years apart, exactly like the server', () => {
+    expect(spreadDates('2020-02-01', '2026-02-01', 4)).toEqual(['2020-02-01', '2022-02-01', '2024-02-01', '2026-02-01'])
+    expect(spreadDates('2021-12-20', '2025-12-20', 4)).toEqual(['2021-12-20', '2022-12-20', '2024-12-20', '2025-12-20'])
+    // not quite the same day: the dates between follow the first, the last one stays as it was picked
+    expect(spreadDates('2020-02-01', '2024-02-20', 3)).toEqual(['2020-02-01', '2022-02-01', '2024-02-20'])
+    expect(spreadDates('2020-12-25', '2023-01-05', 3)).toEqual(['2020-12-25', '2021-12-25', '2023-01-05'])
+    expect(spreadDates('2020-02-29', '2023-02-28', 4)).toEqual(['2020-02-29', '2021-02-28', '2022-02-28', '2023-02-28'])
+    // too few years for so many dates, or another season: evenly spaced
+    expect(spreadDates('2020-02-01', '2022-02-01', 4)).toEqual(['2020-02-01', '2020-10-02', '2021-06-02', '2022-02-01'])
+    expect(spreadDates('2020-02-01', '2024-08-01', 3)).toEqual(['2020-02-01', '2022-05-03', '2024-08-01'])
+  })
+
   it('spreads dates exactly like the server (halves to even)', () => {
     expect(spreadDates('2020-01-01', '2020-12-31', 4)).toEqual(['2020-01-01', '2020-05-02', '2020-08-31', '2020-12-31'])
     expect(spreadDates('2020-01-01', '2021-01-01', 4)).toEqual(['2020-01-01', '2020-05-02', '2020-09-01', '2021-01-01'])
@@ -90,6 +102,16 @@ describe('live areas', () => {
     expect(datesProblem('2016-01-01', '2020-01-01', 4, LIM)).toMatch(/between/)
     expect(datesProblem('2020-01-01', '2020-02-01', 4, LIM)).toMatch(/90 days/)
     expect(datesProblem('2020-01-01', '2021-01-01', 4, LIM)).toBeNull()
-    expect(defaultDates(LIM)).toEqual({ start: '2021-11-28', end: '2025-11-28' })
+    expect(defaultDates(LIM)).toEqual({ start: '2020-02-01', end: '2026-02-01' })
+    // the server allows them, and they fall on one day of the year
+    const d = defaultDates(LIM)
+    expect(datesProblem(d.start, d.end, LIM.n_dates.default, LIM)).toBeNull()
+    expect(new Set(spreadDates(d.start, d.end, LIM.n_dates.default).map((x) => x.slice(5)))).toEqual(new Set(['02-01']))
+    // before 1 February has come, the last one is a year older; and never before the first allowed date
+    expect(defaultDates({ ...LIM, latest: '2027-01-20' })).toEqual({ start: '2020-02-01', end: '2026-02-01' })
+    expect(defaultDates({ ...LIM, latest: '2022-06-01' })).toEqual({ start: '2018-02-01', end: '2022-02-01' })
+    // far in the north they are summer days
+    expect(defaultDates(LIM, 52.5)).toEqual({ start: '2020-07-01', end: '2026-07-01' })
+    expect(defaultDates({ ...LIM, latest: '2022-07-02' }, 52.5)).toEqual({ start: '2017-07-01', end: '2022-07-01' })
   })
 })

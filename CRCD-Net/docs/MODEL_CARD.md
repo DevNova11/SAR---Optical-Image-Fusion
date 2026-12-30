@@ -6,6 +6,8 @@
 
 The study's fill network as a picture: [architecture.png](architecture.png).
 
+The web app also uses two parts that came after the study and have no trained weights of their own: the **multi-date fill** and the **updated map**. They are described in section 10; sections 1 to 8 are about the study's models.
+
 ## 1. Identity
 | field | fusion gap-fillers | land-cover classifiers |
 |---|---|---|
@@ -124,6 +126,7 @@ The fusion fill beats the Gaussian fill by +0.01 to +0.03 F1 in 54 of 60 claims 
   - c09 without its fill −0.165 (real).
 - **Change F1:** the Stage A fill beats the Gaussian fill in 11 of 12 claims; none is real.
 - **Missing current SAR:** no-fill mIoU −0.356 and fill −0.89 dB (both real); the fill ends 0.11 dB below the Gaussian fill.
+- **Post hoc (2026-12-29), val only, never on test:** a fill from other dates of the same place is +5.9 dB closer than the Stage A winner under drawn clouds and +4.1 dB under real ones (section 10, claims U). It uses more information, so this is no comparison of models on equal terms.
 - **Post hoc (2026-12-05), not pre-registered:** a second test AOI overlaps val (Bailadila, section 6). Without it the result is the same 9 of 11. Without both overlapping AOIs it is 8 of 11: T9 (c09 without its fill, −0.111) is suggestive with 5 AOIs (CI [−0.147, −0.013], Holm p 0.18). The T1 gains grow to +0.79 to +0.92 dB.
 
 ## 6. Limitations and caveats
@@ -145,6 +148,7 @@ The fusion fill beats the Gaussian fill by +0.01 to +0.03 F1 in 54 of 60 claims 
   - Also: train `custom_11p0100_76p9505` and `custom_11p0104_76p9499` are 94 % the same footprint, i.e. one scene counted twice.
 - **An empty frame around every scene:** the exports hold zeros a few pixels wide at their edges, which the study counts as ground (about 1.2 % of the val pixels). It does not make the headline gain, but it did make the gain look larger at 60 % cloud than at 25 % (`docs/DATA_CARD.md`, known issue 6).
 - **One train scene with 89 % nodata:** `custom_11p0104_76p6499`, 2021-08-20. It fails `validate_export.py`'s 60 % gate but was used as exported.
+- **The fill from other dates has limits of its own** (section 10): it needs other images of the place, and it can miss what changed.
 - **Small CPU models.** The models are small and the budgets short. Stage A's short rungs favour fast learners, and the loss presets were swept on the top-3 architectures only.
 - **Better reconstruction is not better land cover.** With an untuned classifier, the Stage A fill's +0.69 dB gives +0.05–0.06 mIoU on val (1 of 3 seeds real). That gain is noise out of region (−0.007) and, once the classifier is fine-tuned on fills, suggestive on all AOIs and noise without Dubai. No fill cannot be told apart from either fill on all AOIs (suggestive advantage without Dubai). **On test** the fill helps again (+0.046 to +0.049 mIoU, real for 2 of 3 seeds) and no fill trails both fills (suggestive), so the land-cover effect holds on val and test but not in held-out regions.
 - **The LORO gain is smaller than val's.** On the **same 6 val AOIs**, LORO still gives +0.41 dB (val protocol +0.67 to +0.72); on the 25 train AOIs it gives +0.13. So of the ~0.50 dB drop, about 0.28 is same-AOI and 0.22 is the different AOI mix. One AOI, Nagarjuna Sagar (+1.86 → +0.59), makes up most of the same-AOI part; the other five average +0.45 (val) vs +0.37 (LORO). Dubai hardly changes (+0.30 → +0.27). **A post-hoc check on identical pixels (2026-12-05, `docs/claims.md` section Q) shows the same-AOI part is a model effect, not a mask effect:** on the 10 AOIs neither model trained on, this model beats the LORO fold models by +0.27 to +0.34 dB (real for seeds 0–2), while the masks change its gain by −0.11 to −0.02 dB (noise). Against a second LORO seed, trained later for the 5 folds that hold these AOIs, the margin is +0.23 to +0.30 dB, real for all 3 seeds (section Q.2). A third LORO seed for every fold (2026-12-09) came out about 0.2 dB better than the first two: averaged over the three LORO seeds the margin is +0.18 to +0.25 dB, real for all 3 seeds, so the model effect is about 0.2 dB. The LORO models fit as many AOIs (20–24 vs 21) but none from the held-out region. Expect val-sized gains in regions covered by training and LORO-sized gains (about +0.2 dB) in a new region. Models trained without a landscape type (forest, water or agriculture; post hoc, section Q.3) trail this model by about as much on 7 unseen AOIs (+0.38 dB, against +0.21 for the LORO models; their difference is noise; 3 seeds each since 2026-12-21), so a new landscape type likely costs as much as a new region; water may cost more (+0.39 dB beyond the LORO model, 3 AOIs, fragile). Only Dubai is near training data (3 km); the other five val AOIs are 61–259 km from the nearest train AOI. The earlier explanation "val AOIs neighbour training AOIs" was wrong.
@@ -179,3 +183,56 @@ The dashboard picks a model up via `CRCD_FUSION_CKPT` / `CRCD_CLASSIFIER_CKPT`, 
 | 2026-12-28 | post hoc, LORO only: v2's second out-of-region seed (−0.03 dB, noise); seed mean +0.05 dB, kept by the rule, so the web app's default fill is now v2 seed 0 (never scored on test; section 3). No number in this card changed |
 | 2026-12-28 | post hoc, val only: v2 seed 2 (descriptive, after the decision) added to section 3; its radar-missing lead over the Stage A model is smaller (+0.11 dB, noise), so that lead is established for one seed of three. No number for the Stage A model changed |
 | 2026-12-29 | post hoc, LORO only: v2's third out-of-region seed (+0.07 dB, noise; descriptive, after the decision) and the 3-against-3 comparison (+0.05 dB [−0.05, +0.23], noise) added to section 3, with a warning about untrained dunes. The decision and every Stage A number are unchanged |
+| 2026-12-29 | post hoc, val only: section 11 added for the change reading behind the web app's Provenance page (`docs/claims.md` section V), which replaces hand-set rules that had never been measured. No number for the study's models changed |
+| 2026-12-30 | post hoc, val only: the change reading uses two classifier recipes together (section 11), and section 12 describes the doubt maps (`docs/claims.md` section X). No number for the study's models changed |
+| 2026-12-29 | post hoc, val only: section 10 added for the multi-date fill and the updated map (`docs/claims.md` section U). The web app's default classifier is now `c06_p2_balanced`, picked on val (`docs/experiments.md` T.4, T.13); the study's c01 stays in its picker. No number for the study's models changed |
+
+## 10. Added after the study: the multi-date fill and the updated map
+Both came after the one test run (2026-12-29). They were scored on the 6 val AOIs only and **never on the test split**. Details: `docs/experiments.md` section T; verdicts: `docs/claims.md` section U.
+
+| field | multi-date fill | updated map |
+|---|---|---|
+| what it is | a ridge regression, fitted anew inside every scene, from the other dates and today's radar to today's image | Dynamic World's maps of the other dates, corrected by today's evidence |
+| code | `fusion/multidate.py` | `semantics/updated_map.py` |
+| trained weights | none | none of its own; it reads classifier `c06_p2_balanced` twice, at a weight of 0.1 each: on the multi-date filled image and with the gap left open |
+| inputs | the visible pixels of the day, Sentinel-1 of the day, Sentinel-2 of the place on other dates, and any images of the ten days around it | the same, and Dynamic World's maps of the other dates; a map counts less the older it is |
+| output | the 4 bands under the mask, and the PSNR it expects to reach | probabilities of the 5 classes; no image |
+| chosen on | the 25 train AOIs (kind of regression; haze step, with simulated haze and after a look at two real scenes outside the study; formula of the expected PSNR). How images of the same days are used: 4 images at 2 places, one of them the val site Dubai | the 4 selection AOIs (60 settings) |
+| scored on | 24 val scenes, drawn and real clouds | the same |
+
+**Results on val** (hidden pixels; AOI 95 % CI):
+- **Reconstruction:** +6.60 dB [+4.51, +8.66] over the Gaussian fill under a drawn 25 % cloud and +4.81 dB [+2.46, +7.95] on 24 real cloudy scenes; both real.
+- **When the other dates are cloudy too:** +5.55 dB with 25 % of each hidden, +3.27 dB with 60 %.
+- **An image 2 to 10 days away** adds +3.04 dB [+2.23, +3.94] where it shows the ground. From 75 days on, one more image adds 0.1 to 0.2 dB. All images of these days are used at once; that rests on 4 images at 2 places.
+- **Expected PSNR:** 1.04 dB off on average at 25 % cloud, within 2.5 dB on 23 of 24 scenes. Under real clouds it cannot be checked.
+- **Land cover after the fill** (c06, mIoU against Dynamic World): 0.716 against 0.472 with the gap left open, real. Under real clouds 0.660 against 0.383, **suggestive**: 4 of 6 AOIs gain, and Dubai carries much of it.
+- **Updated map:** 0.826 at 25 % cloud and 0.853 under real clouds, +0.11 and +0.19 over the map after the fill, both real. Over the old maps alone it gains only where no later date exists (+0.070 [+0.007, +0.133]).
+
+**Do not use them for:**
+- **finding change under a cloud.** The other dates show the ground as it was: 24 % of the new built-up pixels are found, against 62 % on the true image. The updated map finds 9 % of the changed ground when only earlier dates exist.
+- **places without other images.** With no other date the multi-date fill has nothing to fit.
+- **a claim of accuracy.** The updated map is scored against the product it starts from, so part of its lead is Dynamic World agreeing with itself.
+
+**Not known:** other countries, a monsoon series in which every date is cloudy, images 11 to 74 days away (3 pairs), and the test sites.
+
+## 11. Added after the study: the change reading
+It says where a place changed over its dates, since when, and how likely that is (web app, Provenance; 2026-12-29). Scored once on the 6 val AOIs, **never on the test split**. Details: `docs/experiments.md` section V; verdicts: `docs/claims.md` section V.
+
+- **What it is:** `provenance/change_story.py`. For each pixel, how much better "another class from some date on" explains the classifier's probabilities than "one class throughout", averaged over 20 m, plus how far the optical and the radar image moved in units of the scene's usual difference. A logistic function with four fixed numbers turns this into a likelihood.
+- **Fitted on:** the 25 train AOIs, each read by the leave-one-region-out classifier that never saw its region, to the question "does Dynamic World's class differ too between the first and the last date?".
+- **Read by** two recipes of the classifier since 2026-12-30: the three runs of `c06_p2_balanced` averaged as one half, `semantics/weights/soft/s1_s0.pt` as the other (the same small network, trained on all 25 train AOIs to give Dynamic World's sharpened probabilities; `semantics/train_soft.py`). Where that second file is missing, c06 reads alone, with four numbers and a record of its own.
+- **Holds for** these classifiers only. With `c01` the likelihood is too high (67% changed where it says over 80%).
+- **Results on val** (as the web app reads): average precision 0.437 against 0.168 for the hand-set rules it replaces (+0.268 [+0.121, +0.472], real). Of the pixels shown at 30% or more, 74% changed for Dynamic World too (rules: 15%); of the hotspots 78% hold up (13%). It shows 27% of what changed (42%). With the three runs of c06 alone: 0.409, 64%, 69%, 26%. Most of the ten points between 64% and 74% come from one AOI with few judged pixels (`docs/claims.md` section X).
+- **Use it for:** choosing places to look at, with the images of every date beside the claim.
+- **Do not use it for** measuring how much changed, for proving that nothing changed, or as evidence in a dispute about land. The likelihood is agreement with a pretrained model whose own labels flicker, **not ground truth**.
+- **In regions the classifiers never saw** (25 train AOIs, one run of each recipe): 45% right, 38% of the hotspots hold up, 29% found; without swaps between farmland and forest 61%, 62% and 25%. The pair is no better there than c06 alone.
+- **Not known:** other choices of dates than all of a site's or its first and last, countries other than India and the United Arab Emirates, the test sites.
+
+## 12. Added after the study: where a land-cover map is likely wrong
+The Explorer can shade the ground under the cloud by the chance that its class is wrong (2026-12-30). Read once on the 6 val AOIs, **never on the test split**. Details: `docs/experiments.md` section Z; summary: `docs/claims.md` section X.
+
+- **What it is:** `semantics/sureness.py`. The classifier's own probability for the class it puts down, turned by two numbers a way of filling into the likelihood that Dynamic World agrees. Fitted on the 25 train AOIs, each read by a network that never saw its region, for classifier `c06_p2_balanced` only.
+- **When it counts as holding** (fixed before val was read): in every tenth of likelihood with at least 2% of the hidden pixels, the share that agrees lies within 10 points of what is said.
+- **Holds** under drawn clouds after the multi-date fill (sure of 58% of the gap, 97% of that agrees), for the updated map (83%, 97%) and, just, for no fill (7%, 90%). Under real clouds for the updated map only (82%, 98%).
+- **Fails** after the Gaussian fill under any cloud, and under real clouds after the multi-date fill: there it says 75% where 55% agree. The web app shows the map only where it holds. The fusion fill shares the Gaussian fill's numbers and has none either.
+- **It does not say** how good the filled image is. A map of that was tried and not built: the tenth of the gap it trusted least held 23% of the squared error.

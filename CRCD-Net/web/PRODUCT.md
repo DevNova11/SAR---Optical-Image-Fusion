@@ -12,21 +12,21 @@ Primary: examiners and reviewers watching a live walkthrough of the CRCD-Net res
 
 ## Product Purpose
 
-CRCD-Net fills cloud gaps in Sentinel-2 optical imagery using Sentinel-1 SAR radar. It then maps five land-cover classes (Forest, Agriculture, Urban, Bare Land, Water) and how they change between dates, across 31 train/validation sites in India and the Gulf.
+CRCD-Net fills cloud gaps in Sentinel-2 optical imagery using Sentinel-1 SAR radar and, since December 2026, other images of the same place. It then maps five land-cover classes (Forest, Agriculture, Urban, Bare Land, Water) and how they change between dates, across 31 train/validation sites in India and the Gulf.
 
 The web app lets the presenter:
 - put a site on a map and show its imagery layers;
-- compare three ways of handling cloud, side by side, on one scene with a synthetic cloud or, at the 6 validation sites with exported pairs, a real cloud and its shadow: Gaussian fill, trained SAR-optical fusion fill, and the cloud-aware classifier with no fill;
+- compare five ways of handling cloud, side by side, on one scene with a synthetic cloud or, at the 6 validation sites with exported pairs, a real cloud and its shadow: the multi-date fill, the trained SAR-optical fusion fill, the Gaussian fill, the cloud-aware classifier with no fill, and the updated map (older maps, corrected);
 - show two-date land-cover change;
-- screen a site's dates for where and when change began (Provenance: hand-set rules, never evaluated);
+- show where a site changed over many dates, since when and how likely that is, with the measured record beside it (Provenance);
 - show the evaluated validation results;
-- pull Sentinel-1, Sentinel-2 and Dynamic World for any box on Earth (Any area: outside the study, an illustration only).
+- pull Sentinel-1, Sentinel-2 and Dynamic World for any box on Earth, and fill the clouds of its newest image (Any area: outside the study, an illustration only).
 
 Success: an examiner leaves understanding the mechanism and what the evidence does and does not show.
 
 ## Positioning
 
-An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware baseline. The test split is frozen, the statistics are per site, and every result is reported, including the negative ones (for example, a better fill does not give clearly closer agreement with Dynamic World than the no-fill classifier).
+An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware baseline. The test split is frozen, the statistics are per site, and every result is reported, including the negative ones (for example, the network's better fill does not give clearly closer agreement with Dynamic World than the no-fill classifier). What came after the test run (the multi-date fill, the updated map, the likelihood of a change) is shown as such: validation sites only, no test score.
 
 ## Operating Context
 
@@ -36,11 +36,11 @@ An honest evaluation of SAR-optical gap filling against a no-fill, cloud-aware b
 
 ## Capabilities and Constraints
 
-- **Views:** Home (one real cloudy scene as cloud, radar, fill and clear day; what the evidence shows, with intervals; a map of the sites), Explorer (imagery layers, then the ways of handling a gap side by side), Change (two dates), Provenance (many dates, rule-based), Evaluation (validation split, per cloud level, PSNR, SSIM and composite SSIM; the harder checks), Any area (Earth Engine pulls outside the study).
-- **Clouds are synthetic, or real at 6 validation sites.** A real cloud is scored against the nearest clear date (2 to 10 days away), so compare methods, not absolute numbers. Land-cover scores are agreement with Dynamic World weak labels from a pretrained model, not ground truth.
+- **Views:** Home (one real cloudy scene under a divider, beside its radar, both fills and a clear day; what the evidence shows, with intervals; a map of the sites), Explorer (imagery layers, then the ways of handling a gap side by side), Change (two dates), Provenance (many dates, the likelihood of each change), Evaluation (validation split, per cloud level, PSNR, SSIM and composite SSIM; the fill from other dates; the harder checks), Any area (Earth Engine pulls outside the study, the newest cloudy image included).
+- **Clouds are synthetic, or real at 6 validation sites.** A real cloud is scored against the nearest clear date (2 to 10 days away), so compare methods, not absolute numbers. Where no clear image is kept back, nothing is scored and only the fill's own estimate is shown. Land-cover scores are agreement with Dynamic World weak labels from a pretrained model, not ground truth.
 - **The 7 test-split sites never appear.** Phase 5 scored them once (2 Dec 2026); Home quotes only their pooled scores, cited from `docs/claims.md`.
 - **Scope of design work:** `web/` (Vite, React 19, TypeScript, MapLibre) and, where a page needs it, the web API routes (`backend/api/web_routes.py`, `backend/web/`). The Streamlit dashboard (`dashboard/`) and all model, training, evaluation and data code are out of scope.
-- **Terminology:** Gaussian fill, fusion fill, no fill (cloud-aware classifier), Dynamic World (DW), hidden pixels, validation and training split, cloud level (10/25/30/60 %).
+- **Terminology:** multi-date fill, fusion fill, Gaussian fill, no fill (cloud-aware classifier), updated map, Dynamic World (DW), hidden pixels, validation and training split, cloud level (10/25/30/60 %).
 
 ## Evidence on Hand
 

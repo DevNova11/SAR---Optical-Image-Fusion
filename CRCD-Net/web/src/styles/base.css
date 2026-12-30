@@ -157,6 +157,23 @@ h3[tabindex='-1']:focus-visible {
   }
 }
 
+/* the same for the lower edge of a table that scrolls in its own window (results.css) */
+@property --fade-c {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-foot {
+  0%,
+  88% {
+    --fade-c: 64px;
+  }
+  100% {
+    --fade-c: 0px;
+  }
+}
+
 @media (max-width: 900px) {
   .nav,
   .thumbs,
@@ -165,6 +182,12 @@ h3[tabindex='-1']:focus-visible {
     mask-image: linear-gradient(to right, transparent, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent);
     animation: fade-ends linear;
     animation-timeline: scroll(self inline);
+  }
+
+  /* the names of a table's rows stay where they are, and what slides under them fades beside them (tables.css) */
+  .table-wrap {
+    --fade-names: var(--fade-a);
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-b)), transparent);
   }
 }
 
@@ -194,6 +217,10 @@ h3[tabindex='-1']:focus-visible {
 
 .gap-16 {
   gap: 16px;
+}
+
+.gap-24 {
+  gap: 24px;
 }
 
 .small {
