@@ -17,6 +17,7 @@ the validation sites (and, under `elsewhere`, on squares that belong to no split
                near_<NAME>_across_val.json what such an image is worth the further away it was taken
     several    several_<NAME>_val.json     all images of the same days at once, against the clearest of them alone
     claims     claims_val.json             the verdicts of the study's rule (evaluation/multidate_claims.py)
+    real_more  claims_train.json           92 more real cloudy scenes, at 23 training sites, with the verdicts (section AF)
     elsewhere  ../more/claims_fills_curved.json   the fills at 100 places drawn by lot, which belong to no split and which no network
                                            has seen (evaluation/more_eval.py)
 
@@ -37,15 +38,18 @@ NO_FRAME = "fill_no_frame"  # fill_<NAME>_noframe_val.json: the empty borders of
 CLOUDY = {"headline_25": "stray25", "high_60": "stray60"}  # cloud of the other dates -> the run it was scored in
 CHANGE_KIND = "first_last"  # the study's main pairing: a site's first and last date
 COUNTS_DB = 0.1  # a smaller gain in PSNR counts as none, as in the study's verdicts (evaluation/stats.py DEFAULT_MID)
-NOTE = ("Post hoc: made after the study's one test run and scored on the validation sites and on places of no split, never on the test sites. "
+NOTE = ("Post hoc: made after the study's one test run and scored on the validation sites, on real cloudy scenes of training sites and on places of no split, never on the test sites. "
         "The study's fill sees one date only; this one sees every other clear date of the site.")
 FILES = {**{p: f"{p}_{{}}" for p in PARTS}, NO_FRAME: "fill_{}_noframe", **{f"cloudy_{lv}": f"fill_{{}}_{run}" for lv, run in CLOUDY.items()},
-         "expect": "expect_{}", "near": "near_{}", "near_across": "near_{}_across", "several": "several_{}", "claims": "claims", "elsewhere": None}
+         "expect": "expect_{}", "near": "near_{}", "near_across": "near_{}_across", "several": "several_{}", "claims": "claims", "real_more": None, "elsewhere": None}
+SPLIT = {"real_more": "train", "elsewhere": "drawn"}  # what a file must be about; every part not named here: the validation sites
 
 
 def _path(cfg: WebConfig, part: str) -> str:
     if part == "elsewhere":
         return os.path.join(cfg.logs_dir, "more", "claims_fills_curved.json")
+    if part == "real_more":
+        return os.path.join(cfg.logs_dir, "multidate", "claims_train.json")
     return os.path.join(cfg.logs_dir, "multidate", f"{FILES[part].format(NAME)}_val.json")
 
 
@@ -183,6 +187,26 @@ def _claims(d: Dict) -> Dict:
                       "n_sites": r.get("n_sites"), "sites_ahead": r.get("sites_ahead")} for v in d["families"].values() for r in v}
 
 
+def _real_more(d: Dict) -> Dict:
+    """The real cloudy scenes of the training sites: the claims with both levels (`a` against `b`), the mean difference of a site
+    (`site_mean`) and the scenes that gain, the gain from dates before the cloudy one alone (`past`), where the mask lies on a cloud one
+    can see (`seen`) and where on thin haze or nothing (`thin`), how the fill under the cloud compares with ground that lay open on
+    both days (`over_open_ground`), by how much the fill foretells too high a PSNR (`foretold_over`), the sites where the Gaussian
+    fill is closer, with their main land cover (`behind`), and how many days the cloudy and the clear image are apart (`days`)."""
+    raw = {r["id"]: r for v in d["families"].values() for r in v}
+    under, differences = d["described"]["gain over the Gaussian fill"].get("under the mask") or {}, d["described"]["differences"]
+    part = lambda name: {"n": under[name]["n"], "gain": _num(under[name]["mean"])} if name in under else None  # noqa: E731
+    past = differences.get("earlier dates only vs Gaussian fill")
+    days = sorted(int(x) for x in d["described"]["gain over the Gaussian fill"].get("days to the check image") or {})
+    more = lambda r: {"a": _num(r.get("a")), "b": _num(r.get("b")), "scenes_ahead": r.get("scenes_ahead"), "site_mean": _num(r.get("site_mean"))}  # noqa: E731
+    return {"claims": {k: {**v, **more(raw[k])} for k, v in _claims(d).items()},
+            "past": _gain(past) if past else None, "days": [days[0], days[-1]] if days else None,
+            "seen": part("a cloud one can see"), "thin": part("thin haze or nothing"),
+            "over_open_ground": _num((differences.get("multi-date fill vs the visible ground itself, one day against the other") or {}).get("mean")),
+            "foretold_over": _num((differences.get("the fill's own estimate vs what is measured") or {}).get("mean")),
+            "behind": [{"gain": _num(s["mean"]), "cover": s["cover"], "share": _num(s["share"])} for s in d["described"].get("sites behind the Gaussian fill", [])]}
+
+
 def _elsewhere(d: Dict) -> Dict:
     """{level, places: [{name, multidate, study, v2: gain over the Gaussian fill}] (everywhere first, then by kind of place), n and
     n_within of the scenes the fill foretold within `margin`, verdicts, seasons: how many scenes have only (`same`) or no (`none`)
@@ -201,7 +225,7 @@ def _elsewhere(d: Dict) -> Dict:
 
 
 PARSE = {"fill": _fill, NO_FRAME: _fill, "real": _real, "landcover": _landcover, "change": _change, "map": _map, "expect": _expect,
-         "near": _near, "near_across": _across, "several": _several, "claims": _claims, "elsewhere": _elsewhere,
+         "near": _near, "near_across": _across, "several": _several, "claims": _claims, "real_more": _real_more, "elsewhere": _elsewhere,
          **{f"cloudy_{lv}": _cloudy for lv in CLOUDY}}
 
 
@@ -219,7 +243,7 @@ def collect(cfg: WebConfig) -> Optional[Dict[str, Any]]:
         try:
             with open(path, encoding="utf-8") as f:
                 d = json.load(f)
-            if d.get("split") != ("drawn" if p == "elsewhere" else "val"):
+            if d.get("split") != SPLIT.get(p, "val"):
                 raise ValueError("not the split this part is about")
             out[p] = PARSE[p](d)
         except Exception as exc:  # a broken file drops its part, never the page

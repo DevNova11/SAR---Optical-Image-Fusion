@@ -1,6 +1,6 @@
 # CRCD-Net research program: status
 
-Updated: 2026-12-30 17:43. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
+Updated: 2027-01-02 00:19. Test split: **used once, in Phase 5 (2026-12-02)**. Detailed numbers: `docs/experiments.md`.
 
 > **DONE: Phase 5 has run.** All 14 test jobs were ok (2026-12-01 23:41 to 2026-12-02 02:24), and the frozen fingerprints matched after the run. Two scripts have since got one optional flag each (`docs/claims.md`, section P).
 > **Phase 5 results: 9 of 11 pre-registered predictions pass; T4 and T5 fail** (`docs/claims.md`, section P). Nothing was retrained or re-selected afterwards.
@@ -55,7 +55,8 @@ python -I -u program/run_jobs.py
 - Tests: 57 passing.
 
 ## Running
-- **30 Dec 16:27: nothing is running and nothing is queued.** The last scoring, the curved fill with a sample that does not depend on the threads, finished at 15:36 (experiments.md AD.4).
+- **1 Jan 2027 23:43: nothing is running and nothing is queued.** The last scoring, what an image of the same days adds at the training sites, finished at 23:38 (experiments.md AF.2).
+- (superseded 2027-01-01 23:43) **30 Dec 16:27: nothing is running and nothing is queued.** The last scoring, the curved fill with a sample that does not depend on the threads, finished at 15:36 (experiments.md AD.4).
 - (superseded 30 Dec 15:57) **30 Dec 07:03: nothing is running and nothing is queued.** The last training, one run of the second classifier recipe on all 25 training sites, finished on 30 Dec at 04:29 and supplies half of the reading on the Provenance page (stage summary below).
 - (superseded 30 Dec 07:03) **29 Dec 20:44: nothing is running and nothing is queued.** The one training of this evening, a network on top of the multi-date fill, finished at 18:49 and was not adopted (stage summary below).
 - (superseded 29 Dec 20:44) **29 Dec 06:23: nothing is running; every queued job is done (86 of 86, none failed).** The third LORO seed of v2 finished at 06:15 and is logged (stage summary below). No further run is planned.
@@ -156,6 +157,18 @@ python -I -u program/run_jobs.py
   - Stage D: leave-one-region-out folds and evaluator, stress tests, ensemble uncertainty.
   - Their job plans are queued here once reviewed.
 
+
+## Stage summary: the fill from other dates under real clouds at 23 more sites (2027-01-01 23:43; post hoc; training sites, val for comparison only; details in experiments.md section AF, claims.md section AA)
+1. With the user's word (2026-12-30 17:52, "yes, download them and run the test") 92 real cloudy scenes at 23 of the 25 training sites were fetched from Earth Engine in 6 minutes (504 MB in `data/real_clouds_train/`, not in git). The rule that picks them, three families of comparisons, what would follow from each result and what I expected were written before the first image was chosen. Stopped at the user's word on 30 December, finished 2027-01-01 23:38.
+2. The fill holds under real clouds: +3.97 dB over the Gaussian fill [+3.25, +4.65], ahead at 22 of 23 sites and on 88 of 92 scenes; +3.28 dB over the study's network, which was trained at these sites. Both real. On val it is +5.23 dB scored the same way, because Dubai alone gains 12.
+3. The curved fit is settled there too: +0.39 dB over the straight one [+0.22, +0.55], real; on val it had been suggestive. The web app keeps it.
+4. Networks trained without the region gain +0.31 dB [+0.03, +0.54], suggestive: the small out-of-region gain of the study again.
+5. The land-cover map after the fill beats the map with the gap left open by +0.263 and +0.255 mIoU (two classifier recipes that never saw the region), at 18 and 19 of 23 sites, real, and the exact test agrees. An average site gains half as much (+0.143). On val the same lead rested on 6 sites and the exact test had not confirmed it.
+6. Against what I expected: radar adds nothing to this fill that could be told from chance (+0.06 dB, noise), and the updated map is +0.034 mIoU ahead of the old maps alone on all pixels together, though only +0.006 at an average site (suggestive).
+7. An image of the same days helps here as much as on val: +3.33 dB where it shows the ground [+2.74, +3.86], at all 23 sites, and +1.24 dB over the whole gap at 25% cloud; pasted in as it is, it is 3.4 dB worse than the fill without it. All real, and as expected.
+8. Limits: it loses at one site, open sea. The fill's own estimate is 3.1 dB too high under real clouds, at every site, but the check image is another day's, so the pages keep saying that it cannot be checked there. The monsoon is hardly in it (11 of 92 scenes from June to September). The settings of the fill were chosen at these sites among others, under drawn clouds.
+9. Web app: Evaluation has a part *Under real clouds*, Home's chart a row for it, and the block on the updated map the new sites. README, model card, data card, claims, paper and guides follow. Corrected on the way: section T.6 named 23 scenes with an earlier date where there are 24.
+10. Tests: all 868 Python tests and 288 front-end tests pass, as do the type check and the build. The test split was not used and nothing was deleted. Committed and pushed 2027-01-02 00:19 (user: "yes, push it and update the word report"); the Word report has the results too.
 
 ## Stage summary: 100 places drawn by lot, and a better fill from other dates (2026-12-30 15:57, lines 8 and 9 brought up to date 16:27; post hoc; val, training sites and drawn places only; details in experiments.md sections AC to AE, claims.md sections Y and Z)
 1. With the user's word (07:49) two things were fetched from Earth Engine: the first real run of the newest-image search, and 200 clear scenes at 100 places drawn by lot in South Asia and Arabia (963 MB in `data/more/`, not in git).
@@ -506,7 +519,19 @@ python -I -u program/run_jobs.py
 9. Lost time: Windows Update restart (~6 h), battery suspend (~15 h), idle at the barrier (~2.5 h).
 10. Stage A relaunched 04:33 on 25 Nov: rung 0, then Stage B, then the rest of Stage A.
 
-## Next (as of 2026-12-30 16:27)
+## Next (as of 2027-01-02 00:19)
+- **The test the user said yes to on 30 December ("yes, download them and run the test") is done**, logged and on the Evaluation page (`docs/experiments.md` AF.2, `docs/claims.md` AA; stage summary above). Committed and pushed 2027-01-02 00:19 (user: "yes, push it and update the word report"); the hash is in the git log.
+- The Word report has the new numbers (same message): one sentence in the abstract, one in Current Progress and three points at the end of the results. The version before it lies beside it. Nothing the user asked for is open.
+- Would need the user's word (download): the short-wave infrared bands. Still the user's call: the `stats.verdict` minimum-AOI floor; two near-duplicate live areas; the leftovers in `docs/proposals/deletion_candidates.md`; merging `helper/dashboard-docs`.
+
+## Next (as of 2026-12-30 18:37; superseded 2027-01-02 00:19)
+- **Stopped at the user's word ("stop all, im shutting down"); nothing runs.** At 17:52 the user had said yes to fetching real cloudy scenes for the training sites and testing the fill from other dates on them. The 92 scenes are complete in `data/real_clouds_train/`; the plan, written before any score, and what was fetched are in `docs/experiments.md`, AF and AF.1.
+- Scored so far: `logs/multidate/real_T5_train.json`, complete (18:34). A first look, with no verdict yet: +3.97 dB [+3.25, +4.65] over the Gaussian fill, better in 88 of 92 scenes and at 22 of 23 sites. AF.2 waits for the other parts.
+- Still to run, with the commands in `docs/reproduce.md` ("The same under real clouds at the training sites"): `real` T2, `networks`, `map`, `expect` and `near` on the training sites, `sure_eval.py real`, and the 24 validation scenes the same way (`real` T5_frame and T2_frame, `networks` and `map` T5_frame). A part is saved only when it is complete, so `networks` starts from the beginning; it had done 18 of the 23 sites in 20 minutes, two at a time.
+- Then: `multidate_claims.py --split train`, the consequences fixed in AF, AF.2, the claims, cards, paper and Evaluation page (its backend part `real_more` is in, the front end is not), the note on "23 scenes" in section T (24 since the counting fix), both full test suites (not rerun since these changes), and the question whether to commit and push. Nothing since `fa7eaf04` is committed.
+- Would need the user's word (download): the short-wave infrared bands. Still the user's call: the `stats.verdict` minimum-AOI floor; two near-duplicate live areas; the leftovers in `docs/proposals/deletion_candidates.md`; merging `helper/dashboard-docs`.
+
+## Next (as of 2026-12-30 16:27; superseded 2026-12-30 18:37)
 - Both things the user asked for on 30 Dec at 07:49 are done: the downloads from Earth Engine with what follows from them, and the Word report. Committed and pushed 2026-12-30 17:43 (user: "yes"); the hashes are in the git log.
 - Would need the user's word, because they download from Earth Engine: real cloudy scenes for the training sites (the fill under real clouds rests on 6 sites), and the short-wave infrared bands. Another version of the multi-date fill would need new squares: the 25 fresh ones are used up.
 - Still the user's call: the `stats.verdict` minimum-AOI floor; two near-duplicate live areas; the leftovers in `docs/proposals/deletion_candidates.md`; merging `helper/dashboard-docs`.

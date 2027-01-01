@@ -1,0 +1,607 @@
+{
+ "split": "train",
+ "post_hoc": true,
+ "families": {
+  "fills": [
+   {
+    "id": "gaussian",
+    "name": "multi-date fill vs Gaussian fill",
+    "metric": "psnr",
+    "a": 24.080552722987417,
+    "b": 20.109969947829665,
+    "mean_diff": 3.9705827751577485,
+    "verdict": "real",
+    "p_aoi_adj": 0.000999900009999,
+    "family_size": 5,
+    "n": 92,
+    "aoi_ci": [
+     3.2466458060325927,
+     4.645164247213847
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 9.99990000099999e-06,
+    "n_sites": 23,
+    "sites_ahead": 22,
+    "scenes_ahead": 88
+   },
+   {
+    "id": "study",
+    "name": "multi-date fill vs the study's fill (mean of its 3 seeds, trained on these sites)",
+    "metric": "psnr",
+    "a": 24.080552722987417,
+    "b": 20.79743143797474,
+    "mean_diff": 3.283121285012675,
+    "verdict": "real",
+    "p_aoi_adj": 0.000999900009999,
+    "family_size": 5,
+    "n": 92,
+    "aoi_ci": [
+     2.6212959249604535,
+     3.9282607578730886
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 9.99990000099999e-06,
+    "n_sites": 23,
+    "sites_ahead": 22,
+    "scenes_ahead": 87
+   },
+   {
+    "id": "study_away",
+    "name": "the study's fill trained without the region (mean of 3 seeds) vs Gaussian fill",
+    "metric": "psnr",
+    "a": 20.42241868623835,
+    "b": 20.109969947829665,
+    "mean_diff": 0.31244873840868054,
+    "verdict": "suggestive",
+    "p_aoi_adj": 0.06479352064793521,
+    "family_size": 5,
+    "n": 92,
+    "aoi_ci": [
+     0.03173560708270041,
+     0.5351128274362466
+    ],
+    "aoi_p": 0.032396760323967606,
+    "sign_flip_p": 0.027249727502724974,
+    "n_sites": 23,
+    "sites_ahead": 19,
+    "scenes_ahead": 77
+   },
+   {
+    "id": "curved",
+    "name": "the curved fit vs the straight one",
+    "metric": "psnr",
+    "a": 24.080552722987417,
+    "b": 23.692123982156268,
+    "mean_diff": 0.3884287408311478,
+    "verdict": "real",
+    "p_aoi_adj": 0.000999900009999,
+    "family_size": 5,
+    "n": 92,
+    "aoi_ci": [
+     0.2241174572978308,
+     0.5536415246978789
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 0.00018999810001899982,
+    "n_sites": 23,
+    "sites_ahead": 19,
+    "scenes_ahead": 72
+   },
+   {
+    "id": "radar",
+    "name": "multi-date fill with radar vs without",
+    "metric": "psnr",
+    "a": 24.080552722987417,
+    "b": 24.01592266367586,
+    "mean_diff": 0.06463005931155603,
+    "verdict": "noise",
+    "p_aoi_adj": 0.20157984201579843,
+    "family_size": 5,
+    "n": 92,
+    "aoi_ci": [
+     -0.02807054785761144,
+     0.17281992280631905
+    ],
+    "aoi_p": 0.20157984201579843,
+    "sign_flip_p": 0.25408745912540875,
+    "n_sites": 23,
+    "sites_ahead": 12,
+    "scenes_ahead": 49
+   }
+  ],
+  "land cover (mIoU against Dynamic World)": [
+   {
+    "id": "map",
+    "name": "class-balanced recipe: after the multi-date fill vs gap left open",
+    "metric": "mIoU",
+    "a": 0.6728257985339919,
+    "b": 0.4097437925084206,
+    "mean_diff": 0.26308200602557136,
+    "verdict": "real",
+    "p_aoi_adj": 0.0007999200079992001,
+    "family_size": 4,
+    "n": 87,
+    "aoi_ci": [
+     0.1133714853630015,
+     0.36420322579547687
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 6.999930000699993e-05,
+    "n_sites": 23,
+    "sites_ahead": 18,
+    "site_mean": 0.1426225230270146
+   },
+   {
+    "id": "map_study",
+    "name": "the study's recipe: the same",
+    "metric": "mIoU",
+    "a": 0.6505040858464044,
+    "b": 0.395763385134571,
+    "mean_diff": 0.2547407007118334,
+    "verdict": "real",
+    "p_aoi_adj": 0.0007999200079992001,
+    "family_size": 4,
+    "n": 87,
+    "aoi_ci": [
+     0.10667986911691371,
+     0.33364608323143535
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 9.99990000099999e-05,
+    "n_sites": 23,
+    "sites_ahead": 19,
+    "site_mean": 0.131679169308913
+   },
+   {
+    "id": "updated",
+    "name": "updated map vs our map after the fill",
+    "metric": "mIoU",
+    "a": 0.7940167274889829,
+    "b": 0.6728257985339919,
+    "mean_diff": 0.12119092895499095,
+    "verdict": "real",
+    "p_aoi_adj": 0.0007999200079992001,
+    "family_size": 4,
+    "n": 87,
+    "aoi_ci": [
+     0.05210056002347931,
+     0.2303417327313388
+    ],
+    "aoi_p": 0.00039996000399960006,
+    "sign_flip_p": 2.999970000299997e-05,
+    "n_sites": 23,
+    "sites_ahead": 21,
+    "site_mean": 0.19390687540952525
+   },
+   {
+    "id": "old",
+    "name": "updated map vs the old maps alone",
+    "metric": "mIoU",
+    "a": 0.7940167274889829,
+    "b": 0.7596601211848496,
+    "mean_diff": 0.034356606304133286,
+    "verdict": "suggestive",
+    "p_aoi_adj": 0.0059994000599940004,
+    "family_size": 4,
+    "n": 87,
+    "aoi_ci": [
+     0.009744094469004094,
+     0.05940989028415885
+    ],
+    "aoi_p": 0.0059994000599940004,
+    "sign_flip_p": 0.6293037069629304,
+    "n_sites": 23,
+    "sites_ahead": 15,
+    "site_mean": 0.006069184297809311
+   }
+  ],
+  "an image of the same days": [
+   {
+    "id": "near",
+    "name": "with it vs without, whole gap, 25% cloud",
+    "metric": "psnr",
+    "a": 29.75135533577264,
+    "b": 28.507452699963512,
+    "mean_diff": 1.2439026358091345,
+    "verdict": "real",
+    "p_aoi_adj": 0.0007999200079992001,
+    "family_size": 4,
+    "n": 92,
+    "aoi_ci": [
+     1.0110321320701212,
+     1.4736938903887473
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 9.99990000099999e-06,
+    "n_sites": 23,
+    "sites_ahead": 22,
+    "scenes_ahead": 87
+   },
+   {
+    "id": "near_60",
+    "name": "with it vs without, whole gap, 60% cloud",
+    "metric": "psnr",
+    "a": 29.33383795576348,
+    "b": 27.963581235006398,
+    "mean_diff": 1.3702567207570833,
+    "verdict": "real",
+    "p_aoi_adj": 0.0007999200079992001,
+    "family_size": 4,
+    "n": 92,
+    "aoi_ci": [
+     1.1038658913839485,
+     1.6399903932604896
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 9.99990000099999e-06,
+    "n_sites": 23,
+    "sites_ahead": 22,
+    "scenes_ahead": 90
+   },
+   {
+    "id": "near_shown",
+    "name": "with it vs without, where it shows the ground, 25%",
+    "metric": "psnr",
+    "a": 32.06302894561075,
+    "b": 28.7324054148355,
+    "mean_diff": 3.330623530775242,
+    "verdict": "real",
+    "p_aoi_adj": 0.0007999200079992001,
+    "family_size": 4,
+    "n": 92,
+    "aoi_ci": [
+     2.742333312957536,
+     3.8618376923749946
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 9.99990000099999e-06,
+    "n_sites": 23,
+    "sites_ahead": 23,
+    "scenes_ahead": 87
+   },
+   {
+    "id": "near_copied",
+    "name": "pasted in as it is vs the fill without it, same ground",
+    "metric": "psnr",
+    "a": 25.298096217109194,
+    "b": 28.7324054148355,
+    "mean_diff": -3.4343091977263023,
+    "verdict": "real",
+    "p_aoi_adj": 0.0007999200079992001,
+    "family_size": 4,
+    "n": 92,
+    "aoi_ci": [
+     -5.2855503508796815,
+     -1.8440325840596488
+    ],
+    "aoi_p": 0.00019998000199980003,
+    "sign_flip_p": 8.99991000089999e-05,
+    "n_sites": 23,
+    "sites_ahead": 4,
+    "scenes_ahead": 20
+   }
+  ]
+ },
+ "decisions": {
+  "the web app goes back to the straight fit for real clouds": false,
+  "the map after the fill beats the open gap": true
+ },
+ "described": {
+  "differences": {
+   "earlier dates only vs Gaussian fill": {
+    "mean": 3.652787575227753,
+    "ci_sites": [
+     3.005145171128175,
+     4.272078553375068
+    ],
+    "sites": {
+     "anantapur_city": 4.110333842224783,
+     "bandipur_dry_forest": 2.091461361102633,
+     "bengaluru_sarjapur": 4.023704568194954,
+     "cauvery_rural": 1.9874909650127952,
+     "chennai_oragadam": 4.697926527121477,
+     "chilika_lagoon": 2.603107347922702,
+     "chimakurthy_quarry": 3.36090985733977,
+     "custom_11p0100_76p9505": 6.281784058114029,
+     "custom_12p7400_77p8300": 4.280022606971646,
+     "custom_25p1181_55p1333": 5.9992411204490175,
+     "custom_25p3333_55p2681": -0.43932019536141276,
+     "godavari_delta": 3.589873545874876,
+     "guntur_city": 4.44444661427005,
+     "jaisalmer_desert_town": 4.583891627784566,
+     "kolar_town": 3.230911581710645,
+     "ludhiana_city": 3.739838266872345,
+     "nagarhole_forest": 2.8296824585751095,
+     "ooty_town": 4.723045085243826,
+     "punjab_rural": 1.870776372461319,
+     "sandur_mining": 3.1367478465612386,
+     "thanjavur_city": 4.015410063321612,
+     "thar_dunes": 6.536302047596868
+    },
+    "n": 85
+   },
+   "multi-date fill vs the visible ground itself, one day against the other": {
+    "mean": -1.1861906553663986,
+    "ci_sites": [
+     -1.756431765173912,
+     -0.6049597609609896
+    ],
+    "sites": {
+     "anantapur_city": -3.185469788835812,
+     "bandipur_dry_forest": 0.6726618010820635,
+     "bengaluru_sarjapur": -1.5788998675985484,
+     "cauvery_rural": -2.3884598932248373,
+     "chennai_oragadam": -3.3926615523241237,
+     "chilika_lagoon": 1.1843521733971505,
+     "chimakurthy_quarry": -1.182625385025081,
+     "custom_11p0100_76p9505": -1.9658822884320557,
+     "custom_11p0104_76p6499": 0.7900966421384847,
+     "custom_12p7400_77p8300": -1.132815139208076,
+     "custom_25p1181_55p1333": -2.6922540469082197,
+     "custom_25p3333_55p2681": -1.1306751228349912,
+     "godavari_delta": 0.06889346149280229,
+     "guntur_city": -3.99255414141823,
+     "jaisalmer_desert_town": -0.18517953073748838,
+     "kolar_town": -1.4034135643253762,
+     "ludhiana_city": -0.9310053435632097,
+     "nagarhole_forest": 1.6773576109372845,
+     "ooty_town": -0.7983850942553801,
+     "punjab_rural": -0.9332773338387748,
+     "sandur_mining": -0.7242720409016741,
+     "thanjavur_city": -1.934101736821173,
+     "thar_dunes": -2.123814892221902
+    },
+    "n": 92
+   },
+   "the fill's own estimate vs what is measured": {
+    "mean": 3.093754046222663,
+    "ci_sites": [
+     2.080910313890046,
+     4.387257982928509
+    ],
+    "sites": {
+     "anantapur_city": 2.5238097357045266,
+     "bandipur_dry_forest": 3.791291155773388,
+     "bengaluru_sarjapur": 3.3620260357549014,
+     "cauvery_rural": 1.0599003101374347,
+     "chennai_oragadam": 2.341602152119444,
+     "chilika_lagoon": 13.14821612100321,
+     "chimakurthy_quarry": 0.17310711076910668,
+     "custom_11p0100_76p9505": 3.337934802834658,
+     "custom_11p0104_76p6499": 2.4495568379909187,
+     "custom_12p7400_77p8300": 0.4737125144315044,
+     "custom_25p1181_55p1333": 2.664983793321964,
+     "custom_25p3333_55p2681": 8.48862578526204,
+     "godavari_delta": 1.7635275880138952,
+     "guntur_city": 2.193466605962745,
+     "jaisalmer_desert_town": 5.046639025983639,
+     "kolar_town": 1.200543975042467,
+     "ludhiana_city": 2.5078782437076654,
+     "nagarhole_forest": 3.0545398783135154,
+     "ooty_town": 0.28825244203844846,
+     "punjab_rural": 3.999898141964197,
+     "sandur_mining": 5.011287093457824,
+     "thanjavur_city": 0.34859681571729695,
+     "thar_dunes": 1.9269468978164603
+    },
+    "n": 92
+   },
+   "the web app's network trained without the region vs Gaussian fill": {
+    "mean": 0.524012020758747,
+    "ci_sites": [
+     0.3976731852311407,
+     0.6541937837759109
+    ],
+    "sites": {
+     "anantapur_city": 1.351729548587186,
+     "bandipur_dry_forest": 0.32425662379515074,
+     "bengaluru_sarjapur": 0.5302248893633319,
+     "cauvery_rural": 0.3809090022281447,
+     "chennai_oragadam": 0.9323328910298487,
+     "chilika_lagoon": 0.019356100248014485,
+     "chimakurthy_quarry": 0.6713418875794819,
+     "custom_11p0100_76p9505": 0.6079512468773904,
+     "custom_11p0104_76p6499": 0.08552010873655647,
+     "custom_12p7400_77p8300": 0.9797013008440913,
+     "custom_25p1181_55p1333": 0.9048204514874558,
+     "custom_25p3333_55p2681": -0.007878562359695529,
+     "godavari_delta": 0.5399862335018177,
+     "guntur_city": 0.802137387648874,
+     "jaisalmer_desert_town": 0.40287008178249906,
+     "kolar_town": 0.631309924067633,
+     "ludhiana_city": 0.41862722655130113,
+     "nagarhole_forest": 0.33428405600136557,
+     "ooty_town": 0.45595497385225237,
+     "punjab_rural": 0.36120184214147866,
+     "sandur_mining": 0.5261826019874425,
+     "thanjavur_city": 0.5214936395084964,
+     "thar_dunes": 0.2779630219910638
+    },
+    "n": 92
+   },
+   "the same vs the study's network without it": {
+    "mean": 0.21156328235006672,
+    "ci_sites": [
+     0.04245681264276422,
+     0.44850031605872376
+    ],
+    "sites": {
+     "anantapur_city": 0.32153858148813264,
+     "bandipur_dry_forest": 0.11107651492802706,
+     "bengaluru_sarjapur": 0.20392716897330132,
+     "cauvery_rural": -0.1180979092890162,
+     "chennai_oragadam": -0.3574087892035447,
+     "chilika_lagoon": 0.6031307500198091,
+     "chimakurthy_quarry": 0.11457304436428117,
+     "custom_11p0100_76p9505": 0.14247043623268318,
+     "custom_11p0104_76p6499": -0.07494727793645506,
+     "custom_12p7400_77p8300": 0.39473385834957053,
+     "custom_25p1181_55p1333": 0.07114126638185114,
+     "custom_25p3333_55p2681": -0.16223053448969615,
+     "godavari_delta": -0.10413898719601722,
+     "guntur_city": -0.013901941789668193,
+     "jaisalmer_desert_town": 0.7348865208253796,
+     "kolar_town": 0.2783449960964992,
+     "ludhiana_city": 0.44934423777989263,
+     "nagarhole_forest": 0.09750130611916674,
+     "ooty_town": -0.007280638055285671,
+     "punjab_rural": -0.0508106644328743,
+     "sandur_mining": 0.03487891856268899,
+     "thanjavur_city": -0.07103383341774094,
+     "thar_dunes": 2.26825846974055
+    },
+    "n": 92
+   },
+   "multi-date fill vs the web app's network without the region": {
+    "mean": 3.446570754399002,
+    "ci_sites": [
+     2.805688970489576,
+     4.060061749656751
+    ],
+    "sites": {
+     "anantapur_city": 3.5472344284910937,
+     "bandipur_dry_forest": 1.6361161716780082,
+     "bengaluru_sarjapur": 4.263061914939929,
+     "cauvery_rural": 1.7881186694750992,
+     "chennai_oragadam": 4.569170768243522,
+     "chilika_lagoon": 2.747763540390414,
+     "chimakurthy_quarry": 2.9412265976711387,
+     "custom_11p0100_76p9505": 4.914576593009758,
+     "custom_11p0104_76p6499": 2.348080769055387,
+     "custom_12p7400_77p8300": 3.6545885570151837,
+     "custom_25p1181_55p1333": 6.697441216712203,
+     "custom_25p3333_55p2681": -0.2859953807583029,
+     "godavari_delta": 3.554158018050206,
+     "guntur_city": 4.402530284478047,
+     "jaisalmer_desert_town": 4.447014294272733,
+     "kolar_town": 2.8979606249542043,
+     "ludhiana_city": 3.6375351090396943,
+     "nagarhole_forest": 2.4890648301281013,
+     "ooty_town": 4.478125705034385,
+     "punjab_rural": 1.5346737894687674,
+     "sandur_mining": 2.9609608166510224,
+     "thanjavur_city": 4.037296228654248,
+     "thar_dunes": 6.0104238045221985
+    },
+    "n": 92
+   },
+   "the study's network, which knows these sites, vs Gaussian fill": {
+    "mean": 0.6874614901450734,
+    "ci_sites": [
+     0.5193125974395999,
+     0.8590863786862639
+    ],
+    "sites": {
+     "anantapur_city": 1.222142776022853,
+     "bandipur_dry_forest": 0.3111510656593719,
+     "bengaluru_sarjapur": 0.5417929300143358,
+     "cauvery_rural": 0.4469046480522936,
+     "chennai_oragadam": 1.3530400333411308,
+     "chilika_lagoon": 1.5965814364096644,
+     "chimakurthy_quarry": 1.2358289567346628,
+     "custom_11p0100_76p9505": 0.8442021445275447,
+     "custom_11p0104_76p6499": 0.08275850279647123,
+     "custom_12p7400_77p8300": 0.9478773606078104,
+     "custom_25p1181_55p1333": 1.1662878380511796,
+     "custom_25p3333_55p2681": 0.0733811780665441,
+     "godavari_delta": 0.5258731066672748,
+     "guntur_city": 0.7553685376066239,
+     "jaisalmer_desert_town": 0.42676219877527366,
+     "kolar_town": 0.6526985811030723,
+     "ludhiana_city": 0.7631759366831314,
+     "nagarhole_forest": 0.26892791855476617,
+     "ooty_town": 0.6960552989080044,
+     "punjab_rural": 0.7488137062077582,
+     "sandur_mining": 0.5424362657224489,
+     "thanjavur_city": 0.595813611734151,
+     "thar_dunes": 0.013740241090322236
+    },
+    "n": 92
+   }
+  },
+  "sites behind the Gaussian fill": [
+   {
+    "aoi": "custom_25p3333_55p2681",
+    "mean": -0.2938739431179984,
+    "share": 0.997,
+    "cover": "Water"
+   }
+  ],
+  "gain over the Gaussian fill": {
+   "region": {
+    "deccan_south": {
+     "n": 20,
+     "mean": 4.268590921380223
+    },
+    "east_coast": {
+     "n": 16,
+     "mean": 3.9196250123919985
+    },
+    "gulf": {
+     "n": 8,
+     "mean": 3.6541938625408306
+    },
+    "northwest": {
+     "n": 16,
+     "mean": 4.272577292442434
+    },
+    "tn_coast": {
+     "n": 12,
+     "mean": 4.07644039971312
+    },
+    "western_ghats": {
+     "n": 20,
+     "mean": 3.5347862156336705
+    }
+   },
+   "hidden": {
+    "45 to 55%": {
+     "n": 68,
+     "mean": 4.1095627036590825
+    },
+    "over 55%": {
+     "n": 11,
+     "mean": 3.420431738579265
+    },
+    "under 45%": {
+     "n": 13,
+     "mean": 3.709123257024875
+    }
+   },
+   "other dates": {
+    "2": {
+     "n": 16,
+     "mean": 3.5940696151832197
+    },
+    "3": {
+     "n": 22,
+     "mean": 4.0072107640983345
+    },
+    "4 or more": {
+     "n": 54,
+     "mean": 4.067219715952184
+    }
+   },
+   "days to the check image": {
+    "2": {
+     "n": 4,
+     "mean": 1.960372795473159
+    },
+    "5": {
+     "n": 88,
+     "mean": 4.061955956052503
+    }
+   },
+   "under the mask": {
+    "a cloud one can see": {
+     "n": 64,
+     "mean": 3.791655668419155
+    },
+    "thin haze or nothing": {
+     "n": 28,
+     "mean": 4.379559019131677
+    }
+   }
+  }
+ }
+}

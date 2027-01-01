@@ -496,7 +496,8 @@ export function homeFindings(rb: Robustness | null | undefined, md?: Multidate |
   const rows = md?.fill?.headline_25?.rows
   const at = (id: string) => rows?.find((r) => r.id === id)?.gain.value
   const [withSar, noSar] = [at(MULTIDATE), at('regression_nosar')]
-  const toDates = isNum(withSar) && isNum(noSar) ? ` To the multi‑date fill it adds ${fmtNum(withSar - noSar)} dB.` : ''
+  const real = md?.real_more?.claims.radar?.value
+  const toDates = isNum(withSar) && isNum(noSar) ? ` To the multi‑date fill it adds ${fmtNum(withSar - noSar)} dB${isNum(real) ? ` under drawn clouds and ${fmtNum(real)} dB under real ones` : ''}.` : ''
   out.push({
     id: 'radar',
     title: 'Radar adds about 0.3 dB',

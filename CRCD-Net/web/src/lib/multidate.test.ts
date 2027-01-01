@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DrawnGain, MapScore, Multidate, MultidateRow, Verdict } from './api'
-import { classifierFamily, cloudyReading, elsewhereClaim, elsewhereReadings, elsewhereRows, expectAnywhere, expectDots, expectReadings, expectWorth, homeDateFinding, homeDateRows, homeMapFinding, mapRows, multidateBorder, multidateClaim, multidateMap, multidateReadings, otherClassifier, partRows, sameDaysClaim, sameDaysReadings, sameDaysRows, spanLabel, updatedClaim, updatedReadings, updatedRows } from './multidate'
+import { classifierFamily, cloudyReading, elsewhereClaim, elsewhereReadings, elsewhereRows, expectAnywhere, expectDots, expectReadings, expectWorth, homeDateFinding, homeDateRows, homeMapFinding, mapRows, multidateBorder, multidateClaim, multidateMap, multidateReadings, otherClassifier, partRows, realClaim, realReadings, realRows, sameDaysClaim, sameDaysReadings, sameDaysRows, spanLabel, updatedClaim, updatedReadings, updatedRows } from './multidate'
 import { homeFindings } from './results'
 
 const row = (id: string, value: number, ci: [number, number], more: Partial<MultidateRow> = {}): MultidateRow => ({
@@ -102,6 +102,88 @@ describe('the multi-date fill in words', () => {
   })
 })
 
+describe('real clouds at the training sites', () => {
+  type Claim = NonNullable<Multidate['real_more']>['claims'][string]
+  const claim = (value: number, ci: [number, number], more: Partial<Claim> = {}): Claim => ({
+    value, ci, verdict: 'real', n: 92, n_sites: 23, sites_ahead: 22, a: null, b: null, scenes_ahead: 88, ...more,
+  })
+  const more = (over: Record<string, Claim> = {}): Multidate['real_more'] => ({
+    claims: {
+      gaussian: claim(3.97, [3.25, 4.65]),
+      study_away: claim(0.21, [-0.05, 0.5], { verdict: 'noise', sites_ahead: 15, scenes_ahead: 60 }),
+      map: claim(0.26, [0.2, 0.32], { a: 0.67, b: 0.41, sites_ahead: 21, scenes_ahead: null, site_mean: 0.14 }),
+      radar: claim(0.06, [0.01, 0.1], { verdict: 'negligible' }),
+      ...over,
+    },
+    past: { value: 3.65, ci: [3.01, 4.27], n: 85, n_sites: 22, sites_ahead: 21 },
+    seen: { n: 64, gain: 3.79 },
+    thin: { n: 28, gain: 4.38 },
+    over_open_ground: -1.19,
+    foretold_over: 3,
+    behind: [{ gain: -0.29, cover: 'Water', share: 0.997 }],
+  })
+  const texts = (m: Multidate) => Object.fromEntries(realReadings(m).map((r) => [r.title, r.text]))
+
+  it('puts the validation sites first and the study’s fill beside the new ones', () => {
+    const rows = realRows(md({ real_more: more() }))
+    expect(rows.map((r) => [r.id, r.sub, r.gain.value, r.ahead])).toEqual([
+      ['val', '6 validation sites, 24 scenes', 4.217, 24],
+      ['regression', '23 training sites, 92 scenes', 3.97, 88],
+      ['past', '22 training sites, 85 scenes', 3.65, null],
+      ['study', 'trained without their region', 0.21, 60],
+    ])
+    expect(realClaim(md({ real_more: more() }))).toBe('At the 23 training sites the multi‑date fill comes 3.97 dB closer than the Gaussian fill, and closer on 88 of 92 scenes.')
+    expect(realClaim(md({ real_more: more({ gaussian: claim(0.3, [-0.1, 0.7]) }) }))).toMatch(/but its interval reaches zero\.$/)
+    expect([realRows(md()), realClaim(md()), realReadings(md())]).toEqual([[], null, []]) // not scored yet
+  })
+
+  it('tells masks over a cloud from masks over nothing, and lets the map win only where the rule does', () => {
+    const t = texts(md({ real_more: more() }))
+    expect(t['Some masks hold no cloud']).toBe('On 28 of the 92 scenes the cloud mask lies on thin haze at most. The gain is +4.38 dB there and +3.79 dB where one can see the cloud.')
+    expect(t['The land‑cover map gains too']).toBe(
+      'After the fill it agrees with Dynamic World at 0.67 mIoU, with the gap left open at 0.41. It leads at 21 of 23 sites and gains 0.14 at an average one. The classifiers had not seen the region.',
+    )
+    expect(t['How it is checked']).toMatch(/a few days away\. Open ground differs between the two days as well: the fill is 1\.2 dB further off than that\. Dates near/)
+    expect(t['Where it loses']).toBe('At one site, nearly all of it water, the Gaussian fill comes 0.29 dB closer.')
+    const many = { ...more()!, over_open_ground: 0.4, behind: [{ gain: -0.2, cover: null, share: null }, { gain: -0.1, cover: 'Forest', share: 0.5 }] }
+    expect(texts(md({ real_more: many }))['Where it loses']).toBe('At 2 of 23 sites the Gaussian fill comes closer.')
+    expect(texts(md({ real_more: many }))['How it is checked']).not.toMatch(/Open ground/)
+    expect(texts(md({ real_more: { ...more()!, behind: [] } }))['Where it loses']).toBeUndefined()
+    const lost = (over: Partial<Claim>) => Object.keys(texts(md({ real_more: more({ map: claim(0.1, [-0.01, 0.2], { a: 0.5, b: 0.4, sites_ahead: 21, ...over }) }) })))
+    expect(lost({ verdict: 'noise' })).toContain('The land‑cover map does not clearly gain')
+    expect(lost({ verdict: 'real', sites_ahead: 15 })).toContain('The land‑cover map does not clearly gain') // fewer than two thirds of the sites
+    expect(lost({ verdict: 'suggestive', sites_ahead: 16 })).toContain('The land‑cover map gains too')
+  })
+
+  it('adds the new sites to what Home, the land-cover section and the fill’s own estimate say', () => {
+    const over = { value: 4.463, ci: [2.09, 7.82] as [number, number], n: 24, n_sites: 6, sites_ahead: 6 }
+    const real = { rows: [{ ...md().real!.rows[0], over_study: over }], miou: { regression: { c06: 0.671 }, nofill: { c06: 0.383 } } }
+    const at = (claims: Record<string, Claim>) => homeDateFinding(md({ real, real_more: more(claims) }))!.text
+    expect(at({ study: claim(3.1, [2.4, 3.8]) })).toMatch(/^Under real clouds the multi‑date fill comes 4\.46 dB closer than the fusion fill \[\+2\.09, \+7\.82\], and 3\.10 dB closer at 23 more sites\. It needs/)
+    expect(at({ study: claim(0.2, [-0.4, 0.8]) })).toMatch(/\+7\.82\]\. At 23 more sites the lead is not settled\. It needs/)
+    const landcover: Multidate['landcover'] = { headline_25: { c06: [{ id: 'nofill', miou: 0.47, std: 0, agree: 0.7, minus_nofill: null }, { id: 'regression', miou: 0.72, std: 0, agree: 0.8, minus_nofill: null }] } }
+    const map = (claims: Record<string, Claim> = {}) => multidateMap(md({ real, landcover, real_more: more(claims) }), 'headline_25', '25% cloud', 'c06')
+    expect(map()).toMatch(/Under real clouds it is 0\.67 against 0\.38, and at 23 more sites 0\.67 against 0\.41\.$/)
+    expect(map({ map: claim(0.02, [-0.1, 0.2], { a: 0.5, b: 0.48, verdict: 'noise', sites_ahead: 12 }) })).toMatch(/0\.38\. At 23 more sites the lead does not hold \(0\.50 against 0\.48\)\.$/)
+    const one = { n: 24, measured: 23.8, miss: 3.6, lower: 3.45, n_within: 8, margin: 2.5, guess: 4 }
+    const said = expectReadings(md({ expect: { headline_25: { all: { ...one, miss: 1.3, n_within: 22 } }, real: { all: one } }, real_more: more() }), 'headline_25', '25% cloud')
+    expect(said[1].text).toMatch(/^There the measured value is 3\.5 dB lower on average, and 3\.0 dB lower at 23 more sites\./)
+  })
+
+  it('takes real clouds out of the readings above, which would say it twice', () => {
+    const landcover: Multidate['landcover'] = { headline_25: { c01: [{ id: 'nofill', miou: 0.44, std: 0, agree: 0.7, minus_nofill: null }, { id: 'regression', miou: 0.56, std: 0, agree: 0.8, minus_nofill: null }] } }
+    const readings = (m: Multidate) => Object.fromEntries(multidateReadings(m, 'headline_25', 'c01').map((r) => [r.id, r.text]))
+    const [before, after] = [readings(md({ landcover })), readings(md({ landcover, real_more: more() }))]
+    expect(before.real).toBeDefined()
+    expect(before.map).toMatch(/Under real clouds/)
+    expect(after.real).toBeUndefined()
+    expect(after.radar).toBe('Without radar it gains 0.14 dB less. Under real clouds at 23 sites radar adds nothing that counts (+0.06 dB). The other dates do nearly all of the work.')
+    expect(readings(md({ real_more: more({ radar: claim(0.3, [0.2, 0.4]) }) })).radar).toMatch(/Under real clouds at 23 sites radar adds 0\.30 dB\. The other/)
+    expect(homeFindings(null, md({ real_more: more() })).find((f) => f.id === 'radar')!.text).toMatch(/To the multi‑date fill it adds 0\.14 dB under drawn clouds and 0\.06 dB under real ones\.$/)
+    expect(after.map).toBe('After the multi‑date fill it agrees with Dynamic World at 0.56 mIoU, with the gap left open at 0.44.')
+  })
+})
+
 describe('a map that starts from other dates’ maps', () => {
   const one = (miou: number, ci: [number, number] | null, found: number | null = null, right: number | null = null, lead = 0.1): MapScore => ({
     miou,
@@ -143,6 +225,14 @@ describe('a map that starts from other dates’ maps', () => {
     expect(t.self).toContain('one product on different dates')
     expect(t.changed).toContain('the updated map finds 31% and our map after the fill 44%. Of what they call changed, 57% and 13% is right.')
     expect(t.past).toContain('the updated map agrees at 0.80 and those maps alone at 0.72. It then finds 9% of the ground that changed.')
+    expect(t.sites).toBeUndefined() // the training sites are not scored yet
+    const claim = (a: number, b: number, site_mean: number | null) => ({ value: a - b, ci: [0, 0.1] as [number, number], verdict: 'real' as const, n: 87, n_sites: 23, sites_ahead: 15, a, b, scenes_ahead: null, site_mean })
+    const more = (mean: number | null) => md({ map: maps([0.01, 0.03], [0.05, 0.2]), real_more: { claims: { updated: claim(0.794, 0.673, 0.19), old: claim(0.794, 0.76, mean) }, seen: null, thin: null, foretold_over: null } })
+    const sites = (mean: number | null) => updatedReadings(more(mean)).find((r) => r.id === 'sites')!.text
+    expect(sites(0.006)).toBe('At 23 training sites the updated map agrees at 0.79, those maps alone at 0.76 and our map after the fill at 0.67. At an average site today’s images add next to nothing to those maps.')
+    expect(sites(0.04)).toMatch(/today’s images add 0\.04\.$/)
+    expect(sites(-0.04)).toMatch(/today’s images cost 0\.04\.$/)
+    expect(sites(null)).toMatch(/after the fill at 0\.67\.$/)
   })
 
   it('stands on Home in place of our own map only when it is clearly better', () => {
@@ -187,6 +277,10 @@ describe('the multi-date fill on Home', () => {
       { id: 'dates-real', label: 'Multi‑date fill, real clouds', sub: '24 scenes', value: 4.217, ci: [1.91, 7.24] },
     ])
     expect(homeDateRows(null)).toEqual([])
+    const claim = { value: 3.97, ci: [3.25, 4.65] as [number, number], verdict: 'real' as const, n: 92, n_sites: 23, sites_ahead: 22, a: 24.1, b: 20.1, scenes_ahead: 88 }
+    const more = { claims: { gaussian: claim }, seen: null, thin: null, foretold_over: null }
+    expect(homeDateRows({ ...scored, real_more: more })[2]).toEqual(
+      { id: 'dates-real-more', label: 'Multi‑date fill, real clouds, more sites', sub: '92 scenes at 23 training sites', value: 3.97, ci: [3.25, 4.65] })
     const lot = { value: 3.97, ci: [3.4, 4.5] as [number, number], n: 194, n_sites: 97, sites_ahead: 95, scenes_ahead: 191 }
     expect(homeDateRows({ ...scored, elsewhere: { level: 'headline_25', places: [{ name: 'all', multidate: lot, study: lot, v2: lot }], n: 194, n_within: 160, margin: 2.5, verdicts: {} } })[2]).toEqual(
       { id: 'dates-lot', label: 'Multi‑date fill, places drawn by lot', sub: '194 scenes, one other date', value: 3.97, ci: [3.4, 4.5] })
@@ -340,6 +434,24 @@ describe('one more image, from the same days', () => {
     })
     expect(several(-0.2)).toHaveLength(3)
     expect(sameDaysReadings(md())).toEqual([])
+  })
+
+  it('puts the training sites beside the validation ones once they are scored', () => {
+    const claim = (value: number, n_sites = 23) => ({ value, ci: [value - 0.5, value + 0.5] as [number, number], verdict: 'real' as const, n: 92, n_sites, sites_ahead: 20, a: null, b: null, scenes_ahead: 80 })
+    const more = { claims: { near: claim(0.9), near_60: claim(0.8), near_shown: claim(2.5), near_copied: claim(-3.5) }, seen: null, thin: null, foretold_over: null, days: [2, 5] as [number, number] }
+    const both = { ...scored, real_more: more }
+    expect(sameDaysRows(both).map((r) => [r.label, r.sub, r.gain.value, r.near])).toEqual([
+      ['2 to 10 days away', '25 pairs of images', 3.07, true],
+      ['2 to 5 days away', '92 pairs at 23 training sites', 2.5, true],
+      ['15 to 45 days away', '3 pairs of images', 0.36, false],
+      ['2 to 6 months away', '10 pairs of images', 0.24, false],
+      ['1.4 to 5.1 years away', '42 pairs of images', 0.12, false],
+    ])
+    const [whole, pasted, open] = sameDaysReadings(both)
+    expect(whole.text).toMatch(/on 23 of 24 scenes\. At 23 training sites the two are \+0\.90 dB and \+0\.80 dB\.$/)
+    expect(open.text).toBe('Only 3 pairs of images lie 15 to 45 days apart, too few to say where the gain ends.') // no longer 6 sites only
+    expect(pasted.text).toBe('Pasted in as it is, the same image comes 4.39 dB short of the fill without it, and 3.50 dB at the training sites: another day has another light.')
+    expect(sameDaysRows({ ...both, real_more: { ...more, days: null } })).toHaveLength(4)
   })
 
   it('has its own record for the estimate in the Explorer', () => {

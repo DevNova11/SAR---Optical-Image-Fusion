@@ -3,6 +3,7 @@
     python -I -u evaluation/sure_eval.py fit --loro semantics/weights/soft/b0_{region}_s0.pt        # -> logs/sure/training.json
     python -I -u evaluation/sure_eval.py fit --again                                                # the same fit from its saved counts
     python -I -u evaluation/sure_eval.py score --clf semantics/weights/exp/c06_p2_balanced_s{run}.pt   # -> logs/sure/val.json
+    python -I -u evaluation/sure_eval.py real --loro semantics/weights/soft/b0_{region}_s*.pt       # -> logs/sure/training_real.json
 
 fit    every training site is read by the classifier that never saw its region, under drawn clouds of 25% and 60%, once per way
        of handling the gap. Two numbers per way turn the probability of the class put down into the share of pixels on which
@@ -10,6 +11,8 @@ fit    every training site is read by the classifier that never saw its region, 
 score  the validation sites with those numbers, under the same drawn clouds and under their real clouds. A way holds if in
        every tenth of likelihood with at least 2% of the hidden pixels the share that agrees lies within 10 points of what is
        said (docs/experiments.md Z, fixed before the run). `kept` names the ways the web app shows: HOLDS in semantics/sureness.py.
+real   the training sites under their real clouds (data/real_clouds_train, docs/experiments.md AF), by the same rule. The numbers were
+       fitted on these sites under drawn clouds, so every site gets those fitted without its region.
 
 Only pixels Dynamic World labels with at least 50% can be judged. The test split is not an option.
 """
@@ -73,10 +76,11 @@ def site_rows(job) -> List[Dict]:
         site = {k[1]: (s1, s2, without_frame(s1, s2, v)) for k, (s1, s2, v) in TF.load_store(DATA, [aoi]).items()}
         site = {d: v for d, v in site.items() if v[2].sum() > 500}
         old = {d: UM.known_probs(aoi, d, v[2], DATA) for d, v in site.items()}
-        scenes = [(d, level, *site[d], EF.level_mask(site[d][2].shape, index[d], level), site[d][2], _labels(aoi, d, site[d][2]), ()) for d in sorted(site) for level in LEVELS]
-        for it in RC.load_pair_items(RC.REAL_DIR, [aoi], log=lambda *_: None) if a["real"] else ():
+        scenes = [(d, level, *site[d], EF.level_mask(site[d][2].shape, index[d], level), site[d][2], _labels(aoi, d, site[d][2]), ()) for d in sorted(site) for level in a.get("levels", LEVELS)]
+        for it in RC.load_pair_items(a.get("pairs") or RC.REAL_DIR, [aoi], log=lambda *_: None) if a["real"] else ():
             near = tuple(q for q in site if abs(MD.day_number(q) - MD.day_number(it["meta"]["t_ref"])) <= CHECK_DAYS)
-            scenes.append((it["date"], "real", it["s1"], it["s2_in"], it["valid_in"], it["hide"], it["valid"], RC.item_labels(it), near))
+            open_ = without_frame(it["s1"], it["s2_in"], it["valid_in"]) if a.get("pairs") else it["valid_in"]  # the empty border left out, as in the web app
+            scenes.append((it["date"], "real", it["s1"], it["s2_in"], open_, it["hide"], it["valid"] & open_, RC.item_labels(it), near))
         layers: Dict = {}
         for d, level, s1, s2, valid, hide, scored, labels, drop in scenes:
             hm = hide & scored
@@ -126,9 +130,13 @@ def fit(rows: Sequence[Dict], rounds: int = 200) -> List[float]:
 
 
 def reliability(rows: Sequence[Dict], numbers) -> Dict:
-    """What is said against what is true, in tenths of likelihood, with all pixels of `rows` in one pot."""
-    n, k = np.sum([r["n"] for r in rows], 0).astype(float), np.sum([r["right"] for r in rows], 0).astype(float)
-    said = SU.translate(MIDDLE, numbers)
+    """What is said against what is true, in tenths of likelihood, with all pixels of `rows` in one pot. `numbers`: the two of a
+    way, or a function that names them for a row."""
+    by: Dict = {}
+    for r in rows:
+        by.setdefault(tuple(numbers(r) if callable(numbers) else numbers), []).append(r)
+    n, k = (np.concatenate([np.sum([r[x] for r in rs], 0) for rs in by.values()]).astype(float) for x in ("n", "right"))
+    said = np.concatenate([SU.translate(MIDDLE, w) for w in by])
     at = np.digitize(said, TENTHS) - 1
     total = max(n.sum(), 1)
     bins = []
@@ -185,8 +193,8 @@ def read_sites(split: str, files, a, **more) -> List[Dict]:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=["fit", "score"])
-    ap.add_argument("--loro", help="part fit: the classifiers that never saw a {region}")
+    ap.add_argument("part", choices=["fit", "score", "real"])
+    ap.add_argument("--loro", help="parts fit and real: the classifiers that never saw a {region}")
     ap.add_argument("--again", action="store_true", help="part fit: from the counts saved before, without reading a site")
     ap.add_argument("--clf", help="part score: the classifier's runs, with {run} for 0, 1, 2")
     ap.add_argument("--tag", default="", help="ends the names of the files, for another recipe")
@@ -219,6 +227,27 @@ def main(argv=None):
         res = {"split": "train", "loro": a.loro, "levels": LEVELS, "weights": weights, "fold_weights": fold, "with_fold_weights": seen,
                "summary": {w: reliability([r for r in rows if r["way"] == w], weights[w]) for w in WAYS}, "edges": EDGES.tolist(), "rows": rows}
         name = "training" + tag
+    elif a.part == "real":
+        from evaluation.multidate_eval import TRAIN_PAIRS
+        from fusion import train_fusion as TF
+
+        if not a.loro:
+            ap.error("part real needs --loro")
+        with open(os.path.join(OUT, f"training{tag}.json"), encoding="utf-8") as f:
+            saved = json.load(f)
+        region, there = regions(), sorted(TF.list_scenes(os.path.join(TRAIN_PAIRS, "pairs")))
+        a.sites, trial = [s for s in there if not a.sites or s in a.sites], bool(a.sites)
+        rows = read_sites("train", lambda s: np.atleast_1d(unseen(a.loro, region[s])).tolist(), a, real=True, levels=(), pairs=TRAIN_PAIRS)
+        a.sites = trial
+        summary, apps = {}, {}
+        for w in WAYS:
+            rs = [r for r in rows if r["way"] == w]
+            summary[f"{w}_real"] = reliability(rs, lambda r: saved["fold_weights"][region[r["aoi"]]][w])  # noqa: B023
+            apps[f"{w}_real"] = reliability(rs, SU.WEIGHTS[w])
+            print(table(f"{w}, numbers fitted without the region", summary[f"{w}_real"]) + "\n" + table(f"{w}, the web app's numbers", apps[f"{w}_real"]))
+        res = {"split": "train", "post_hoc": True, "loro": a.loro, "levels": ["real"], "fold_weights": saved["fold_weights"], "rule": {"min_share": MIN_SHARE, "max_off": MAX_OFF},
+               "summary": summary, "with_the_apps_numbers": apps, "edges": EDGES.tolist(), "rows": rows}
+        name = "training_real" + tag
     else:
         if not a.clf:
             ap.error("part score needs --clf")

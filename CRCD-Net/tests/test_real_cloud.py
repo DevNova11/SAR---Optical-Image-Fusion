@@ -474,6 +474,39 @@ def test_download_to_grid_resamples_onto_the_exact_aoi_grid(monkeypatch, tmp_pat
     RCE.download_to_grid(image, grid, out, np.float32, RCE.NODATA, ["B2", "B3"])
 
 
+def test_several_sites_at_a_time_give_the_plan_and_the_manifest_of_one(monkeypatch, tmp_path):
+    import threading
+
+    monkeypatch.setattr(RCE, "aoi_grid", lambda aoi, *a: {"width": 24, "height": 20, "bounds": [0, 0, 1, 1], "crs": CRS})
+    monkeypatch.setattr(RCE, "region_of", lambda grid: "region")
+    monkeypatch.setattr(RCE, "s1_scenes_near", lambda region, t, days: [{"date": t, "pass": "ASCENDING"}])
+    monkeypatch.setattr(RCE, "scan_candidates", lambda region, cfg, log: ([_cand("2019-07-10", 0.5), _cand("2019-07-15", 0.0), _cand("2020-08-01", 0.4), _cand("2020-08-03", 0.0)], 1))
+    quiet = lambda m: None  # noqa: E731
+    one, six = (RCE.plan(RCE.Config(), ("train",), splits=SPLITS, log=quiet, jobs=n) for n in (1, 6))
+    assert [a["aoi"] for a in six["aois"]] == SPLITS["train"]  # in the order of the splits, whoever is ready first
+    assert one["aois"] == six["aois"] and one["totals"] == six["totals"]
+
+    together, most = threading.Barrier(3, timeout=20), []
+
+    def export_pair(aoi, grid, pr, cfg, out_dir, overwrite):
+        if pr["t"] == "2019-07-10" and aoi in SPLITS["train"][:3]:
+            together.wait()  # passes only when three sites are being fetched at once
+            most.append(aoi)
+        if aoi == TRAIN_AOI and pr["t"] == "2020-08-01":
+            raise RuntimeError("no luck")
+        return {k: RCE.pair_path(out_dir, aoi, pr["t"], k) for k in ("s1", "s2", "ref", "dw")} | {"mask": RCE.mask_path(out_dir, aoi, pr["t"])}
+
+    monkeypatch.setattr(RCE, "export_pair", export_pair)
+    said = []
+    man = RCE.run_export(six, str(tmp_path), pairs_only=True, test_aois=SPLITS["test"], log=said.append, jobs=6)
+    assert sorted(most) == sorted(SPLITS["train"][:3])
+    assert man == RCE.load_manifest(str(tmp_path)) and set(man["aois"]) == set(SPLITS["train"])
+    assert all(sorted(e["pairs"]) == ["2019-07-10", "2020-08-01"] for e in man["aois"].values())
+    status = {(a, t): p["status"] for a, e in man["aois"].items() for t, p in e["pairs"].items()}
+    assert status.pop((TRAIN_AOI, "2020-08-01")) == "failed: no luck" and set(status.values()) == {"ok"}
+    assert any(f"FAIL {TRAIN_AOI} pair 2020-08-01" in m for m in said) and any("49 ok, 1 failed" in m for m in said)
+
+
 def test_run_export_refuses_plans_with_test_aois(tmp_path):
     p = {"config": RCE.asdict(RCE.Config()), "aois": [{"aoi": TEST_AOI, "split": "val", "grid": {}, "masks": [], "pairs": []}]}
     with pytest.raises(SystemExit, match="test"):

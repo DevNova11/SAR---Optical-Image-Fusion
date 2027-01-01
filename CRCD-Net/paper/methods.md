@@ -66,7 +66,7 @@ Evaluation uses rectangles at four cover levels: 10, 25 (headline), 30 and 60 % 
 scored on the same list sees identical masks, so comparisons are paired. **A level is the least a mask hides**, since whole
 rectangles are laid until it is passed: on the 24 validation scenes the four levels hide 16.0, 30.0, 35.2 and 61.8 % on
 average (the 25 % level between 25 and 34 %). The 24 real cloudy scenes of a later check (`docs/claims.md` section R) hide
-47.0 % (28–52 %).
+47.0 % (28–52 %), the 92 at training AOIs (section AA) 49.8 %.
 
 **Network input** (`build_example`). SAR (2 channels, z-scored) and a 9-channel optical tensor: 4 z-scored
 bands with hidden or nodata pixels set to 0, a validity channel, and a **context prior**. The prior is the

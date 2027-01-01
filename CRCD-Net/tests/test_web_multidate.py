@@ -68,7 +68,7 @@ def test_numbers_are_copied_and_gains_counted(cfg, tmp_path):
     assert (q["id"], q["scenes_ahead"], q["study_psnr"], q["gain"]["ci"]) == ("regression", 4, 19.3, [1.9, 7.2])
     assert d["real"]["miou"]["regression"]["c01"] == pytest.approx(0.55) and d["real"]["miou"]["nofill"]["c01"] == pytest.approx(0.35)
     left = [f"{p}_{MD.NAME}" for p in ("landcover", "change", "map")] + [f"fill_{MD.NAME}_{x}" for x in ("noframe", "stray25", "stray60")] + ["expect_T5", "near_T5", "near_T5_across", "several_T5", "claims"]
-    assert d["landcover"] is None and d["cloudy"] is None and d["missing"] == [f"logs/multidate/{x}_val.json" for x in left] + ["logs/more/claims_fills_curved.json"]
+    assert d["landcover"] is None and d["cloudy"] is None and d["missing"] == [f"logs/multidate/{x}_val.json" for x in left] + ["logs/multidate/claims_train.json", "logs/more/claims_fills_curved.json"]
     assert "never on the test sites" in d["note"] and not d["errors"]
 
 
@@ -115,6 +115,25 @@ def test_several_images_and_the_verdicts(cfg, tmp_path):
     assert MD.COUNTS_DB == ST.DEFAULT_MID["psnr"]
     assert d["claims"]["map_real_c06"] == {"value": 0.277, "ci": [-0.004, 0.34], "verdict": "suggestive", "n": 24, "n_sites": 6, "sites_ahead": 4}
     assert d["claims"]["other"]["verdict"] == "real" and not d["errors"]
+
+
+def test_more_real_clouds_at_the_training_sites(cfg, tmp_path):
+    folder = tmp_path / "root" / "logs" / "multidate"
+    folder.mkdir(parents=True)
+    claim = {"id": "gaussian", "name": "x", "metric": "psnr", "a": 24.0, "b": 20.0, "mean_diff": 4.0, "aoi_ci": [3.0, 5.0], "verdict": "real", "n": 92, "n_sites": 23, "sites_ahead": 22, "scenes_ahead": 80, "site_mean": 3.9}
+    said = {"differences": {"earlier dates only vs Gaussian fill": _gain(3.6, 3.0, 4.2, {"a": 4, "b": -1}), "the fill's own estimate vs what is measured": {"mean": 3.2}, "multi-date fill vs the visible ground itself, one day against the other": {"mean": -1.2}},
+            "gain over the Gaussian fill": {"under the mask": {"a cloud one can see": {"n": 64, "mean": 4.5}}, "days to the check image": {"5": {"n": 88, "mean": 4}, "12": {"n": 4, "mean": 2}}},
+            "sites behind the Gaussian fill": [{"aoi": "s", "mean": -0.3, "share": 0.99, "cover": "Water"}]}
+    d = {"split": "train", "families": {"fills": [claim], "land cover": [{**claim, "id": "map", "a": 0.6, "b": 0.4, "mean_diff": 0.2, "scenes_ahead": None, "site_mean": None}]}, "described": said}
+    (folder / "claims_train.json").write_text(json.dumps(d), encoding="utf-8")
+    got = MD.collect(cfg)["real_more"]
+    assert got["claims"]["gaussian"] == {"value": 4.0, "ci": [3.0, 5.0], "verdict": "real", "n": 92, "n_sites": 23, "sites_ahead": 22, "a": 24.0, "b": 20.0, "scenes_ahead": 80, "site_mean": 3.9}
+    assert got["claims"]["map"]["site_mean"] is None  # a file from before it was saved
+    assert (got["claims"]["map"]["a"], got["seen"], got["thin"], got["foretold_over"], got["over_open_ground"]) == (0.6, {"n": 64, "gain": 4.5}, None, 3.2, -1.2)
+    assert got["behind"] == [{"gain": -0.3, "cover": "Water", "share": 0.99}] and got["days"] == [5, 12] and got["past"] == {"value": 3.6, "ci": [3.0, 4.2], "n": 4, "n_sites": 2, "sites_ahead": 1}
+    (folder / "claims_train.json").write_text(json.dumps({**d, "split": "test"}), encoding="utf-8")
+    broken = MD.collect(cfg)
+    assert broken["real_more"] is None and broken["errors"][0]["file"] == "logs/multidate/claims_train.json"
 
 
 def test_the_places_drawn_by_lot(cfg, tmp_path):

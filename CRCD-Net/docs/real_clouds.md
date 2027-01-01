@@ -3,7 +3,15 @@
 Status (2026-12-08): **val has been exported and evaluated once (rc1).** The export ran 2026-12-07 21:54–22:07 from your Earth Engine project: 6 val AOIs, 24 masks and 24 cloudy/clear pairs (46 of 48 files; the 2 failures are Dynamic World labels for two `madikeri_forest_town` pairs). The evaluation ran 22:09–23:10.
 - Results: `docs/experiments.md` ("real clouds on val, rc1") and `docs/claims.md` section R.
 - The Stage A gain over the Gaussian fill holds on real cloudy scenes (+0.66 to +0.72 dB, real ×3) and under real mask shapes (+0.71 to +0.81 dB).
-- Train AOIs were not exported. The test split stays untouched.
+- Train AOIs were not exported then; that came on 2026-12-30 (next paragraph). The test split stays untouched.
+
+Status (2026-12-30): **the training sites have been exported too**, 92 cloudy/clear pairs at 23 sites, 18:04 to 18:10 with eight sites at a time (504 MB; 4 pairs without Dynamic World labels). They went to a folder of their own, `data/real_clouds_train/`, so that everything that reads the 24 validation pairs stays as it is. They serve one test, the fill from other dates under real clouds at more places (`docs/experiments.md`, section AF). The same scenes can be fetched again from the list in the repository:
+
+```powershell
+python -I -u data_tools/real_cloud_export.py --from-plan evaluation/real_clouds_train.json --pairs-only --out-dir data/real_clouds_train --jobs 8
+```
+
+Result (2027-01-01): at these 23 sites the fill from other dates gains +3.97 dB over the Gaussian fill, ahead on 88 of 92 scenes (real), and the study's network, trained without the region, +0.31 dB (suggestive). The land-cover map after the fill beats the map with the gap left open by +0.263 and +0.255 mIoU (real). All of it is in `docs/experiments.md`, AF.2, and `docs/claims.md`, section AA.
 
 Status (2026-11-24, kept for the record): the tooling is built and tested. You run the export yourself, with your own GEE project.
 
@@ -11,7 +19,7 @@ Status (2026-11-24, kept for the record): the tooling is built and tested. You r
 |---|---|
 | `data_tools/real_cloud_export.py` | GEE export of real cloud/shadow masks and cloudy/clear pairs (train + val AOIs only) |
 | `evaluation/real_cloud_eval.py` | fusion fills and land-cover pipelines under real masks; output readable by `evaluation/stats.py` |
-| `tests/test_real_cloud.py` | 23 tests: a mocked `ee` for the planner, a fake `geemap` for the grid resampling, synthetic GeoTIFFs for the evaluation (~22 s) |
+| `tests/test_real_cloud.py` | a mocked `ee` for the planner, a fake `geemap` for the grid resampling, synthetic GeoTIFFs for the evaluation (10 s) |
 
 Live areas (2026-12-21): the web app's Any area page can run the same scan, pair rules and export for an area it
 has pulled (`backend/web/live.py` `find_real_pairs`, which calls this tool's `scan_candidates`, `plan_dates` and
@@ -80,7 +88,7 @@ Exports exactly the reviewed val plan.
 ```powershell
 python -I data_tools/real_cloud_export.py --splits train
 ```
-Train masks and pairs, for later real-mask training. Not needed for the evaluation.
+Train masks and pairs, two a site. (The 92 pairs of 2026-12-30 are four a site; the command is at the top.)
 
 It is resumable: existing files are skipped, failures are logged in `manifest.json`, and the loop keeps going.
 Useful knobs:
@@ -88,7 +96,8 @@ Useful knobs:
 - `--max-pairs-val`, `--max-masks-val` (defaults 4 and 8; for train, 2 and 4);
 - `--start` / `--end` (default 2018–2024);
 - `--cover-lo` / `--cover-hi`, `--ref-window-days`, `--s1-window-days`;
-- `--masks-only`, `--pairs-only`.
+- `--masks-only`, `--pairs-only`;
+- `--jobs`: sites planned and fetched at a time (default 1).
 
 ### Expected size and time (from the offline dry run; upper bounds)
 
@@ -224,7 +233,8 @@ add("RC_barrier", "RC", barrier=True, note="real-cloud results: agent writes the
 
 - **Masks are model output.** s2cloudless plus a geometric shadow projection is not ground truth. Missed haze stays
   "visible"; that is part of the realism. Over-masking bright urban or desert pixels is possible, and the `scl` band
-  and `cloud_prob` allow a check.
+  and `cloud_prob` allow a check. It happens: in 7 of the 24 validation scenes and 28 of the 92 training scenes the image
+  under the mask is hardly another one than on the clear day (`docs/experiments.md`, AF.1).
 - **Domain shift.** S2 here is a single acquisition and S1 a 1–3 scene median. The models were trained on ±45-day
   medians.
 - **Labels and target.** Pair labels are Dynamic World at t_ref, which are weak labels. The ±15-day gap is real

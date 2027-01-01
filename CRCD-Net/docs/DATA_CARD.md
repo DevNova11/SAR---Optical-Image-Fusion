@@ -72,7 +72,7 @@ Dynamic World is a **pretrained model**, not human ground truth. Every land-cove
 2. **High-nodata scene:** `custom_11p0104_76p6499`, 2021-08-20 (train). Its S1/S2 pair is 89 % nodata, which fails `validate_export.py`'s 60 % gate. It was used as exported. `run_all.py` reports it as a warning.
 3. **Class imbalance:** Bare Land is rare in train (7 % of labelled pixels) and concentrated in one val AOI. Val is much wetter and barer than train: Water 25 % vs 8 %, Bare Land 14 % vs 7 % (table in section 6). Test (counted 2026-12-05, after Phase 5) is the most forested split: Forest 52 %, 59 % of it in Bailadila. Its Bare Land (7 %) is 74 % `kutch_flats` and 22 % the Dubai crop, and its Water (14 %) is 93 % `krs_reservoir`. In `kutch_flats` 55 % of pixels are ignored (DW top probability < 0.5).
 4. **Re-export is not bit-stable:** GEE collections are reprocessed over time. The exported `data/` is the frozen input of record.
-5. **Synthetic clouds:** evaluation hides pixels of cloud-free composites. The data set has no real cloud or shadow labels.
+5. **Synthetic clouds:** evaluation hides pixels of cloud-free composites. The data set has no real cloud or shadow labels. Real cloudy scenes were fetched beside it (section 8).
 6. **An empty frame around every scene (found 2026-12-29).** Where the resampled picture does not reach the edge of its grid, the export holds exact zeros in every band of both sensors instead of −9999, a few pixels wide.
    - The 116 train and val scenes: 1.5 % of the valid pixels on average, at most 13.7 % (`custom_11p0104_76p6499` 2021-08-20); val 1.2 %, at most 2.5 %. The test scenes were not checked; the same export code made them.
    - The study's valid mask counts the frame as ground, in training and in scoring. On val this does not make the headline gain: at 25 % cloud it is +0.66 to +0.68 dB with the frame as missing data, against +0.67 to +0.72 as scored (`docs/experiments.md`, section N).
@@ -111,3 +111,21 @@ Drawn, fetched and used after the study (`docs/experiments.md`, section AC). The
 - **They have no place names.** A name is its coordinates; nobody has looked up what lies there.
 - **Labels are as weak as before**: Dynamic World again, and it is unsure of 28% of the visible pixels (41% in farmland squares).
 - **Two dates only.** A fill from other dates has one image to go on, from another season. Most of the study's training and validation sites (24 of 31) offer three. At three squares the two dates are 90 days or less apart and share photos; there one does not fill the other.
+
+## 8. Real cloudy scenes (not part of the split's scenes; 2026-12-07 and 2026-12-30)
+Single acquisitions with their own clouds, each with a clear image a few days away to check against ([guide](real_clouds.md)). No network or classifier has learned from them.
+
+| field | validation sites | training sites |
+|---|---|---|
+| scenes | 24 at 6 sites | 92 at 23 sites |
+| fetched | 2026-12-07 | 2026-12-30, with the user's word |
+| files | `data/real_clouds/` (191 MB) | `data/real_clouds_train/` (504 MB); the list is `evaluation/real_clouds_train.json` |
+| hidden by the mask | 47% on average | 50% on average, 35 to 67% |
+| days to the clear image | 2, 5 or 10 | 2 or 5 |
+| masks over a cloud one can see | 17 of 24 | 64 of 92 |
+| with Dynamic World labels | 22 | 88 |
+
+- **Chosen by one rule, not by hand** (`data_tools/real_cloud_export.py`): 2018 to 2024, 20 to 80% under cloud or shadow, a clear image (at most 2%) within 15 days, radar within 12, the shortest gap first, then the cover nearest to 50%, at least 20 days apart, at most 4 a site.
+- **Two training sites are left out**: `custom_11p0104_76p9499` is 94% the same ground as `custom_11p0100_76p9505`, and `custom_25p2900_55p3400` lies 91% inside the validation site in Dubai.
+- **A mask is not a cloud.** In 3 of 10 scenes the image under the mask is hardly another one than on the clear day (less than 0.05 apart in the blue band): thin haze at most, or a wrong mask. In `chilika_lagoon` 2021-01-27 it is the other way round: all is white and half of it is masked.
+- Like all images here, they are never in git.

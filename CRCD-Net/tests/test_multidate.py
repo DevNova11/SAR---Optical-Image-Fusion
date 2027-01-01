@@ -439,13 +439,106 @@ def test_cloud_masks_cover_the_asked_range():
 
 
 # ---------------------------------------------------------------- the scoring
-def test_evaluation_never_opens_the_test_split():
-    import inspect
+def catch_jobs(monkeypatch, part, there=()):
+    """Run evaluation/multidate_eval.py without its work: {site: settings} of the jobs it would start, and the sites it opened."""
+    from evaluation import multidate_eval as E
+    from fusion import train_fusion as TF
+
+    jobs, opened = {}, []
+
+    def work(job):
+        jobs[job[0]] = job[3]
+        return [{"aoi": job[0]}]
+
+    monkeypatch.setitem(E.PARTS, part, (work, lambda rows, frame: {"n": len(rows)}))
+    monkeypatch.setattr(TF, "list_scenes", lambda folder: {s: ["2020-01-01"] for s in there})
+    monkeypatch.setattr(TF, "load_store", lambda folder, sites: opened.extend(sites) or {(s, d): v for s in sites for d, v in make_site(dates=("2018-02-01",)).items()})
+    return jobs, opened
+
+
+def test_evaluation_never_opens_the_test_split(monkeypatch, tmp_path, capsys):
+    from evaluation import multidate_eval as E
+    from fusion import train_fusion as TF
+
+    splits = TF.load_splits()
+    for part in E.PARTS:
+        with pytest.raises(SystemExit):
+            E.main([part, "--name", "x", "--split", "test"])
+    for split in ("val", "train"):
+        jobs, opened = catch_jobs(monkeypatch, "real", there=[s for v in splits.values() for s in v])  # even if a test site had pairs
+        E.main(["real", "--name", "x", "--split", split, "--jobs", "1", "--out", str(tmp_path)])
+        assert sorted(opened) == sorted(jobs) == sorted(splits[split]) and not set(opened) & set(splits["test"])
+        assert json.loads((tmp_path / f"real_x_{split}.json").read_text(encoding="utf-8"))["split"] == split
+    capsys.readouterr()
+
+
+def test_a_training_site_is_only_read_by_models_that_never_saw_its_region(monkeypatch, tmp_path, capsys):
+    import os
 
     from evaluation import multidate_eval as E
+    from evaluation.change_story_eval import regions
 
-    src = inspect.getsource(E)
-    assert '["val"]' in src and '["test"]' not in src and "phase5" not in src.lower()
+    sites, region = ["chilika_lagoon", "thar_dunes", "ooty_town"], regions()
+    monkeypatch.setitem(E.PARTS, "networks", E.PARTS["networks"])
+    for part, clfs in (("real", ["b0_s0", "b0_s1", "study_s0"]), ("map", ["b0_s0", "b0_s1"])):
+        jobs, _ = catch_jobs(monkeypatch, part, there=sites)
+        E.main([part, "--name", part, "--split", "train", "--levels", "--jobs", "1", "--out", str(tmp_path)])
+        assert set(jobs) == set(sites) and all(sorted(a["clfs"]) == clfs and a["pairs"] == E.TRAIN_PAIRS for a in jobs.values())
+        assert json.loads((tmp_path / f"{part}_{part}_train.json").read_text(encoding="utf-8"))["clf"] == clfs
+        for s, a in jobs.items():
+            away = {**a["clfs"], **{n: p for n, p in a["networks"].items() if "_away" in n}}
+            assert len(away) == len(clfs) + 6 and all(region[s] in os.path.basename(p) for p in away.values())
+            assert not any(r in os.path.basename(p) for p in away.values() for r in set(region.values()) - {region[s]})
+            assert [n for n in a["networks"] if "_away" not in n] == ["study_s0", "study_s1", "study_s2"]  # trained on these sites, and named so
+    (tmp_path / "trial").mkdir()
+    jobs, _ = catch_jobs(monkeypatch, "real", there=sites)
+    E.main(["real", "--name", "x", "--split", "train", "--sites", "ooty_town", "--jobs", "1", "--out", str(tmp_path / "trial")])
+    assert set(jobs) == {"ooty_town"} and not list((tmp_path / "trial").iterdir())  # a trial writes nothing
+    for wrong in (["fill"], ["landcover"], ["map", "--levels", "headline_25"], ["real", "--clf", "x.pt"], ["real", "--net", "x.pt"]):
+        with pytest.raises(SystemExit):
+            E.main([*wrong, "--name", "x", "--split", "train", "--jobs", "1", "--out", str(tmp_path)])
+    capsys.readouterr()
+
+
+def real_pair(site, d="2020-06-01", ref="2022-02-01", hide=None):
+    s1, s2, valid = site["2022-02-01"]
+    hide = box(valid.shape) if hide is None else hide
+    return {"aoi": "a", "date": d, "level": "real", "s1": s1, "s2_in": np.where(hide[..., None], 0.45, s2).astype(np.float32), "target": s2, "valid": valid, "valid_in": valid,
+            "hide": hide, "cloud": hide, "shadow": hide & False, "labels": None, "label_dir": "nowhere", "meta": {"t_ref": ref, "gap_days": 5}, "visible_floor": True}
+
+
+def test_a_date_left_out_twice_is_counted_once(monkeypatch):
+    """real: 2022-02-01 is both near the check image and later than the cloudy one; two earlier dates are still there to fill from."""
+    from evaluation import multidate_eval as E
+    from evaluation import real_cloud_eval as RC
+
+    site = make_site()
+    monkeypatch.setattr(RC, "load_pair_items", lambda *a, **k: [real_pair(site)])
+    cfg = {"clfs": [], "levels": [], "threads": 1, "robust": False, "frame": "kept", "nets": [], "fills": ["gaussian", "regression", "regression_nosar"]}
+    rows = {r["fill"]: r for r in E.real_site(("a", site, {}, cfg)) if r["fill"] != "cms"}
+    assert set(rows) == {"regression", "regression_nosar", "regression_past"}
+    assert rows["regression"]["blue_under_mask"] == pytest.approx(float((0.45 - site["2022-02-01"][1][..., 0])[box((72, 80))].mean()), abs=1e-4)
+    assert rows["regression"]["refs"] == ["2020-02-01", "2018-02-01"] and rows["regression_past"]["model"]["psnr"] == pytest.approx(rows["regression"]["model"]["psnr"])
+
+
+def test_the_networks_fill_the_same_pixels_as_the_other_fills(monkeypatch):
+    from evaluation import multidate_eval as E
+    from evaluation import real_cloud_eval as RC
+    from fusion import eval_fusion as EF
+    from fusion import train_fusion as TF
+
+    site = make_site()
+    items = [real_pair(site), real_pair(site, d="2020-07-01")]
+    monkeypatch.setattr(RC, "load_pair_items", lambda folder, *a, **k: items if folder == "pairs of the training sites" else [])
+    monkeypatch.setattr(EF, "load_fusion_model", lambda path, device: (path, {"norm": path}))
+    monkeypatch.setattr(TF, "_predict_scene", lambda model, norm, s1, s2, valid, hide, device: items[0]["target"] + {"good": 0.001, "bad": 0.1}[model])
+    cfg = {"threads": 1, "frame": "kept", "networks": {"study_s0": "good", "v2_away_s0": "bad"}, "pairs": "pairs of the training sites"}
+    rows = E.networks_site(("a", site, {}, cfg))
+    assert [(r["fill"], r["date"]) for r in rows] == [(n, d) for n in ("study_s0", "v2_away_s0") for d in ("2020-06-01", "2020-07-01")]
+    assert rows[0]["model"]["psnr"] == pytest.approx(EF.psnr_from_mse(1e-6), abs=0.01) and rows[2]["model"]["psnr"] == pytest.approx(EF.psnr_from_mse(1e-2), abs=0.01)
+    ours = next(r for r in E.real_site(("a", site, {}, {**cfg, "clfs": [], "robust": False, "nets": []})) if r["fill"] == "regression")
+    assert ours["gaussian_fill"]["psnr"] == pytest.approx(rows[0]["gaussian_fill"]["psnr"])
+    assert E.networks_site(("a", site, {}, {**cfg, "pairs": "elsewhere"})) == []
 
 
 def test_fills_of_leaves_out_what_it_is_told_to():
@@ -613,6 +706,59 @@ def test_claims_get_the_verdicts_of_the_studys_rule(monkeypatch, tmp_path):
     saved = json.loads((tmp_path / "claims_val.json").read_text(encoding="utf-8"))
     assert saved["split"] == "val" and saved["families"]["drawn clouds, 25%"][0]["verdict"] == "real"
     assert "**real**" in (tmp_path / "claims_val.md").read_text(encoding="utf-8")
+
+
+def test_real_clouds_at_the_training_sites_decide_what_was_fixed_beforehand(monkeypatch, tmp_path, capsys):
+    from evaluation import change_story_eval as SE
+    from evaluation import multidate_claims as MC
+
+    rng = np.random.default_rng(0)
+    keys = [(f"s{i:02d}", d) for i in range(12) for d in ("2020-02-01", "2022-02-01")]
+    base = {k: 20 + rng.normal() for k in keys}
+    row = lambda k, fill, lead: {"aoi": k[0], "date": k[1], "fill": fill, "model": {"psnr": base[k] + lead + 0.02 * rng.normal()}, "gaussian_fill": {"psnr": base[k]},  # noqa: E731
+                                 "visible_floor": {"psnr": base[k] + 4}, "scene_hide_frac": 0.5, "gap_days": -5, "refs": ["2018-02-01", "2016-02-01"],
+                                 "blue_under_mask": 0.2 if k[0] < "s09" else 0.01}
+    five = lambda good: np.pad(np.array([[good, 100 - good], [100 - good, good]]), (0, 3)).tolist()  # noqa: E731
+    monkeypatch.setattr(SE, "regions", lambda: {a: "east" if a < "s06" else "west" for a, _ in keys})
+
+    def write(curved, after):
+        cms = [{"aoi": a, "date": d, "fill": "cms", "hidden": {f"{w}|trained:{c}": five(g) if (a, d) != keys[0] else np.zeros((5, 5)).tolist() for c in ("b0_s0", "b0_s1", "study_s0") for w, g in (("fusion:regression", after), ("fusion:regression_nosar", 10), ("nofill", 70))}} for a, d in keys]
+        files = {"real_T5": [r for k in keys for r in (row(k, "regression", 5 + curved), row(k, "regression_nosar", 5 + curved))] + cms, "real_T2": [row(k, "regression", 5) for k in keys],
+                 "networks_T5": [row(k, f"{n}_s{s}", v + s) for k in keys for n, v in (("study", 1), ("study_away", -1), ("v2_away", 0)) for s in range(3)],
+                 "expect_T5": [{"aoi": a, "date": d, "scope": s, "expected": base[a, d] + 8, "psnr": base[a, d] + 5} for a, d in keys for s in ("all", "past")]}
+        for name, rows in files.items():
+            (tmp_path / f"{name}_train.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
+
+    write(curved=0.3, after=90)
+    MC.main(["--logs", str(tmp_path), "--split", "train"])
+    saved = json.loads((tmp_path / "claims_train.json").read_text(encoding="utf-8"))
+    fills = {r["id"]: r for r in saved["families"]["fills"]}
+    assert saved["split"] == "train" and list(saved["families"]) == ["fills", "land cover (mIoU against Dynamic World)"]  # nothing is claimed without its file
+    assert fills["gaussian"]["mean_diff"] == pytest.approx(5.3, abs=0.05) and fills["study"]["mean_diff"] == pytest.approx(3.3, abs=0.05)  # 1, 2 and 3 dB: the mean of the runs
+    assert fills["gaussian"]["a"] - fills["gaussian"]["b"] == pytest.approx(fills["gaussian"]["mean_diff"]) and fills["gaussian"]["scenes_ahead"] == fills["gaussian"]["n"] == 24
+    assert fills["study_away"]["mean_diff"] == pytest.approx(0, abs=0.05) and fills["curved"]["verdict"] == "real" and fills["radar"]["verdict"] in ("noise", "suggestive")
+    after, _ = saved["families"]["land cover (mIoU against Dynamic World)"]
+    assert [(r["id"], r["n"]) for r in saved["families"]["land cover (mIoU against Dynamic World)"]] == [("map", 23), ("map_study", 23)]  # one scene has no labels
+    assert after["site_mean"] == pytest.approx(after["mean_diff"]) and "site_mean" not in fills["gaussian"]  # every site has the same matrices here
+    assert saved["decisions"] == {"the web app goes back to the straight fit for real clouds": False, "the map after the fill beats the open gap": True}
+    assert "training sites" in (tmp_path / "claims_train.md").read_text(encoding="utf-8")
+    more = saved["described"]
+    lead = {k: round(v["mean"], 1) for k, v in more["differences"].items()}
+    assert lead["the fill's own estimate vs what is measured"] == 3 and lead["the same vs the study's network without it"] == 1
+    assert lead["multi-date fill vs the visible ground itself, one day against the other"] == pytest.approx(1.3) and "earlier dates only vs Gaussian fill" not in lead  # no such rows
+    assert {k: v["n"] for k, v in more["gain over the Gaussian fill"]["under the mask"].items()} == {"a cloud one can see": 18, "thin haze or nothing": 6}
+    assert more["sites behind the Gaussian fill"] == []
+    assert more["gain over the Gaussian fill"]["region"].keys() == {"east", "west"} and more["gain over the Gaussian fill"]["other dates"]["2"]["n"] == 24
+    write(curved=-0.3, after=60)
+    assert MC.decisions(MC.claims_train(str(tmp_path))) == {"the web app goes back to the straight fit for real clouds": True, "the map after the fill beats the open gap": False}
+    write(curved=-0.05, after=70)  # behind, but by less than what counts; and no better than the open gap
+    assert not any(MC.decisions(MC.claims_train(str(tmp_path))).values())
+    lost = [r if r["fill"] == "cms" or r["aoi"] != "s03" else row((r["aoi"], r["date"]), r["fill"], -2) for r in json.loads((tmp_path / "real_T5_train.json").read_text(encoding="utf-8"))["rows"]]
+    (tmp_path / "real_T5_train.json").write_text(json.dumps({"rows": [{**r, "aoi": "thar_dunes"} if r["aoi"] == "s03" else r for r in lost]}), encoding="utf-8")
+    monkeypatch.setattr(SE, "regions", lambda: {**{a: "east" for a, _ in keys}, "thar_dunes": "west"})
+    (behind,) = MC.described_train(str(tmp_path))["sites behind the Gaussian fill"]
+    assert (behind["aoi"], behind["cover"]) == ("thar_dunes", "Bare Land") and behind["mean"] == pytest.approx(-2, abs=0.05) and behind["share"] > 0.9
+    capsys.readouterr()
 
 
 def test_the_curved_fit_is_held_against_the_straight_one_in_three_places(monkeypatch, tmp_path):

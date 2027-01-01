@@ -44,7 +44,9 @@ Run it yourself, with your own authenticated GEE project (this script never call
     python -I data_tools/real_cloud_export.py                         # train + val
     python -I data_tools/real_cloud_export.py --from-plan data/real_clouds/plan.json   # exactly a saved plan
 Add --project <your-gee-project> to use a project other than gee_data_collection.EE_PROJECT.
-Resumable: existing files are skipped (use --overwrite to redo them).
+Resumable: existing files are skipped (use --overwrite to redo them). --jobs 6 works on six AOIs at a time.
+The training sites' pairs of 2026-12-30 (docs/experiments.md, section AF) went to a folder of their own, with
+    --splits train --pairs-only --max-pairs-train 4 --out-dir data/real_clouds_train --jobs 6 --aois <23 of the 25>
 """
 from __future__ import annotations
 
@@ -55,8 +57,10 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -500,14 +504,16 @@ def _log(msg: str) -> None:
 
 
 def plan(cfg: Config, which: Sequence[str] = ("train", "val"), only: Optional[Sequence[str]] = None,
-         data_dir: str = DATA_DIR, offline: bool = False, splits: Optional[Dict] = None, log: Callable = _log) -> Dict:
+         data_dir: str = DATA_DIR, offline: bool = False, splits: Optional[Dict] = None, log: Callable = _log, jobs: int = 1) -> Dict:
     """The export plan. offline=True: grids and upper-bound estimates only, no GEE call at all.
-    Otherwise: GEE metadata queries (cover statistics, S1 availability); still no export."""
+    Otherwise: GEE metadata queries (cover statistics, S1 availability), `jobs` AOIs at a time; still no export."""
     splits = splits or load_splits()
     aois = select_aois(splits, which, only)  # refuses test before any file is opened
     out = {"version": VERSION, "created": dt.datetime.now().isoformat(timespec="seconds"), "offline": offline,
            "config": asdict(cfg), "aois": []}
-    for aoi, sp in aois:
+
+    def one(job) -> Dict:
+        aoi, sp = job
         grid = aoi_grid(aoi, data_dir, splits["test"])
         mp, mm = int(cfg.max_pairs.get(sp, 0)), int(cfg.max_masks.get(sp, 0))
         rec = {"aoi": aoi, "split": sp, "grid": grid, "max_pairs": mp, "max_masks": mm}
@@ -529,7 +535,10 @@ def plan(cfg: Config, which: Sequence[str] = ("train", "val"), only: Optional[Se
             sel = plan_dates(cands, cfg, mp, mm, counted)
             rec.update(sel)
             rec["estimate"] = estimate(grid, len(sel["masks"]), len(sel["pairs"]), cfg, n_chunks, len(checks))
-        out["aois"].append(rec)
+        return rec
+
+    with ThreadPoolExecutor(max(1, jobs)) as ex:
+        out["aois"] = list(ex.map(one, aois))  # in the order of the splits, however many work at a time
     out["totals"] = {k: sum(a["estimate"][k] for a in out["aois"])
                      for k in ("bytes_masks", "bytes_pairs", "bytes_total", "downloads", "seconds")}
     out["totals"]["n_aois"] = len(out["aois"])
@@ -727,7 +736,8 @@ def _export_neighbours(aoi: str, grid: Dict, pr: Dict, cfg: Config, out_dir: str
 
 
 def run_export(p: Dict, out_dir: str, overwrite: bool = False, masks_only: bool = False, pairs_only: bool = False,
-               test_aois: Sequence[str] = (), log: Callable = _log) -> Dict:
+               test_aois: Sequence[str] = (), log: Callable = _log, jobs: int = 1) -> Dict:
+    """Fetch what the plan names, `jobs` AOIs at a time. The manifest is written after every date, by one thread at a time."""
     cfg = Config(**p["config"])
     leak = sorted({a["aoi"] for a in p["aois"]} & set(test_aois))
     if leak:
@@ -735,12 +745,23 @@ def run_export(p: Dict, out_dir: str, overwrite: bool = False, masks_only: bool 
     man = load_manifest(out_dir)
     man["config"] = p["config"]
     mpath = os.path.join(out_dir, "manifest.json")
-    n_ok = n_fail = 0
+    n: Counter = Counter()
+    lock = threading.Lock()
     t0 = time.time()
-    for a in p["aois"]:
+
+    def done(entry: Dict, date: str, rec: Dict, kind: str, line: str) -> None:
+        with lock:
+            entry[date] = rec
+            n[kind] += 1
+            log(line)
+            _write_json(mpath, man)
+
+    def one(a: Dict) -> None:
         aoi, grid = a["aoi"], a["grid"]
-        e = man["aois"].setdefault(aoi, {"split": a["split"], "grid": grid, "masks": {}, "pairs": {}})
-        log(f"== {aoi} ({a['split']}): {len(a['masks'])} masks, {len(a['pairs'])} pairs")
+        who = f"{aoi} " if jobs > 1 else ""  # the lines of several AOIs come mixed
+        with lock:
+            e = man["aois"].setdefault(aoi, {"split": a["split"], "grid": grid, "masks": {}, "pairs": {}})
+            log(f"== {aoi} ({a['split']}): {len(a['masks'])} masks, {len(a['pairs'])} pairs")
         pair_dates = {pr["t"] for pr in a["pairs"]}
         if not pairs_only:
             for c in a["masks"]:
@@ -749,14 +770,9 @@ def run_export(p: Dict, out_dir: str, overwrite: bool = False, masks_only: bool 
                 ts = time.time()
                 try:
                     f = export_mask(aoi, grid, c, cfg, out_dir, overwrite)
-                    e["masks"][c["date"]] = {**c, "file": rel(f), "status": "ok"}
-                    n_ok += 1
-                    log(f"   OK   mask {c['date']} ({time.time() - ts:.0f}s)")
+                    done(e["masks"], c["date"], {**c, "file": rel(f), "status": "ok"}, "ok", f"   OK   {who}mask {c['date']} ({time.time() - ts:.0f}s)")
                 except Exception as exc:
-                    e["masks"][c["date"]] = {**c, "status": f"failed: {str(exc)[:200]}"}
-                    n_fail += 1
-                    log(f"   FAIL mask {c['date']}: {str(exc)[:140]}")
-                _write_json(mpath, man)
+                    done(e["masks"], c["date"], {**c, "status": f"failed: {str(exc)[:200]}"}, "failed", f"   FAIL {who}mask {c['date']}: {str(exc)[:140]}")
         if not masks_only:
             for pr in a["pairs"]:
                 ts = time.time()
@@ -765,16 +781,16 @@ def run_export(p: Dict, out_dir: str, overwrite: bool = False, masks_only: bool 
                     files = export_pair(aoi, grid, pr, cfg, out_dir, overwrite)
                     if "near" in rec:
                         rec["near"] = _export_neighbours(aoi, grid, pr, cfg, out_dir, overwrite, log)
-                    e["masks"][pr["t"]] = {**pr["cloudy"], "file": rel(files["mask"]), "status": "ok"}
-                    e["pairs"][pr["t"]] = {**rec, "files": {k: rel(v) for k, v in files.items()}, "status": "ok"}
-                    n_ok += 1
-                    log(f"   OK   {pr['t']}, {'checked against ' + pr['t_ref'] if pr['t_ref'] else 'no clear image near it'} ({time.time() - ts:.0f}s)")
+                    with lock:
+                        e["masks"][pr["t"]] = {**pr["cloudy"], "file": rel(files["mask"]), "status": "ok"}
+                    done(e["pairs"], pr["t"], {**rec, "files": {k: rel(v) for k, v in files.items()}, "status": "ok"}, "ok",
+                         f"   OK   {who}{pr['t']}, {'checked against ' + pr['t_ref'] if pr['t_ref'] else 'no clear image near it'} ({time.time() - ts:.0f}s)")
                 except Exception as exc:
-                    e["pairs"][pr["t"]] = {**rec, "status": f"failed: {str(exc)[:200]}"}
-                    n_fail += 1
-                    log(f"   FAIL pair {pr['t']}: {str(exc)[:140]}")
-                _write_json(mpath, man)
-    log(f"done: {n_ok} ok, {n_fail} failed in {(time.time() - t0) / 60:.1f} min; manifest {rel(mpath)}")
+                    done(e["pairs"], pr["t"], {**rec, "status": f"failed: {str(exc)[:200]}"}, "failed", f"   FAIL {who}pair {pr['t']}: {str(exc)[:140]}")
+
+    with ThreadPoolExecutor(max(1, jobs)) as ex:
+        list(ex.map(one, p["aois"]))
+    log(f"done: {n['ok']} ok, {n['failed']} failed in {(time.time() - t0) / 60:.1f} min; manifest {rel(mpath)}")
     return man
 
 
@@ -819,6 +835,7 @@ def main(argv=None):
     g.add_argument("--masks-only", action="store_true")
     g.add_argument("--pairs-only", action="store_true", help="pairs (each with its own mask) but no extra masks")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--jobs", type=int, default=1, help="AOIs planned and fetched at a time")
     a = ap.parse_args(argv)
     if a.offline and not a.dry_run:
         ap.error("--offline only makes sense with --dry-run")
@@ -832,7 +849,7 @@ def main(argv=None):
         cfg = config_from_args(a)
         if not a.offline:
             init_ee(a.project)
-        p = plan(cfg, a.splits, a.aois, a.data_dir, offline=a.offline, splits=splits)
+        p = plan(cfg, a.splits, a.aois, a.data_dir, offline=a.offline, splits=splits, jobs=a.jobs)
     print(format_plan(p))
     if a.plan_out:
         print(f"plan saved to {_write_json(a.plan_out, p)}")
@@ -844,7 +861,7 @@ def main(argv=None):
     if a.from_plan:
         init_ee(a.project)
     _write_json(os.path.join(a.out_dir, "plan.json"), p)
-    return run_export(p, a.out_dir, a.overwrite, a.masks_only, a.pairs_only, splits["test"])
+    return run_export(p, a.out_dir, a.overwrite, a.masks_only, a.pairs_only, splits["test"], jobs=a.jobs)
 
 
 if __name__ == "__main__":

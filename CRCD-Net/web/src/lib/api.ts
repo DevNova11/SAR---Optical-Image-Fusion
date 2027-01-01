@@ -737,6 +737,36 @@ export interface Elsewhere {
 
 export type DrawnGain = SiteGain & { scenes_ahead: number }
 
+/** A difference, its interval over sites and the verdict of the study's rule. */
+export interface DateClaim {
+  value: number | null
+  ci: [number | null, number | null]
+  verdict: Verdict
+  n: number
+  n_sites: number
+  sites_ahead: number
+}
+
+/** Real cloudy scenes of the training sites, scored after the validation ones (docs/experiments.md, section AF). Every network and
+ *  classifier in it was trained without the region of the site, except in the claim `study`. */
+export interface RealMore {
+  /** `a` and `b`: the two scores the claim compares; `site_mean`: the mean difference of a site (mIoU is scored on all pixels together) */
+  claims: Record<string, DateClaim & { a: number | null; b: number | null; scenes_ahead: number | null; site_mean?: number | null }>
+  /** the gain over the Gaussian fill from dates before the cloudy one alone */
+  past?: SiteGain | null
+  /** the gain over the Gaussian fill where one can see a cloud under the mask, and where there is thin haze or nothing */
+  seen: { n: number; gain: number | null } | null
+  thin: { n: number; gain: number | null } | null
+  /** the fill under the cloud against ground that lay open on both days, dB: what two days differ by anyway */
+  over_open_ground?: number | null
+  /** by how many dB the PSNR that the fill foretells lies above the measured one */
+  foretold_over: number | null
+  /** the sites where the Gaussian fill is closer, with the class that covers most of them */
+  behind?: { gain: number | null; cover: string | null; share: number | null }[]
+  /** the fewest and the most days between a cloudy image and the clear one beside it */
+  days?: [number, number] | null
+}
+
 export interface Multidate {
   fill: Record<string, { n: number | null; gaussian_psnr: number | null; gaussian_ssim: number | null; rows: MultidateRow[] }> | null
   /** the same scores with the empty borders of the exported scenes marked as missing data */
@@ -762,8 +792,8 @@ export interface Multidate {
   /** level -> the lead of the fill from all images of the same days over the one from the clearest of them alone */
   several?: Record<string, { images: number; places: number; lead: number | null; images_ahead: number }> | null
   elsewhere?: Elsewhere | null
-  /** claim -> difference, interval over sites and the verdict of the study's rule */
-  claims?: Record<string, { value: number | null; ci: [number | null, number | null]; verdict: Verdict; n: number; n_sites: number; sites_ahead: number }> | null
+  claims?: Record<string, DateClaim> | null
+  real_more?: RealMore | null
   note: string
   errors: { file: string; error: string }[]
   missing: string[]

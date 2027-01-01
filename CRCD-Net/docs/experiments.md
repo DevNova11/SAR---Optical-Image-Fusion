@@ -1710,6 +1710,7 @@ For comparison, the study's fill gains +0.67 / +0.72 / +0.68 at 25%. Leaving the
 - **Expectation: average met (+0.3 to +1.0), "no scene worse by more than 0.4 dB" not met.** Two scenes are worse, both at Nagarjuna Sagar: -1.35 dB (2019-05-29) and -0.47 dB (2020-03-14). In the first, the river bed below the dam lay bright in the check image (0.138 reflectance) but was dark water on all four other dates (0.05 to 0.07). The plain fit had smeared the cloud's glow over it and was closer by accident.
 - That is a limit of every fill from other dates: water levels and river beds between the dates are not in the data.
 - With the empty frame as missing data the plain fit gives the same on real clouds: +4.23 dB [2.00, 7.22] (`real_T_noframe_val.json`).
+- *Corrected 2027-01-01 23:25:* 24 scenes have a date before the cloudy one, not 23. `telangana_rural` 2019-12-20 was dropped by a counting slip: a date left out for two reasons was counted twice. Its gain is +0.59 dB. Scored again with the empty frame as missing data (`real_T2_frame_val.json`), the haze step gives +4.81 dB [+2.38, +7.95] on the 24 scenes and +4.99 dB on the 23. The table above is left as it was written.
 
 **T.7 Four probes on the training sites, none of them built into the app (16:57 to 17:14; scripts in the scratchpad, not kept in the repository).**
 - *Can the fill judge itself without the true image?* A copy of the gap is cut out of visible ground, filled from the rest and scored there. 25 scenes, one per site, three kinds of cloud. Leaving out one all-dark sea scene (52 dB), that estimate is 1.1 dB off on average (correlation with the true PSNR 0.94); the fit's own misfit on the visible ground is 1.2 dB off and 0.8 dB too good. Guessing every scene at the average is 3.6 dB off. So a fill's overall quality can be told without a check image.
@@ -2698,3 +2699,92 @@ One part has a rule. The doubt map of section Z turns the classifier's probabili
 - **No score changes, and no comparison.** Every method was scored under the same masks. What was wrong is the wording: "25% cloud" is the name of a level, and the real clouds hide 1.6 times as much as that level does. Said now in `paper/methods.md`, `docs/claims.md`, `docs/MODEL_CARD.md`, the README, the Word report and on the Evaluation page. The levels keep their names.
 - *The web app* draws the share it is asked for (`drawn_cloud` in `dashboard/methods.py`): the same rectangles in the same order, the last one kept as small as that needs. Tried on 33 scenes with 12 to 40 seeds and 12 shares: at most 0.13 points off, a larger share always holds the smaller one, and the cloud never leaves the one the evaluation draws at that level.
 - *Real clouds in the web app.* The share in the list of cloudy dates came from the search, which counts pixels of 60 m, while a run counts the exported mask over the pixels it scores. The mask's own cloud band also marks bright specks that it leaves open, so its parts can add up to more than the whole, as they do at two scenes (near Hyderabad 25% cloud and 4% shadow, but 27% hidden). Now the list counts as a run does, cloud and shadow as parts of what is hidden, and all 28 scenes agree with their runs. The hidden share changed in 6 of them after rounding, by one point each, and at least one of the three shares in 23, the cloud by up to 9 points.
+
+### AF. Real clouds at the training sites (this part written 2026-12-30 17:56, before any image was chosen or fetched)
+
+**Why.** What this project says about real clouds rests on 24 scenes at 6 validation sites (sections R, T and AD). There the fill from other dates is 5.16 dB ahead of the Gaussian fill, but the interval is wide (+2.78 to +8.12), Dubai alone gains 12 dB, the lead of the curved fit is only *suggestive* (+0.35 dB, 4 of 6 sites), and the lead of the land-cover map after the fill passes the rule but not an exact test (p = 0.16 and 0.09). The user agreed today to fetch about 100 real cloudy images of the training sites (roughly 0.5 GB).
+
+**Which sites.** 23 of the 25. `custom_11p0104_76p9499` is left out because 94% of it is `custom_11p0100_76p9505`, and `custom_25p2900_55p3400` because 91% of it lies in the validation site in Dubai, whose real scenes have been read. `custom_25p3333_55p2681` shares 6% with that site and stays. No training site touches a test site.
+
+**Which images.** Chosen by the rule of the validation export, not by me (`data_tools/real_cloud_export.py`): 2018 to 2024, 20 to 80% of the site under cloud or shadow, a clear image (at most 2%) within 15 days to check against, radar within 12 days, the shortest gap first, then the cover nearest to 50%, at least 20 days apart, at most 4 a site. They go to `data/real_clouds_train/` (never committed), so nothing that reads the 24 old scenes changes.
+
+**Is it fair to test here?** Per method:
+- *The fill from other dates* learns inside each scene and has no weights. Its settings were chosen on these sites among others, but under drawn clouds and simulated haze (AD.1); no real cloudy image of them has ever been looked at. As on validation, every composite within 60 days of the check image is left out.
+- *The study's network* was trained on clear images of these very sites. As it is, it has an advantage here. Next to it stand the three networks trained without the region of the site (leave-one-region-out, Stage D and later).
+- *The land-cover classifier* only counts where it never saw the region: the class-balanced recipe *b0* (two seeds) and the study's own recipe (one seed).
+
+**What is compared.** Hidden pixels, against the nearest clear image, the empty frame of the exports left out as in the web app (the 24 validation scenes are scored once more that way, to stand beside). Three families, Holm within each, the rule of `evaluation/stats.py`, intervals over sites:
+1. *Fills (PSNR):* (a) the fill from other dates against the Gaussian fill; (b) against the study's network as it is, mean of three seeds; (c) the study's network without the region against the Gaussian fill, mean of three seeds; (d) the curved fit against the straight one; (e) the fill with radar against without.
+2. *Land cover (mIoU against Dynamic World):* the map after the fill against the gap left open, (a) with *b0*, (b) with the study's recipe; with *b0* the updated map (c) against the map after the fill and (d) against the old maps alone.
+3. *An image of the same days*, as in U8 to U10: a drawn cloud on the clear image of each pair, whose cloudy image is one more date to fill from. With it against without it on the whole gap at 25% and 60% cloud, on the ground it shows, and pasted in as it is.
+
+Only described: the web app's network *v2* without the region, earlier dates only, how far the visible ground itself differs between the two days, the fill's own estimate, and the doubt map.
+
+**What hangs on it, fixed now:**
+- The web app goes back to the straight fit for real clouds if the curved one is behind here by 0.10 dB or more, at least *suggestive*.
+- The pages stop saying that the map after the fill beats the open gap under real clouds unless (2a) is at least *suggestive* and ahead at two thirds of the sites.
+- The doubt map is shown under real clouds for the updated map only. If that does not hold here by the rule of Z.2 (every tenth with at least 2% of the pixels within 10 points), it is no longer shown under real clouds.
+
+**What I expect:** (1a) +3 to +5 dB, real; (1b) +2.5 to +4.5 dB, real; (1c) +0.1 to +0.5 dB, not established; (1d) +0.2 to +0.5 dB, at least suggestive; (1e) +0.1 to +0.4 dB. (2a) and (2b) +0.10 to +0.30, ahead at 15 to 19 of 23 sites; (2c) +0.05 to +0.20; (2d) within 0.02 of nothing. (3) +3 dB on the ground the image shows, +1 dB on the whole gap, pasted in 3 to 5 dB worse. The fill's own estimate 2.5 to 4 dB too high, as on validation, because the check image is another day's.
+
+#### AF.1 What was fetched (written 2026-12-30 18:12, before any score)
+
+- **92 scenes at 23 sites**, all that were planned: 5 days or less to the clear image, 35 to 67% hidden (mean 50%), at least 2 other dates left to fill from. The search took 3 minutes, the download 6 (504 MB, 18:04 to 18:10). 4 scenes have no Dynamic World labels within 3 days of their clear image (`cauvery_rural` 2022-05-05 and 2024-09-01, `custom_25p3333_55p2681` 2023-01-28, `sandur_mining` 2019-06-06): they count for the fills, not for land cover.
+- **The left-out-region networks never saw the region.** Their files hold the mean and spread of their training pixels. Recomputed from the fold's list without the region these agree to every digit, with the region they would be 6 to 35% off. The *b0* classifiers list their sites.
+- **All 92 were looked at.** The masks sit well on clouds and shadows. But in 28 scenes there is next to no cloud to see under the mask: thin haze at most, or the mask is wrong. Measured as the mean difference in the blue band between the cloudy and the clear image on the hidden pixels, those lie below 0.05, the other 64 above. The 24 validation scenes are of the same kind (7 below, 17 above), which was not known before. In `chilika_lagoon` 2021-01-27 the whole frame is white and the mask hides half of it, so what counts as visible there is cloud too. Nothing is taken out: the rule chose the scenes. The gain is also given for the two groups apart.
+
+#### AF.2 What came out (scored 2026-12-30 18:15 to 18:35 and 2027-01-01 22:00 to 23:38, written 2027-01-01 23:41)
+
+The laptop was shut down between the two parts; no file that scores was changed in between. Commands: `docs/reproduce.md`. Scores: `logs/multidate/{real_T5,real_T2,networks_T5,map_T5,expect_T5,near_T5}_train.json` and `logs/sure/training_real.json`; verdicts: `python -I evaluation/multidate_claims.py --split train`, `logs/multidate/claims_train.{json,md}`. 92 scenes at 23 sites for the fills, 87 for land cover: 4 have no labels, and the labels of `ooty_town` 2018-12-30 hold none on the hidden pixels. The last column is the 24 validation scenes at 6 sites scored the same way (`*_frame_val.json`, for 3 `near_T5_val.json`), for comparison only; there the study's network itself never saw the region, so 1c has it as it is.
+
+| | compared | this | against | difference [95% over sites] | sites ahead | scenes ahead | exact p | verdict | validation |
+|---|---|---|---|---|---|---|---|---|---|
+| 1a | fill from other dates vs Gaussian fill | 24.08 | 20.11 | +3.97 dB [+3.25, +4.65] | 22 of 23 | 88 of 92 | < 0.0001 | **real** | +5.23 [+2.87, +8.21], 6 of 6 |
+| 1b | vs the study's network, which was trained on these sites (mean of 3) | 24.08 | 20.80 | +3.28 dB [+2.62, +3.93] | 22 of 23 | 87 of 92 | < 0.0001 | **real** | +4.54 [+2.13, +7.85], 6 of 6 |
+| 1c | the study's network trained without the region (mean of 3) vs Gaussian fill | 20.42 | 20.11 | +0.31 dB [+0.03, +0.54] | 19 of 23 | 77 of 92 | 0.027 | **suggestive** | +0.70 [+0.20, +1.29], 5 of 6 |
+| 1d | the curved fit vs the straight one | 24.08 | 23.69 | +0.39 dB [+0.22, +0.55] | 19 of 23 | 72 of 92 | 0.0002 | **real** | +0.30 [-0.00, +0.65], 4 of 6 |
+| 1e | the fill with radar vs without | 24.08 | 24.02 | +0.06 dB [-0.03, +0.17] | 12 of 23 | 49 of 92 | 0.25 | **noise** | +0.04 [-0.05, +0.14], 3 of 6 |
+| 2a | map after the fill vs gap left open, class-balanced recipe | 0.673 | 0.410 | +0.263 [+0.113, +0.364] | 18 of 23 | – | < 0.0001 | **real** | +0.288 [+0.020, +0.354], 4 of 6 |
+| 2b | the same, the study's recipe | 0.651 | 0.396 | +0.255 [+0.107, +0.334] | 19 of 23 | – | < 0.0001 | **real** | +0.180 [+0.031, +0.231], 4 of 6 |
+| 2c | updated map vs map after the fill | 0.794 | 0.673 | +0.121 [+0.052, +0.230] | 21 of 23 | – | < 0.0001 | **real** | +0.179 [+0.105, +0.234], 6 of 6 |
+| 2d | updated map vs the old maps alone | 0.794 | 0.760 | +0.034 [+0.010, +0.059] | 15 of 23 | – | 0.63 | **suggestive** | -0.002 [-0.014, +0.023], 3 of 6 |
+| 3 | with an image of the same days vs without, whole gap, drawn 25% cloud | 29.75 | 28.51 | +1.24 dB [+1.01, +1.47] | 22 of 23 | 87 of 92 | < 0.0001 | **real** | +1.25 [+0.80, +1.73], 6 of 6 |
+| 3 | the same, 60% cloud | 29.33 | 27.96 | +1.37 dB [+1.10, +1.64] | 22 of 23 | 90 of 92 | < 0.0001 | **real** | +1.05 [+0.72, +1.38], 6 of 6 |
+| 3 | on the ground that image shows, 25% | 32.06 | 28.73 | +3.33 dB [+2.74, +3.86] | 23 of 23 | 87 of 92 | < 0.0001 | **real** | +3.32 [+2.69, +4.05], 6 of 6 |
+| 3 | that image pasted in vs the fill without it, same ground | 25.30 | 28.73 | -3.43 dB [-5.29, -1.84] | 4 of 23 | 20 of 92 | < 0.0001 | **real** | -4.54 [-6.78, -2.06], 1 of 6 |
+
+PSNR in dB, land cover in mIoU against Dynamic World. "Exact p" is the sign-flip test over the sites, unadjusted; the verdict follows the rule of `evaluation/stats.py`, Holm within 1, 2 and 3.
+
+**What hung on it:**
+- The web app keeps the curved fit for real clouds: it is ahead, not behind.
+- The pages may go on saying that the map after the fill beats the open gap under real clouds: real, ahead at 18 of 23 sites.
+- The doubt map stays for the updated map: its worst tenth is 5.6 points off with numbers fitted without the region and 5.3 with the app's (limit 10). It is sure of 78% of the ground under the clouds, and 97% of that agrees.
+
+**What I expected, and what came.** Met: 1a, 1b, 1c, 1d, 2a, 2b, 2c, the fill's own estimate and **3** (+3.33 dB where the image shows the ground, +1.24 on the whole gap, -3.43 pasted in, against +3, +1 and 3 to 5 worse). Not met: **1e**, radar adds +0.06 dB and not +0.1 to +0.4; **2d**, +0.034 mIoU on all pixels together and not within 0.02 of nothing.
+
+**What the numbers say:**
+- **The fill from other dates holds at 23 more sites.** +3.97 dB, ahead on 88 of 92 scenes, with an interval a quarter as wide as on validation. The mean is lower than there (+5.23 dB) because of Dubai, which alone gains 12 dB: without it validation stands at +3.89 dB. The median scene gains +4.40 dB here and +4.19 dB there.
+- **Dates before the cloudy one do nearly as well:** +3.65 dB [+3.01, +4.27] on the 85 scenes that have one, where all dates together give +4.02 dB.
+- **How close is that?** Ground that lay open on both days differs between them as well. Measured the same way the fill is 1.19 dB further off than that [+0.60, +1.76].
+- **The curved fit is settled for real clouds** (+0.39 dB, 19 of 23 sites). On validation it had been suggestive.
+- **The study's network** gains +0.31 dB where it never saw the region, and +0.69 dB [+0.52, +0.86] on the same scenes as it is, with these sites in its training. The web app's network *v2* without the region gains +0.52 dB [+0.40, +0.65], +0.21 dB [+0.04, +0.45] more than the study's (described, no verdict).
+- **Radar adds nothing to this fill that could be told from chance.** Under drawn clouds it was worth +0.37 dB. On the validation scenes under real clouds it is as little (+0.04 dB).
+- **The map gains, but for an average site half as much as the table says.** All pixels together it is +0.263; averaged over the sites +0.143 (the study's recipe +0.132). Bare land and water gain most and pull the joint score up, and they make up more than a tenth of the labels at only 4 and 3 sites. Behind the open gap at 5 sites: Anantapur and Ludhiana by 0.07, three more by less than 0.04. The exact test agrees with the rule here; on validation it had not.
+- **The updated map is still the best, but old maps alone do as well at a typical place.** It leads the map after the fill at 21 of 23 sites. Against the old maps alone it gains +0.034 on all pixels together and +0.006 for an average site (exact p 0.63).
+- **Masks over a cloud and masks over nothing:** +3.79 dB on the 64 scenes where one can see the cloud, +4.38 on the 28 with thin haze at most.
+- **Where it loses.** At one site, `custom_25p3333_55p2681` (-0.29 dB): open sea, 99.7% of its labels are water, with two other dates only (2017 and 2025). And on one scene of `chilika_lagoon` by 0.06 dB, the one that is cloud all over (AF.1).
+- **Its own estimate** is 3.1 dB too high [+2.08, +4.39], at every site, as on validation (3.5). It stays unchecked under real clouds.
+- **The doubt map holds here for the other three ways of filling too** (worst tenth 9.7, 9.5 and 9.2 points off, just inside the limit). On validation all three failed (19 to 22 points off). By the rule fixed before nothing changes: it is not shown for them.
+- **An image of the same days helps at every one of the 23 sites where it shows the ground:** +3.33 dB [+2.74, +3.86], closer on 87 of 92 scenes, the same size as on validation (+3.32 dB). It lies 2 or 5 days away, is cloudy itself and shows 48% of the hidden ground on average. Over the whole gap that leaves +1.24 dB at 25% cloud and +1.37 at 60%. Only the open sea gains nothing (-0.10 dB). (The cloud is drawn here; the image that helps is the real cloudy one.)
+- **Pasted in as it is, that image does harm:** -3.43 dB, and worse on 72 of 92 scenes. The median is -2.15 dB; the open sea, where light and waves change from day to day, loses 16 dB.
+
+Gain over the Gaussian fill in parts, dB (scenes), described only:
+
+| by | |
+|---|---|
+| region | southern Deccan +4.27 (20), east coast +3.92 (16), Gulf +3.65 (8), northwest India +4.27 (16), Tamil Nadu coast +4.08 (12), Western Ghats +3.53 (20) |
+| share hidden | under 45% +3.71 (13), 45 to 55% +4.11 (68), over 55% +3.42 (11) |
+| other dates | 2 +3.59 (16), 3 +4.01 (22), 4 or more +4.07 (54) |
+| days to the check image | 2 +1.96 (4), 5 +4.06 (88) |
+
+**What this does not show.** The settings of the fill were chosen on these sites among others, though under drawn clouds. The check image is another day's. Only scenes with a clear image within 15 days count, so the monsoon is hardly in it: 11 of 92 scenes are from June to September. All sites are in India and the United Arab Emirates. Land cover is agreement with Dynamic World. The test sites were not touched.

@@ -21,6 +21,9 @@ import {
   multidateMap,
   multidateReadings,
   partRows,
+  realClaim,
+  realReadings,
+  realRows,
   sameDaysClaim,
   sameDaysReadings,
   sameDaysRows,
@@ -93,10 +96,56 @@ export function MultidateSection({ md, level, classifier, controls }: { md: Scor
           </div>
         </dl>
       </div>
+      <RealClouds md={md} color={magenta} study={SLOTS[theme][0]} />
       <Elsewhere md={md} color={magenta} study={SLOTS[theme][0]} />
       <SameDays md={md} color={magenta} rest={REFERENCE[theme]} />
       <OwnEstimate md={md} level={level} color={magenta} />
     </section>
+  )
+}
+
+/** The fill under clouds that were really there, at the validation sites and at the training sites fetched for this check. */
+function RealClouds({ md, color, study }: { md: Scores; color: string; study: string }) {
+  const claim = realClaim(md)
+  const rows = realRows(md)
+  if (!claim || !rows.length) return null
+  return (
+    <div className="eval-own">
+      <h3>Under real clouds</h3>
+      <p className="note">
+        The clouds above are drawn on clear images, these are real. {keepUnits(claim)} The fill is fitted inside each scene. Only its
+        settings were chosen at the training sites, under drawn clouds.
+      </p>
+      <div className="eval-hard">
+        <DotCIChart
+          rows={rows.map((r) => ({
+            id: r.id,
+            label: r.label,
+            sub: r.sub,
+            value: r.gain.value,
+            ci: r.gain.ci && isNum(r.gain.ci[0]) && isNum(r.gain.ci[1]) ? [r.gain.ci[0], r.gain.ci[1]] : null,
+            color: r.id === STUDY ? study : color,
+            tip: [
+              ...(isNum(r.ahead) ? [['Scenes that gain', `${r.ahead} of ${r.gain.n}`] as [string, string]] : []),
+              ['Sites that gain', `${r.gain.sites_ahead} of ${r.gain.n_sites}`],
+            ],
+          }))}
+          zeroLabel="same as the Gaussian fill"
+          unit="dB"
+          valueHead="Gain, dB"
+          labelWidth={270}
+          ariaLabel="Gain in PSNR over the Gaussian fill under real clouds, for the multi-date fill at the validation sites and at the training sites, there also with earlier dates only, and for the study's fill at the training sites, with 95% intervals over sites"
+        />
+        <dl className="readings">
+          {realReadings(md).map((r) => (
+            <div key={r.title}>
+              <dt>{r.title}</dt>
+              <dd>{keepUnits(r.text)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
   )
 }
 
@@ -158,13 +207,13 @@ function SameDays({ md, color, rest }: { md: Scores; color: string; rest: string
       </p>
       <div className="eval-hard">
         <DotCIChart
-          rows={sameDaysRows(md).map((r, i) => ({
+          rows={sameDaysRows(md).map((r) => ({
             id: r.id,
             label: capital(r.label),
-            sub: `${r.pairs} pairs of images`,
+            sub: r.sub,
             value: r.gain.value,
             ci: r.gain.ci && isNum(r.gain.ci[0]) && isNum(r.gain.ci[1]) ? [r.gain.ci[0], r.gain.ci[1]] : null,
-            color: i ? rest : color,
+            color: r.near ? color : rest,
             tip: [['Pairs that gain', `${r.ahead} of ${r.pairs}`]],
           }))}
           zeroLabel="same as without it"

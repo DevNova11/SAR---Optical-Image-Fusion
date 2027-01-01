@@ -159,8 +159,8 @@ function Evidence({ navigate }: { navigate: Navigate }) {
             <p className="note">{results.error ? 'The saved evaluations did not load.' : 'No saved evaluation of these checks in logs/ yet.'}</p>
           )}
           <p className="note">
-            Gain in PSNR on the hidden pixels of the validation sites{md?.elsewhere ? ' and of places drawn by lot' : ''}. Fusion fill: first of three
-            training runs, the range is over all three.{' '}
+            Gain in PSNR on the hidden pixels of the validation sites{md?.real_more ? ', of training sites where a row says so' : ''}
+            {md?.elsewhere ? ' and of places drawn by lot' : ''}. Fusion fill: first of three training runs, the range is over all three.{' '}
             <button type="button" className="link" onClick={() => navigate('results')}>
               Every run and every score
             </button>

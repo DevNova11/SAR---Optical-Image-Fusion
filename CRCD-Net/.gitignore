@@ -26,6 +26,7 @@ desktop.ini
 # The 12 scenes of the Streamlit demo are tracked; `git add -f` adds another.
 data/*.tif
 data/real_clouds/
+data/real_clouds_train/
 data/live/
 data/more/
 

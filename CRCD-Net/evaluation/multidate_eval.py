@@ -8,6 +8,7 @@
     python -I -u evaluation/multidate_eval.py expect    --name T --robust --frame missing
     python -I -u evaluation/multidate_eval.py near      --name T --robust --frame missing
     python -I -u evaluation/multidate_eval.py several   --name T --robust --frame missing --jobs 8
+    python -I -u evaluation/multidate_eval.py networks  --name T --frame missing --jobs 2 --threads 8
 
 Post hoc work of December 2026. The test split is spent, so there is no option for it here. Clouds, hidden pixels and
 PSNR are those of fusion/eval_fusion.py, so the rows can be read next to the study's own (logs/eval_*_val.json).
@@ -28,6 +29,11 @@ near       a drawn cloud on the clear image of each real pair; the pair's cloudy
            to fill from where its own clouds leave it open. How much is a neighbour worth next to dates years away?
 several    where a day has two or more such neighbours: the clearest of them alone, or all at once? Too few places have them
            for an interval, so the areas pulled into data/live/ count too, which are not part of the study
+networks   the real cloudy scenes again, filled by the networks that see the cloudy day only: the study's and the web app's
+
+--split train (parts real, networks, map, expect, near): the real cloudy scenes of 23 training sites (data/real_clouds_train,
+docs/experiments.md, section AF). There a classifier or network counts where it never saw the region of the site (`AWAY`); the
+study's own network, which was trained on these sites, stands beside them.
 
 No two val dates are within multidate.SHARED_DAYS of each other, so no other date shares photos with the target.
 --robust: every regression discounts visible pixels that look like haze or shadow (multidate.clear_weights), as the web app
@@ -37,7 +43,7 @@ does. Without it the plain fit of the first runs is scored, which is also what t
 random place (`stray_cloud`). The clear dates of the exports are the easy case; this shows what is left when they are not.
 --frame missing: the empty frame around the exports (utils/frame.py) is treated as missing data by every fill and is not
 scored, as in the apps. The study's own scoring counts it as ground ("kept", the default, so that the rows compare).
-Output: logs/multidate/{part}_{name}_val.json, one row per scene, level and fill; tables and intervals over sites from
+Output: logs/multidate/{part}_{name}_{split}.json, one row per scene, level and fill; tables and intervals over sites from
 `summary`. Agreement with Dynamic World is not accuracy against ground truth.
 """
 from __future__ import annotations
@@ -64,11 +70,20 @@ DATA = os.path.join(PROJECT_ROOT, "data")
 LIVE = os.path.join(DATA, "live")  # areas pulled by a user of the web app
 OUT = os.path.join(PROJECT_ROOT, "logs", "multidate")
 LEVELS = ["low_10", "headline_25", "medium_30", "high_60"]
+SEEN_CLOUD = 0.05  # reflectance: below it, the image under the mask is hardly another one than the clear day's (docs/experiments.md, AF)
 CHECK_DAYS = 60
 STUDY = [os.path.join(PROJECT_ROOT, "logs", f"eval_r2_d5_w64_early__l1_ssim__refine_s{s}_val.json") for s in range(3)]
 FRAME = [os.path.join(PROJECT_ROOT, "logs", "frame_check", f"frame_check_val_{x}.json") for x in "ab"]
 CLF = [os.path.join(PROJECT_ROOT, "semantics", "weights", "exp", f"{c}_s{s}.pt")
        for c in ("c01_p2_saropt", "c06_p2_balanced", "c04_p2_temporal", "c07_p2_stack2") for s in range(3)]
+REAL_PARTS = ("real", "networks", "map", "expect", "near")  # those that --split train can score
+TRAIN_PAIRS = os.path.join(DATA, "real_clouds_train")
+_F, _C = (os.path.join(PROJECT_ROOT, x, "weights", "") for x in ("fusion", "semantics"))
+NETWORKS = {"study": [f"{_F}stageA/r2_d5_w64_early__l1_ssim__refine_s{r}.pt" for r in range(3)], "v2": [f"{_F}postP5/m3_long3k_sardrop_s{r}.pt" for r in range(3)]}
+AWAY = {  # trained without a region: what may read the sites of that region
+    "study_away": [f"{_F}stageD/loro_fus_{{region}}.pt", *(f"{_F}postP5/loro_fus_s{r}_{{region}}.pt" for r in (1, 2))],
+    "v2_away": [f"{_F}postP5/loro_v2_{{region}}_s{r}.pt" for r in range(3)]}
+AWAY_CLF = {"b0": [f"{_C}soft/b0_{{region}}_s{r}.pt" for r in range(2)], "study": [f"{_C}stageD/loro_clf_{{region}}.pt"]}
 _NETS = {}
 
 
@@ -82,6 +97,22 @@ def net_of(path):
 
 def stem(path):
     return os.path.splitext(os.path.basename(path))[0]
+
+
+def named(paths) -> dict:
+    """{name: file}: a list goes by its file names, a dict has names of its own."""
+    return dict(paths) if isinstance(paths, dict) else {stem(p): p for p in paths}
+
+
+def runs_of(patterns: dict, region: str = "") -> dict:
+    """{"b0_s0": file, ...} of {"b0": [pattern, ...]} at a site of `region`."""
+    return {f"{n}_s{i}": p.format(region=region) for n, ps in patterns.items() for i, p in enumerate(ps)}
+
+
+def real_items(a, aoi):
+    from evaluation import real_cloud_eval as RC
+
+    return RC.load_pair_items(a.get("pairs") or RC.REAL_DIR, [aoi], log=lambda *_: None)
 
 
 def without_frame(s1, s2, valid):
@@ -241,9 +272,10 @@ def real_site(job):
 
     aoi, site, _, a = job
     torch.set_num_threads(a["threads"])
-    clfs, rows, layers = RC.build_clfs(a["clfs"]), [], {}
+    clfs, rows, layers = {n: RC.build_clfs([p])[stem(p)] for n, p in named(a["clfs"]).items()}, [], {}
+    which = tuple(f for f in a.get("fills") or ("regression",) if f != "gaussian")
     with threadpool_limits(a["threads"]):
-        for it in RC.load_pair_items(RC.REAL_DIR, [aoi], log=lambda *_: None):
+        for it in real_items(a, aoi):
             if a["frame"] == "missing":
                 it["valid_in"] = without_frame(it["s1"], it["s2_in"], it["valid_in"])
                 it["valid"] = it["valid"] & it["valid_in"]
@@ -253,16 +285,39 @@ def real_site(job):
             ref = it["meta"]["t_ref"]
             drop = [q for q in site if abs(MD.day_number(q) - MD.day_number(ref)) <= CHECK_DAYS]
             scene = (it["s1"], it["s2_in"], it["valid_in"])
+            under = np.abs(it["s2_in"][..., 0] - it["target"][..., 0])[it["hide"] & it["valid"]]  # blue, where haze shows first
             got = {}
             for tag, ex in (("", drop), ("_past", drop + [q for q in site if q > it["date"]])):
-                if len(ex) < len(site):
-                    got.update(fills_of(site, it["date"], it["hide"], a["nets"] if not tag else (), ("regression",), ex, scene, tag, layers, **_how(a)))
+                if len(set(ex)) < len(site):
+                    got.update(fills_of(site, it["date"], it["hide"], a["nets"] if not tag else (), which if not tag else ("regression",), ex, scene, tag, layers, **_how(a)))
             fns = {k: (lambda *_, _f=f: _f) for k, f in got.items()}
             ev, bench = RC.evaluate_items([it], fns, clfs, log=lambda *_: None)
             for k, r in ev.items():
-                rows += [{**{q: v for q, v in x.items() if q not in ("mean_fill",)}, "fill": k, "dropped": drop,
+                rows += [{**{q: v for q, v in x.items() if q not in ("mean_fill",)}, "fill": k, "dropped": drop, "blue_under_mask": float(under.mean()) if under.size else None,
                           "refs": MD.other_dates(list(site), it["date"], exclude=drop, min_gap=MD.SHARED_DAYS)} for x in r]
             rows += [{"aoi": aoi, "date": b["date"], "fill": "cms", "hidden": b["hidden"]} for b in bench]
+    return rows
+
+
+def networks_site(job):
+    import torch
+
+    from evaluation import real_cloud_eval as RC
+    from fusion import eval_fusion as EF
+
+    aoi, _, _, a = job
+    torch.set_num_threads(a["threads"])
+    rows, items = [], real_items(a, aoi)
+    for name, path in a["networks"].items() if items else ():
+        model, ck = EF.load_fusion_model(path, "cpu")
+        for it in items:
+            seen = without_frame(it["s1"], it["s2_in"], it["valid_in"]) if a["frame"] == "missing" else it["valid_in"]
+            hm, target = it["hide"] & it["valid"] & seen, np.clip(it["target"], 0, TF.S2_SCALE)
+            if hm.sum() < RC.MIN_HIDDEN_PX:
+                continue
+            psnr = lambda f: {"psnr": EF.psnr_from_mse(float(((np.clip(f, 0, TF.S2_SCALE) - target) ** 2).mean(-1)[hm].mean()))}  # noqa: E731, B023
+            rows.append({"aoi": aoi, "date": it["date"], "fill": name, "model": psnr(TF._predict_scene(model, ck["norm"], it["s1"], it["s2_in"], seen, it["hide"], "cpu")),
+                         "gaussian_fill": psnr(TF._gaussian_fill(it["s2_in"], ~it["hide"] & seen))})
     return rows
 
 
@@ -332,13 +387,14 @@ def map_site(job):
 
     aoi, site, index, a = job
     torch.set_num_threads(a["threads"])
-    clfs = {CB.name_of(p): CB.load_classifier(p) for p in a["clfs"]}
+    clfs = {n: CB.load_classifier(p) for n, p in named(a["clfs"]).items()}
     labels = {d: _labels(aoi, d, v[2]) for d, v in site.items()}
     probs = {d: UM.known_probs(aoi, d, v[2], DATA) for d, v in site.items()}
     scenes = [(d, level, *site[d], EF.level_mask(site[d][2].shape, index[d], level), site[d][2], labels[d], ()) for d in sorted(site) for level in a["levels"]]
-    for it in RC.load_pair_items(RC.REAL_DIR, [aoi], log=lambda *_: None):
+    for it in real_items(a, aoi):
         near = tuple(q for q in site if abs(MD.day_number(q) - MD.day_number(it["meta"]["t_ref"])) <= CHECK_DAYS)
-        scenes.append((it["date"], "real", it["s1"], it["s2_in"], it["valid_in"], it["hide"], it["valid"], RC.item_labels(it), near))
+        valid = without_frame(it["s1"], it["s2_in"], it["valid_in"]) if a.get("frame") == "missing" else it["valid_in"]
+        scenes.append((it["date"], "real", it["s1"], it["s2_in"], valid, it["hide"], it["valid"] & valid, RC.item_labels(it), near))
     rows, layers = [], {}
     with threadpool_limits(a["threads"]):
         for d, level, s1, s2, valid, hide, scored, lab, drop in scenes:
@@ -369,12 +425,11 @@ def map_site(job):
 def expect_site(job):
     from threadpoolctl import threadpool_limits
 
-    from evaluation import real_cloud_eval as RC
     from fusion import eval_fusion as EF
 
     aoi, site, index, a = job
     scenes = [(d, level, *site[d], EF.level_mask(site[d][2].shape, index[d], level), site[d][2], site[d][1], ()) for d in sorted(site) for level in a["levels"]]
-    for it in RC.load_pair_items(RC.REAL_DIR, [aoi], log=lambda *_: None):
+    for it in real_items(a, aoi):
         near = tuple(q for q in site if abs(MD.day_number(q) - MD.day_number(it["meta"]["t_ref"])) <= CHECK_DAYS)
         valid = without_frame(it["s1"], it["s2_in"], it["valid_in"]) if a["frame"] == "missing" else it["valid_in"]
         scenes.append((it["date"], "real", it["s1"], it["s2_in"], valid, it["hide"], it["valid"] & valid, it["target"], near))
@@ -400,14 +455,13 @@ def near_site(job):
     images take its place in turn: fill "far_near" then has a row per neighbour, and `days` says how far away it is."""
     from threadpoolctl import threadpool_limits
 
-    from evaluation import real_cloud_eval as RC
     from fusion import eval_fusion as EF
 
     aoi, site, index, a = job
     rows, layers = [], {}
     seen = lambda x: np.clip(x, 0, MD.SCALE)  # noqa: E731
     with threadpool_limits(a["threads"]):
-        items = RC.load_pair_items(RC.REAL_DIR, [aoi], log=lambda *_: None)
+        items = real_items(a, aoi)
         for i, it in enumerate(items):
             today, s2, valid = it["meta"]["t_ref"], it["target"], it["valid"]
             if a["frame"] == "missing":
@@ -754,7 +808,7 @@ def summary_several(rows, frame="kept"):
     return out
 
 
-PARTS = {"near": (near_site, summary_near), "several": (several_site, summary_several), "fill": (fill_site, summary_fill), "landcover": (landcover_site, summary_landcover), "real": (real_site, summary_real),
+PARTS = {"near": (near_site, summary_near), "networks": (networks_site, summary_real), "several": (several_site, summary_several), "fill": (fill_site, summary_fill), "landcover": (landcover_site, summary_landcover), "real": (real_site, summary_real),
          "change": (change_site, summary_change), "map": (map_site, summary_map), "expect": (expect_site, summary_expect)}
 
 
@@ -762,10 +816,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("part", choices=list(PARTS))
     ap.add_argument("--name", required=True)
+    ap.add_argument("--split", choices=["val", "train"], default="val", help="train: the real cloudy scenes of the training sites")
+    ap.add_argument("--sites", nargs="*", help="only these, for a trial: nothing is written")
     ap.add_argument("--net", nargs="*", default=[])
     ap.add_argument("--clf", nargs="*", default=None)
     ap.add_argument("--levels", nargs="*", default=["headline_25"], choices=LEVELS)
-    ap.add_argument("--fills", nargs="*", default=None, help="part fill: only these fills (default all)")
+    ap.add_argument("--fills", nargs="*", default=None, help="part fill: only these fills (default all); part real: these instead of `regression`")
     ap.add_argument("--frame", choices=["kept", "missing"], default="kept", help="the empty frame around the exports")
     ap.add_argument("--ref-cloud", choices=LEVELS, default=None, help="part fill: the other dates are cloudy too")
     ap.add_argument("--across", action="store_true", help="part near: also the site's other cloudy images, up to years away")
@@ -777,8 +833,18 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.ref_cloud and a.part != "fill":
         ap.error("--ref-cloud is for the part 'fill'")
+    away = a.split == "train"
+    if away and (a.part not in REAL_PARTS or a.levels and a.part in ("map", "expect") or a.clf or a.net):
+        ap.error(f"--split train scores the real cloudy scenes in the parts {', '.join(REAL_PARTS)} (map and expect with an empty --levels), with networks that never saw the region")
     clfs = a.clf if a.clf is not None else {"landcover": CLF, "map": CLF[3:6]}.get(a.part, CLF[:3])
-    store = TF.load_store(DATA, TF.load_splits()["val"])
+    sites = [s for s in TF.load_splits()[a.split] if not a.sites or s in a.sites]
+    if away:
+        from evaluation.change_story_eval import regions
+        from fusion.train_fusion import list_scenes
+
+        region, there = regions(), list_scenes(os.path.join(TRAIN_PAIRS, "pairs"))
+        sites = [s for s in sites if s in there]
+    store = TF.load_store(DATA, sites)
     if a.part == "several":  # only sites with real pairs can have any
         pulled = os.path.join(LIVE, "real_clouds", "manifest.json")
         store.update(TF.load_store(LIVE, sorted(json.load(open(pulled, encoding="utf-8"))["aois"])) if os.path.exists(pulled) else {})
@@ -788,9 +854,14 @@ def main(argv=None):
     sites = {aoi: {k[1]: store[k] for k in keys if k[0] == aoi} for aoi in sorted({k[0] for k in keys})}
     fills = a.fills and ["gaussian", *(f for f in a.fills if f != "gaussian")]  # the Gaussian fill is the zero of every gain
     cfg = {"nets": a.net, "clfs": clfs, "levels": a.levels, "threads": a.threads, "fills": fills, "frame": a.frame, "robust": a.robust, "curved": a.curved,
-           "ref_cloud": a.ref_cloud, "across": a.across}
+           "ref_cloud": a.ref_cloud, "across": a.across, "networks": runs_of(NETWORKS)}
     parts = range(a.jobs if a.part == "several" else 1)  # few sites, many clouds: every process takes some of each
-    jobs = [(aoi, site, {d: keys.index((aoi, d)) for d in site}, {**cfg, "shard": (i, len(parts))}) for i in parts for aoi, site in sites.items()]
+    if away:  # b0 alone reads the maps, as c06 does on the validation sites
+        own = lambda aoi: {"pairs": TRAIN_PAIRS, "networks": runs_of({"study": NETWORKS["study"], **AWAY}, region[aoi]),  # noqa: E731
+                           "clfs": runs_of({"b0": AWAY_CLF["b0"]} if a.part == "map" else AWAY_CLF, region[aoi])}
+    else:
+        own = lambda aoi: {}  # noqa: E731
+    jobs = [(aoi, site, {d: keys.index((aoi, d)) for d in site}, {**cfg, **own(aoi), "shard": (i, len(parts))}) for i in parts for aoi, site in sites.items()]
     t0, rows = time.time(), []
     work, table = PARTS[a.part]
     if a.jobs > 1:
@@ -801,10 +872,13 @@ def main(argv=None):
     else:
         for job in jobs:
             rows += work(job)
-    res = {"part": a.part, "split": "val", "post_hoc": True, "levels": a.levels, "nets": a.net, "frame": a.frame, "robust": a.robust, "curved": a.curved, "ref_cloud": a.ref_cloud,
-           "clf": [stem(p) for p in clfs] if a.part not in ("fill", "expect", "near", "several") else [], "summary": table(rows, a.frame), "rows": rows}
+    if a.sites:
+        print(json.dumps(table(rows, a.frame), indent=1)[:6000], f"\n{len(rows)} rows in {time.time() - t0:.0f} s, nothing written")
+        return
+    res = {"part": a.part, "split": a.split, "post_hoc": True, "levels": a.levels, "nets": a.net, "frame": a.frame, "robust": a.robust, "curved": a.curved, "ref_cloud": a.ref_cloud,
+           "clf": [] if a.part in ("fill", "expect", "near", "several", "networks") else sorted(jobs[0][3]["clfs"]) if away else [stem(p) for p in clfs], "summary": table(rows, a.frame), "rows": rows}
     os.makedirs(a.out, exist_ok=True)
-    path = os.path.join(a.out, f"{a.part}_{a.name}_val.json")
+    path = os.path.join(a.out, f"{a.part}_{a.name}_{a.split}.json")
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(res, f)
     replace_with_retry(path + ".tmp", path)

@@ -53,7 +53,17 @@ clouds behave like opaque holes. A first post hoc check on real clouds, on val o
 - **Real cloudy scenes:** with the cloudy scene's own cloud and shadow mask, scored against the nearest clear acquisition 2–10 days away, the Stage A gain over the Gaussian fill is +0.66 to +0.72 dB (real for all 3 seeds).
 - **Real mask shapes:** cut into clear val scenes, the gain is +0.71 to +0.81 dB.
 
-It covers only 6 val AOIs that were also used for model selection. Absolute PSNR drops by about 2.3 dB, and the model loses to the Gaussian fill on three scenes, all in Dubai. The land-cover advice (do not fill before classifying) holds in direction but is only suggestive. A wider test on real clouds (for example the SEN12MS-CR family [Ebel2021, Ebel2022]) is future work.
+It covers only 6 val AOIs that were also used for model selection. Absolute PSNR drops by about 2.3 dB, and the model loses to the Gaussian fill on three scenes, all in Dubai. The land-cover advice (do not fill before classifying) holds in direction but is only suggestive.
+
+A second check (2027-01-01, claims AA) took 92 real cloudy scenes at 23 training AOIs. Networks trained without the
+region gain +0.31 dB [+0.03, +0.54] over the Gaussian fill there (suggestive). Both checks share three limits:
+- the reference is a clear image of another day, so what changed in between counts as an error of every fill;
+- only scenes with a clear image within 15 days count, so the monsoon is hardly in them (11 of the 92 are from June to
+  September);
+- the cloud masks are a product's. On 28 of the 92 scenes, and on 7 of the 24, there is thin haze at most under the
+  mask.
+
+A wider test on real clouds (for example the SEN12MS-CR family [Ebel2021, Ebel2022]) is future work.
 
 ## 4. Six validation AOIs: wide confidence intervals
 Val has **6 AOIs** (24 scenes, final; test has 7 AOIs and 26 scenes). Scenes from one AOI are correlated, so the
@@ -136,13 +146,14 @@ this data**, not about SAR–optical fusion in general.
   most of it from one desert site. A user of the web app therefore sees, by default, a fill model with no test score. A third seed, trained after
   the decision, shrinks v2's one apparent advantage (the current radar missing) to noise against the Stage A model
   (+0.11 dB); what holds on all three seeds is only that v2 stays above the Gaussian fill there.
-- **The fill from other dates (`docs/claims.md` sections U and Z)** also came after the test split was spent, and has no test
+- **The fill from other dates (`docs/claims.md` sections U, Z and AA)** also came after the test split was spent, and has no test
   score. Its details were chosen on training AOIs, but the classifier and the use of several images of the same days
   were chosen on the scenes that are reported.
   - The six val AOIs have four clear dates each, mostly of the same season and two years apart. With one other date from another part of the year, at 97 places drawn by lot, the gain over the Gaussian fill is +3.97 dB instead of +6.60 (post hoc, `docs/claims.md` Y3; +4.50 instead of +6.94 with the curved relation of section Z). In a monsoon series,
     where every date is cloudy, the fill may do worse.
   - The step from a straight to a curved relation was chosen on the training AOIs and on 75 of those places. It is
-    established at the 24 others (+0.36 dB) and only suggestive on val, drawn and real clouds alike.
+    established at the 24 others (+0.36 dB) and only suggestive on val, drawn and real clouds alike. Under real clouds at
+    23 training AOIs it is established (+0.39 dB, claims AA), but those AOIs had a part in that choice.
   - It shows the ground as the other dates know it, so it misses what changed under the cloud.
   - The gain from images of the same days rests on neighbours 2 to 10 days away, with 3 pairs between 11 and 74 days.
     That several of them are better than one rests on 4 images at 2 places.

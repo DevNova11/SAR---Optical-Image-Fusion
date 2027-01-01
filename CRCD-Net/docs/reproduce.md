@@ -203,6 +203,18 @@ python -I evaluation/multidate_claims.py                                        
 The straight fit before it (sections T and U) is the same without `--curved`, named T2; `expect` was T3 there, `near` and `several` T4. The last command also compares the two fits, so it reads both sets and `logs/more/fills_curved.json` (below), and writes the verdicts on the straight fit to `claims_straight_val.{json,md}`.
 `several` also reads the areas pulled in the web app (`data/live/`), which are not in the repository: without them it has one place instead of two. The saved T5 numbers were made before the curved fit drew its sample in the way it does now; repeated today they come out within about 0.02 dB (section AD.4, `fill` and `real` under the name T5_steady).
 
+**The same under real clouds at the training sites** (2026-12-30; section AF). The 92 scenes come from Earth Engine (0.5 GB, 6 minutes), by the list in the repository. A classifier or network counts where it never saw the region of the site; the script picks those files (`AWAY`, `AWAY_CLF` in `evaluation/multidate_eval.py`). With `T="--split train --frame missing --levels"`:
+```
+python -I -u data_tools/real_cloud_export.py --from-plan evaluation/real_clouds_train.json --pairs-only --out-dir data/real_clouds_train --jobs 8
+python -I -u evaluation/multidate_eval.py real --name T5 $T --robust --curved --fills regression regression_nosar    # -> logs/multidate/real_T5_train.json
+python -I -u evaluation/multidate_eval.py real --name T2 $T --robust                                                 # the straight fit
+python -I -u evaluation/multidate_eval.py networks --name T5 $T                                                      # the study's network and the web app's
+python -I -u evaluation/multidate_eval.py map --name T5 $T --robust --curved                                         # and expect; near with --levels headline_25 high_60
+python -I -u evaluation/sure_eval.py real --loro "semantics/weights/soft/b0_{region}_s*.pt"                          # the doubt map -> logs/sure/training_real.json
+python -I evaluation/multidate_claims.py --split train                                                               # -> logs/multidate/claims_train.{json,md}
+```
+The 24 validation scenes scored the same way (the empty border left out) are the runs named T5_frame and T2_frame, without `--split train`.
+
 **Change over many dates** (2026-12-29; `docs/experiments.md` section V, `docs/claims.md` section V). About two minutes each on the laptop CPU; needs the scenes, the leave-one-region-out classifiers and the seeds of c06 and c01.
 ```
 python -I -u evaluation/change_story_eval.py fit                        # 25 training sites -> logs/change_story/training.json with the four numbers

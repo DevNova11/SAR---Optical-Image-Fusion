@@ -123,8 +123,46 @@ def test_the_order_is_perfect_when_every_wrong_pixel_is_less_sure():
     assert SE.reliability([row("a", lambda p: (p > .7).astype(float))], (0, 1))["auc"] == pytest.approx(1, abs=.01)
 
 
+def test_every_site_can_have_numbers_of_its_own():
+    numbers = {"a": (0, 1), "b": (-1.5, .5)}
+    rows = [row("a", lambda p: p, 1), row("b", lambda p: SU.translate(p, numbers["b"]), 2)]
+    own, one = SE.reliability(rows, lambda r: numbers[r["aoi"]]), SE.reliability(rows, (0, 1))
+    assert own["pixels"] == one["pixels"] and own["agrees"] == pytest.approx(one["agrees"])
+    assert own["holds"] and not one["holds"]
+    apart = [SE.reliability(rows[:1], numbers["a"]), SE.reliability(rows[1:], numbers["b"])]
+    for part in ("sure", "unsure"):
+        assert own[part]["share"] == pytest.approx(sum(p[part]["share"] * p["pixels"] for p in apart) / own["pixels"])
+
+
+def test_real_clouds_at_the_training_sites_are_judged_with_numbers_from_elsewhere(monkeypatch, tmp_path, capsys):
+    from evaluation.change_story_eval import regions
+    from evaluation.multidate_eval import TRAIN_PAIRS
+    from fusion import train_fusion as TF
+
+    region, sites = regions(), ["chilika_lagoon", "ooty_town"]
+    right = {s: (-.5 * i, 1 - .3 * i) for i, s in enumerate(sites)}
+    saved = {"fold_weights": {region[s]: {w: right[s] for w in SE.WAYS} for s in sites}}
+    (tmp_path / "training.json").write_text(json.dumps(saved), encoding="utf-8")
+    asked = {}
+
+    def read_sites(split, files, a, **more):
+        asked.update(split=split, files={s: files(s) for s in a.sites}, **more)
+        return [{**row(s, lambda p, s=s: SU.translate(p, right[s]), i), "way": w} for i, s in enumerate(a.sites) for w in SE.WAYS]
+
+    monkeypatch.setattr(SE, "OUT", str(tmp_path))
+    monkeypatch.setattr(SE, "read_sites", read_sites)
+    monkeypatch.setattr(TF, "list_scenes", lambda folder: {s: ["2020-01-01"] for s in sites} if folder == os.path.join(TRAIN_PAIRS, "pairs") else {})
+    SE.main(["real", "--loro", "semantics/weights/soft/b0_{region}_s*.pt"])
+    assert asked["split"] == "train" and asked["real"] and asked["levels"] == () and asked["pairs"] == TRAIN_PAIRS
+    assert all(os.path.basename(p) == f"b0_{region[s]}_s{i}.pt" for s, ps in asked["files"].items() for i, p in enumerate(ps))
+    log = json.loads((tmp_path / "training_real.json").read_text(encoding="utf-8"))
+    assert log["split"] == "train" and set(log["summary"]) == {f"{w}_real" for w in SE.WAYS} and all(r["holds"] for r in log["summary"].values())
+    assert not log["with_the_apps_numbers"]["updated_real"]["holds"]  # those were made for other maps than the ones made up here
+    capsys.readouterr()
+
+
 def test_there_is_no_way_to_ask_for_the_test_sites(capsys):
-    for wrong in (["score"], ["fit"], ["score", "--split", "test", "--clf", "x"]):
+    for wrong in (["score"], ["fit"], ["real"], ["score", "--split", "test", "--clf", "x"], ["real", "--split", "test", "--loro", "x"]):
         with pytest.raises(SystemExit):
             SE.main(wrong)
     capsys.readouterr()

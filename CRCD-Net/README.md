@@ -34,7 +34,7 @@ written down before.
 Nine of the eleven predictions held (eight without the two test sites that overlap a validation site). Three checks came
 later, none of them on the test sites. Under real clouds the gain stays (+0.66 to +0.72 dB, real on 3 of 3 seeds). At
 100 places in South Asia and Arabia, drawn by lot and never trained on, it is +0.53 dB (real). Trained without a whole
-region, the model gains +0.17 to +0.29 dB there, which is not established.
+region, the model gains +0.17 to +0.29 dB there, and +0.31 dB under real clouds; neither is established.
 
 "Real" is a fixed rule about the interval, the size and the agreement between sites. Every claim, with its verdict, is
 in [`docs/claims.md`](docs/claims.md).
@@ -42,17 +42,18 @@ in [`docs/claims.md`](docs/claims.md).
 ### Added after the test run: a fill from other dates
 
 The study's network sees the cloudy day only. The multi-date fill also sees the same place on other dates, and fits
-them to the ground still visible today (`fusion/multidate.py`; no trained weights). Scored on the 6 validation sites and
-at 97 places drawn by lot, never on the test sites:
+them to the ground still visible today (`fusion/multidate.py`; no trained weights). Scored on the 6 validation sites, at
+97 places drawn by lot and, under real clouds, at 23 training sites (92 scenes; its settings were chosen there, under
+drawn clouds). Never on the test sites:
 
-| Question | Drawn 25% cloud | Real clouds | Places drawn by lot, one other date, drawn 25% cloud |
+| Question | Drawn 25% cloud | Real clouds: validation / training sites | Places drawn by lot, one other date, drawn 25% cloud |
 |---|---|---|---|
-| Is it closer to the true image than the Gaussian fill? | yes: +6.9 dB, real | yes: +5.2 dB, real | yes: +4.5 dB, real |
-| Is it closer than the study's network? | yes: +6.3 dB, real | yes: +4.5 dB, real | yes: +4.0 dB, real |
-| Is the land-cover map better than with the gap left open? | yes: +0.25 mIoU, real | +0.29 mIoU, real by the rule, but at 4 of 6 sites only | +0.17 mIoU at 73 places, not in forest (described, not tested) |
+| Is it closer to the true image than the Gaussian fill? | yes: +6.9 dB, real | yes: +5.2 / +4.0 dB, both real | yes: +4.5 dB, real |
+| Is it closer than the study's network? | yes: +6.3 dB, real | yes: +4.5 / +3.3 dB, both real | yes: +4.0 dB, real |
+| Is the land-cover map better than with the gap left open? | yes: +0.25 mIoU, real | yes: +0.29 / +0.26 mIoU, both real; 18 of 23 training sites gain, +0.14 on average | +0.17 mIoU at 73 places, not in forest (described, not tested) |
 
 - A second image from the same ten days brings it another 3.3 dB closer where it shows the ground, even if it is partly
-  cloudy itself (real).
+  cloudy itself: on validation, and again at all 23 training sites (both real).
 - The best land-cover map under a cloud does not come from any fill. It starts from Dynamic World's maps of other dates
   and corrects them with today's radar and the filled image: 0.83 mIoU against 0.72. Part of that lead is the product
   agreeing with itself.

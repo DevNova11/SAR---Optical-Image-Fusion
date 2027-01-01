@@ -7,6 +7,8 @@
     "id": "gaussian",
     "name": "multi-date fill vs Gaussian fill",
     "metric": "psnr",
+    "a": 27.55435815758177,
+    "b": 20.949475364701474,
     "mean_diff": 6.604882792880292,
     "verdict": "real",
     "p_aoi_adj": 0.0013998600139986002,
@@ -19,12 +21,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 24
    },
    {
     "id": "study",
     "name": "multi-date fill vs the study's fill (mean of its 3 seeds)",
     "metric": "psnr",
+    "a": 27.55435815758177,
+    "b": 21.63607445028093,
     "mean_diff": 5.9182837073008345,
     "verdict": "real",
     "p_aoi_adj": 0.0013998600139986002,
@@ -37,12 +42,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 24
    },
    {
     "id": "past",
     "name": "the same from earlier dates only vs Gaussian fill",
     "metric": "psnr",
+    "a": 27.01151093460375,
+    "b": 21.064308620362812,
     "mean_diff": 5.94720231424093,
     "verdict": "real",
     "p_aoi_adj": 0.0013998600139986002,
@@ -55,12 +63,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 18
    },
    {
     "id": "radar",
     "name": "multi-date fill with radar vs without",
     "metric": "psnr",
+    "a": 27.55435815758177,
+    "b": 27.396874797705234,
     "mean_diff": 0.1574833598765332,
     "verdict": "real",
     "p_aoi_adj": 0.0013998600139986002,
@@ -73,12 +84,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 18
    },
    {
     "id": "cloudy_25",
     "name": "other dates 25% cloudy too vs Gaussian fill",
     "metric": "psnr",
+    "a": 26.501066816950285,
+    "b": 20.949475364701474,
     "mean_diff": 5.55159145224881,
     "verdict": "real",
     "p_aoi_adj": 0.0013998600139986002,
@@ -91,12 +105,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 24
    },
    {
     "id": "cloudy_60",
     "name": "other dates 60% cloudy too vs Gaussian fill",
     "metric": "psnr",
+    "a": 24.217738949948345,
+    "b": 20.949475364701474,
     "mean_diff": 3.268263585246873,
     "verdict": "real",
     "p_aoi_adj": 0.0013998600139986002,
@@ -109,12 +126,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 24
    },
    {
     "id": "network",
     "name": "a network on top of the straight fill vs that fill",
     "metric": "psnr",
+    "a": 27.755571210835573,
+    "b": 27.647497595521696,
     "mean_diff": 0.10807361531387978,
     "verdict": "real",
     "p_aoi_adj": 0.0013998600139986002,
@@ -127,7 +147,8 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 18
    }
   ],
   "real clouds": [
@@ -135,6 +156,8 @@
     "id": "real_gaussian",
     "name": "multi-date fill vs Gaussian fill",
     "metric": "psnr",
+    "a": 23.40351828690778,
+    "b": 18.59525225871204,
     "mean_diff": 4.808266028195731,
     "verdict": "real",
     "p_aoi_adj": 0.00039996000399960006,
@@ -147,12 +170,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 24
    },
    {
     "id": "real_study",
     "name": "multi-date fill vs the study's fill (mean of its 3 seeds)",
     "metric": "psnr",
+    "a": 23.40351828690778,
+    "b": 19.292684646821883,
     "mean_diff": 4.110833640085892,
     "verdict": "real",
     "p_aoi_adj": 0.00039996000399960006,
@@ -165,7 +191,8 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 23
    }
   ],
   "an image of the same days": [
@@ -173,6 +200,8 @@
     "id": "near",
     "name": "with it vs without, whole gap, 25% cloud",
     "metric": "psnr",
+    "a": 29.034618077722726,
+    "b": 27.919845492298535,
     "mean_diff": 1.114772585424192,
     "verdict": "real",
     "p_aoi_adj": 0.0007999200079992001,
@@ -185,12 +214,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 22
    },
    {
     "id": "near_60",
     "name": "with it vs without, whole gap, 60% cloud",
     "metric": "psnr",
+    "a": 28.612003309963637,
+    "b": 27.544717652664584,
     "mean_diff": 1.0672856572990572,
     "verdict": "real",
     "p_aoi_adj": 0.0007999200079992001,
@@ -203,12 +235,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 23
    },
    {
     "id": "near_shown",
     "name": "with it vs without, where it shows the ground, 25%",
     "metric": "psnr",
+    "a": 31.56047077657946,
+    "b": 28.520406171730986,
     "mean_diff": 3.0400646048484723,
     "verdict": "real",
     "p_aoi_adj": 0.0007999200079992001,
@@ -221,12 +256,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "scenes_ahead": 22
    },
    {
     "id": "near_copied",
     "name": "pasted in as it is vs the fill without it, same ground",
     "metric": "psnr",
+    "a": 24.128745810885576,
+    "b": 28.520406171730986,
     "mean_diff": -4.391660360845412,
     "verdict": "real",
     "p_aoi_adj": 0.000999900009999,
@@ -239,7 +277,8 @@
     "aoi_p": 0.000999900009999,
     "sign_flip_p": 0.0625,
     "n_sites": 6,
-    "sites_ahead": 1
+    "sites_ahead": 1,
+    "scenes_ahead": 5
    }
   ],
   "land cover (mIoU against Dynamic World)": [
@@ -247,6 +286,8 @@
     "id": "map_c06",
     "name": "class-balanced classifier: after the multi-date fill vs gap left open, 25%",
     "metric": "mIoU",
+    "a": 0.71558586717246,
+    "b": 0.47154384376699,
     "mean_diff": 0.24404202340547,
     "verdict": "real",
     "p_aoi_adj": 0.0017998200179982003,
@@ -259,12 +300,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.0625,
     "n_sites": 6,
-    "sites_ahead": 5
+    "sites_ahead": 5,
+    "site_mean": 0.13608336926631667
    },
    {
     "id": "map_c01",
     "name": "the study's classifier: the same",
     "metric": "mIoU",
+    "a": 0.6316468216012835,
+    "b": 0.44027105818111023,
     "mean_diff": 0.19137576342017326,
     "verdict": "real",
     "p_aoi_adj": 0.0017998200179982003,
@@ -277,12 +321,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "site_mean": 0.12293773812496861
    },
    {
     "id": "map_real_c06",
     "name": "class-balanced classifier: the same, real clouds",
     "metric": "mIoU",
+    "a": 0.660162807075457,
+    "b": 0.383657394468742,
     "mean_diff": 0.2765054126067151,
     "verdict": "suggestive",
     "p_aoi_adj": 0.15078492150784922,
@@ -295,12 +342,15 @@
     "aoi_p": 0.07539246075392461,
     "sign_flip_p": 0.1875,
     "n_sites": 6,
-    "sites_ahead": 4
+    "sites_ahead": 4,
+    "site_mean": 0.11014423390924653
    },
    {
     "id": "map_real_c01",
     "name": "the study's classifier: the same, real clouds",
     "metric": "mIoU",
+    "a": 0.53225584888199,
+    "b": 0.37103099683928126,
     "mean_diff": 0.1612248520427087,
     "verdict": "suggestive",
     "p_aoi_adj": 0.05699430056994301,
@@ -313,12 +363,15 @@
     "aoi_p": 0.018998100189981004,
     "sign_flip_p": 0.125,
     "n_sites": 6,
-    "sites_ahead": 4
+    "sites_ahead": 4,
+    "site_mean": 0.07377798128653028
    },
    {
     "id": "updated",
     "name": "updated map vs our map after the fill, 25%",
     "metric": "mIoU",
+    "a": 0.8255109167367,
+    "b": 0.71558586717246,
     "mean_diff": 0.10992504956423998,
     "verdict": "real",
     "p_aoi_adj": 0.0017998200179982003,
@@ -331,12 +384,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "site_mean": 0.14038211669794978
    },
    {
     "id": "updated_real",
     "name": "updated map vs our map after the fill, real clouds",
     "metric": "mIoU",
+    "a": 0.8532209546387559,
+    "b": 0.660162807075457,
     "mean_diff": 0.19305814756329887,
     "verdict": "real",
     "p_aoi_adj": 0.0017998200179982003,
@@ -349,12 +405,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "site_mean": 0.21552698278113547
    },
    {
     "id": "old",
     "name": "updated map vs the old maps alone, 25%",
     "metric": "mIoU",
+    "a": 0.8255109167367,
+    "b": 0.8178943239505122,
     "mean_diff": 0.007616592786187759,
     "verdict": "negligible",
     "p_aoi_adj": 0.019198080191980802,
@@ -367,12 +426,15 @@
     "aoi_p": 0.0047995200479952005,
     "sign_flip_p": 0.09375,
     "n_sites": 6,
-    "sites_ahead": 5
+    "sites_ahead": 5,
+    "site_mean": 0.025406734323685454
    },
    {
     "id": "old_real",
     "name": "updated map vs the old maps alone, real clouds",
     "metric": "mIoU",
+    "a": 0.8532209546387559,
+    "b": 0.8636623219586971,
     "mean_diff": -0.010441367319941164,
     "verdict": "noise",
     "p_aoi_adj": 0.7995200479952005,
@@ -385,12 +447,15 @@
     "aoi_p": 0.7995200479952005,
     "sign_flip_p": 0.3125,
     "n_sites": 6,
-    "sites_ahead": 4
+    "sites_ahead": 4,
+    "site_mean": 0.02341129104872139
    },
    {
     "id": "old_past",
     "name": "updated map vs the old maps alone, 25%, earlier dates only",
     "metric": "mIoU",
+    "a": 0.7909479126441251,
+    "b": 0.7214231487145211,
     "mean_diff": 0.06952476392960405,
     "verdict": "real",
     "p_aoi_adj": 0.0017998200179982003,
@@ -403,7 +468,8 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 0.03125,
     "n_sites": 6,
-    "sites_ahead": 6
+    "sites_ahead": 6,
+    "site_mean": 0.02306306215408377
    }
   ],
   "the curved fit against the straight one": [
@@ -411,6 +477,8 @@
     "id": "curved_fresh",
     "name": "25 squares that nothing was chosen on, one other date, drawn 25% cloud",
     "metric": "psnr",
+    "a": 27.39659696606019,
+    "b": 27.038138031369126,
     "mean_diff": 0.3584589346910642,
     "verdict": "real",
     "p_aoi_adj": 0.0005999400059994001,
@@ -423,12 +491,15 @@
     "aoi_p": 0.00019998000199980003,
     "sign_flip_p": 9.99990000099999e-06,
     "n_sites": 24,
-    "sites_ahead": 21
+    "sites_ahead": 21,
+    "scenes_ahead": 43
    },
    {
     "id": "curved_val",
     "name": "validation sites, all other dates, drawn 25% cloud",
     "metric": "psnr",
+    "a": 27.88805336310736,
+    "b": 27.55435815758177,
     "mean_diff": 0.33369520552559323,
     "verdict": "suggestive",
     "p_aoi_adj": 0.05599440055994401,
@@ -441,12 +512,15 @@
     "aoi_p": 0.04459554044595541,
     "sign_flip_p": 0.21875,
     "n_sites": 6,
-    "sites_ahead": 4
+    "sites_ahead": 4,
+    "scenes_ahead": 17
    },
    {
     "id": "curved_real",
     "name": "validation sites, real clouds",
     "metric": "psnr",
+    "a": 23.75576213140502,
+    "b": 23.40351828690778,
     "mean_diff": 0.3522438444972423,
     "verdict": "suggestive",
     "p_aoi_adj": 0.05599440055994401,
@@ -459,7 +533,8 @@
     "aoi_p": 0.027997200279972004,
     "sign_flip_p": 0.125,
     "n_sites": 6,
-    "sites_ahead": 4
+    "sites_ahead": 4,
+    "scenes_ahead": 16
    }
   ]
  }
